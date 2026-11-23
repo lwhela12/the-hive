@@ -353,6 +353,12 @@ try:
  asuser(4,create_event.replace('Garden day','Changed'),False)
  asuser(2,create_event,False)
  asuser(4,create_event.replace('2027-03-15','2028-03-15').replace('000000000005','000000000006'),False)
+ help_event=create_event.replace('000000000005','000000000008').replace('Garden day','Help activity').replace('2027-03-15','2027-02-15').replace('"event_date":"2027-02-15"','"event_date":"2027-02-15","help":"true"')
+ help_created=asuser(4,help_event)
+ assert asuser(4,help_event)==help_created
+ assert asuser(4,f"select count(*) from hive_vintage_help_event_links where event_id='{help_created}' and post_id=(select id from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=2)")=='1'
+ asuser(4,help_event.replace('000000000008','000000000009').replace('"help":"true"','"help":"false"'),False)
+ print('PASS: annual Help activity atomically links its matching visible monthly thread and retries safely.')
  concurrent_event=create_event.replace('000000000005','000000000007').replace('Garden day','Concurrent day')
  query="set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); "+concurrent_event
  workers=[subprocess.Popen(p+['-c',query],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for _ in range(2)]

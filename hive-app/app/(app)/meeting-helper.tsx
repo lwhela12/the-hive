@@ -1184,6 +1184,7 @@ export default function MeetingHelperScreen() {
   const [quickAddLocation, setQuickAddLocation] = useState('');
   const [quickAddVisibility, setQuickAddVisibility] = useState<EventAudience>('members');
   const [quickAddAudience, setQuickAddAudience] = useState<EventAudience>('members');
+  const [quickAddHelp, setQuickAddHelp] = useState(false);
   const [quickAddSaving, setQuickAddSaving] = useState(false);
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
 
@@ -1652,6 +1653,7 @@ export default function MeetingHelperScreen() {
         if(normalizedTime.time)payload.event_time=normalizedTime.time;
         if(normalizedEndTime.time)payload.end_time=normalizedEndTime.time;
         if(description)payload.description=description;
+        if(quickAddHelp)payload.help='true';
         if(deckSlug==='tech' && quickAddLocation.trim())payload.location=quickAddLocation.trim();
         if(Array.from(payload.title).length>200 || Array.from(payload.description ?? '').length>4000 || Array.from(payload.location ?? '').length>500){setQuickAddError('Please shorten the event name, description, or location.');return;}
         const pendingKey=`hive-annual-event:2027:${communityId}:${session.user.id}`;
@@ -1672,6 +1674,7 @@ export default function MeetingHelperScreen() {
 
       setQuickAddDate(null);
       setQuickAddTitle('');
+      setQuickAddHelp(false);
       setQuickAddTime('');
       setQuickAddEndTime('');
       setQuickAddFocus('');
@@ -3210,6 +3213,7 @@ export default function MeetingHelperScreen() {
                           setMeetingSchedulerDate(dayIso);
                           return;
                         }
+                        setQuickAddHelp(false);
                         setQuickAddDate(dayIso);
                         // An armed idea rides in as the title; you fill in the
                         // time and place. Nothing armed = blank, as before.
@@ -5845,7 +5849,7 @@ export default function MeetingHelperScreen() {
           availability={annualAvailability?.key===birthdayScope && annualCalendarDay ? annualAvailability.rows.filter(item=>item.start_date<=annualCalendarDay.day && annualCalendarDay.day<=item.end_date) : []}
           canAdd={!!annualCalendarDay && annualCalendarDay.day>=getLocalIsoDate(new Date())}
           onClose={()=>setAnnualCalendarDay(null)}
-          onAdd={()=>{if(!annualCalendarDay)return;setQuickAddDate(annualCalendarDay.day);setQuickAddTitle('');setQuickAddTime('');setQuickAddEndTime('');setQuickAddFocus('');setQuickAddCost('');setQuickAddInfoUrl('');setQuickAddLocation('');setQuickAddError(null);setAnnualCalendarDay(null)}}
+          onAdd={()=>{if(!annualCalendarDay)return;setQuickAddHelp(false);setQuickAddDate(annualCalendarDay.day);setQuickAddTitle('');setQuickAddTime('');setQuickAddEndTime('');setQuickAddFocus('');setQuickAddCost('');setQuickAddInfoUrl('');setQuickAddLocation('');setQuickAddError(null);setAnnualCalendarDay(null)}}
         />
 
         {/* OG keeps its hang quick-add; Tech gets event details for outside rooms. */}
@@ -5922,6 +5926,7 @@ export default function MeetingHelperScreen() {
                     <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: GOLD_DEEP, marginBottom: 5 }}>Location (optional)</Text>
                     <TextInput value={quickAddLocation} onChangeText={setQuickAddLocation} placeholder="Venue or online" placeholderTextColor={PLACEHOLDER_INK} style={PLAIN_FIELD} />
                   </View>
+                  {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:quickAddHelp}} onPress={()=>setQuickAddHelp(value=>!value)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:GOLD_DEEP}}>{quickAddHelp?'☑':'☐'} Link to this month's HIVE Help discussion</Text></Pressable>}
                   {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <Text style={{color:MUTED}}>Visible to this HIVE. No invitations are sent.</Text> : <EventScopeFields
                     visibility={quickAddVisibility}
                     onVisibilityChange={setQuickAddVisibility}
@@ -5972,7 +5977,8 @@ export default function MeetingHelperScreen() {
                 onSubmitEditing={handleQuickAddEvent}
                 style={PLAIN_FIELD}
               />
-              {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <Text style={{color:MUTED}}>Visible to this HIVE. No invitations are sent.</Text> : <EventScopeFields
+              {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:quickAddHelp}} onPress={()=>setQuickAddHelp(value=>!value)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:GOLD_DEEP}}>{quickAddHelp?'☑':'☐'} Link to this month's HIVE Help discussion</Text></Pressable>}
+                  {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <Text style={{color:MUTED}}>Visible to this HIVE. No invitations are sent.</Text> : <EventScopeFields
                 visibility={quickAddVisibility}
                 onVisibilityChange={setQuickAddVisibility}
                 invited={quickAddAudience}
