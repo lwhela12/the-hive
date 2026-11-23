@@ -997,6 +997,7 @@ function RootLayoutInner() {
             <Stack.Screen name="join" />
             <Stack.Screen name="annual-access" />
             <Stack.Screen name="annual-invite" />
+            <Stack.Screen name="interest-2027" />
           </Stack>
         </ThemeProvider>
       </AuthContext.Provider>

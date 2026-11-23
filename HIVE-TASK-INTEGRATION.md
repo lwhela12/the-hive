@@ -108,3 +108,8 @@ Annual invitation creed gate: the isolated 2027 invitation now retrieves the cur
 Dated 2027 interest review: annual admins can now record review decisions on the new separate intake as well as on existing unclassified waitlist interest. Decisions are scoped, versioned and retry-safe; tests verify no invitation is issued. Public intake, abuse protection, a real invite handoff, signed-in verification and deployment remain open.
 
 Public annual interest endpoint foundation: an undeployed function is disabled by default and requires a server-validated Turnstile token for the configured hostname and action before calling the private 2027 intake. Fake-verifier tests cover disabled, failed, wrong-host, wrong-action and valid requests without network access. A real widget, host and secrets, abuse/rate controls, public form, service deployment, real verification and annual intake review remain open. No real request or outreach occurred.
+
+
+### 2027 interest form: local preparation
+
+The isolated 2027 build contains a public interest route guarded by the 2027 vintage flag, an explicit disabled-by-default feature flag, and a public challenge site key. The endpoint separately requires its server-side verification configuration. The form is not linked from the existing login or deployed. Client-side rendering and the actual challenge, rate controls, mobile and desktop visuals, accessibility, and end-to-end submission remain to be verified before launch; the form is not walkthrough-ready. Current 2026 sign-in and intake remain unchanged.
