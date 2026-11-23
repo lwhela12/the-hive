@@ -317,7 +317,9 @@ try:
  assert asuser(4,"select count(*) from hive_vintage_member_directory('11111111-1111-4111-8111-111111111111',2027)")=='1'
  asuser(4,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date,note) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2027-02-10','2027-02-12','Out of town')")
  assert asuser(4,"select count(*) from hive_vintage_availability")=='1'
- asuser(4,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2027-12-31','2028-01-01')",False)
+ asuser(4,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2027-12-31','2028-01-01')")
+ asuser(4,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2026-12-31','2027-01-01')")
+ asuser(4,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2028-01-01','2028-01-02')",False)
  asuser(2,"insert into hive_vintage_availability(community_id,vintage,user_id,kind,start_date,end_date) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2027-02-10','2027-02-12')",False)
  print('PASS: availability is limited to the annual HIVE and the owner.')
 

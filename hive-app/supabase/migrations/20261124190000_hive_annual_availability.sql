@@ -10,7 +10,7 @@ create table public.hive_vintage_availability (
  note text not null default '' check (length(note)<=500),
  created_at timestamptz not null default now(),
  foreign key(community_id,user_id,vintage) references public.hive_vintage_memberships(community_id,user_id,vintage),
- check(start_date<=end_date and extract(year from start_date)=vintage and extract(year from end_date)=vintage)
+ check(start_date<=end_date and start_date < make_date(vintage+1,1,1) and end_date >= make_date(vintage,1,1))
 );
 alter table public.hive_vintage_availability enable row level security;
 revoke all on public.hive_vintage_availability from public,anon,authenticated;

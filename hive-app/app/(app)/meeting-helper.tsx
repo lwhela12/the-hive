@@ -3169,7 +3169,7 @@ export default function MeetingHelperScreen() {
                   const dayEvents = eventsOnDay(dayIso);
                   const birthdayNames = isVintagePreview && day.getFullYear() === 2027 && annualBirthdays?.key === birthdayScope
                     ? annualBirthdays.rows.filter(item => item.day === dayIso.slice(5)).map(item => item.name) : [];
-                  const availability = isVintagePreview && annualAvailability?.key === birthdayScope ? annualAvailability.rows.filter(item => item.start_date <= dayIso && dayIso <= item.end_date) : [];
+                  const availability = isVintagePreview && day.getFullYear() === 2027 && annualAvailability?.key === birthdayScope ? annualAvailability.rows.filter(item => item.start_date <= dayIso && dayIso <= item.end_date) : [];
                   const awayEvents = dayEvents.filter(isAwayEvent);
                   const plannedEvents = dayEvents.filter((event) => !isAwayEvent(event));
                   const isMeetingDay = plannedEvents.some((event) => event.event_type === 'meeting');
