@@ -1,4 +1,6 @@
 import '../global.css';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { chooseAnnualMembership } from '../lib/annualMembershipSelection';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Stack, usePathname, router } from 'expo-router';
 import { ThemeProvider, DefaultTheme } from '@react-navigation/native';
@@ -219,7 +221,7 @@ function AppPrefetcher({
   userId: string | null;
   isAuthenticated: boolean;
 }) {
-  usePrefetchAppData(communityId, userId, isAuthenticated);
+  usePrefetchAppData(communityId, userId, isAuthenticated && process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027');
   useEffect(() => {
     if (!isAuthenticated || !userId) return;
 
@@ -512,11 +514,11 @@ function RootLayoutInner() {
         .select('*')
         .eq('id', userId)
         .single(),
-      supabase
-        .from('community_memberships')
-        .select('community_id, role, community:communities(*)')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: true }),
+      process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+        ? (supabase as any).rpc('hive_vintage_my_memberships', {p_vintage:2027})
+        : supabase.from('community_memberships')
+          .select('community_id, role, community:communities(*)')
+          .eq('user_id', userId).order('created_at', { ascending: true }),
     ]), SESSION_DEADLINE_MS, 'Loading your HIVE');
 
     // Handle profile
@@ -554,11 +556,12 @@ function RootLayoutInner() {
     // Handle community context
     if (membershipsResult.error) {
       console.error('[Auth] Memberships fetch error:', membershipsResult.error.message);
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') throw membershipsResult.error;
     }
     let memberships = (membershipsResult.data || []) as unknown as MembershipWithCommunity[];
 
     // If the JOIN query failed (e.g., communities RLS issue), retry without the join
-    if (memberships.length === 0 && membershipsResult.error) {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' && memberships.length === 0 && membershipsResult.error) {
       const { data: plainMemberships, error: retryError } = await supabase
         .from('community_memberships')
         .select('community_id, role')
@@ -581,6 +584,8 @@ function RootLayoutInner() {
       }
     }
 
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') chooseAnnualMembership(memberships,null);
+
     if (memberships.length === 0) {
       if (!isCurrentLoad()) return;
       setMemberships([]);
@@ -597,16 +602,18 @@ function RootLayoutInner() {
     // return above on purpose: if the new membership row has not caught up yet
     // the fresh join stays on the books for the next load rather than being
     // spent on a list that does not contain it yet.
-    const justJoinedId = takeJustJoinedHive();
+    const justJoinedId = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? null : takeJustJoinedHive();
     const justJoinedMembership = justJoinedId
       ? memberships.find(m => m.community_id === justJoinedId)
       : undefined;
 
     // Find the active membership: use profile's current_community_id or fall back to first
-    const currentCommunityId = profileData?.current_community_id;
-    let activeMembership = justJoinedMembership ?? (currentCommunityId
-      ? memberships.find(m => m.community_id === currentCommunityId)
-      : memberships[0]);
+    const currentCommunityId = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? await AsyncStorage.getItem(`hive-selected:2027:${userId}`).catch(()=>null) : profileData?.current_community_id;
+    let activeMembership = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+      ? chooseAnnualMembership(memberships,currentCommunityId ?? null) ?? undefined
+      : justJoinedMembership ?? (currentCommunityId
+        ? memberships.find(m => m.community_id === currentCommunityId)
+        : memberships[0]);
 
     // If profile had a community_id but we don't have membership there, use first
     if (!activeMembership) {
@@ -614,7 +621,7 @@ function RootLayoutInner() {
     }
 
     // If using first membership and profile didn't have community set, update it (fire and forget)
-    if (!currentCommunityId && activeMembership) {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' && !currentCommunityId && activeMembership) {
       supabase
         .from('profiles')
         .update({ current_community_id: activeMembership.community_id })
@@ -647,7 +654,9 @@ function RootLayoutInner() {
     // "which HIVE?" question, so the rest of this tab's life leaves them where
     // they are, and their next sign-in starts above the HIVEs like anyone
     // else's.
-    if (justJoinedId) {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+      setWholeHive(false);
+    } else if (justJoinedId) {
       markHiveConfirmed();
       setWholeHive(false);
     } else if (!hasConfirmedHive()) {
@@ -807,7 +816,9 @@ function RootLayoutInner() {
       setCommunity(target.community);
       setProfile(prev => (prev ? { ...prev, current_community_id: target.community_id } : prev));
 
-      if (profile?.id) {
+      if (profile?.id && process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+        await AsyncStorage.setItem(`hive-selected:2027:${profile.id}`,target.community_id).catch(()=>{});
+      } else if (profile?.id) {
         const { error } = await supabase
           .from('profiles')
           .update({ current_community_id: target.community_id })
