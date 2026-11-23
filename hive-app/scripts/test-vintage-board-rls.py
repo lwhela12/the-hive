@@ -40,6 +40,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125000000_hive_annual_notification_settings.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125010000_hive_annual_membership_selection.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125020000_hive_annual_offboarding.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125030000_hive_annual_queen_bee.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -406,6 +407,14 @@ try:
  news=f"select hive_save_meeting_news('11111111-1111-4111-8111-111111111111',2027,'{created}','abcdabcd-0000-4000-8000-000000000015',0,'Hello HIVE')"
  asuser(4,news,False)
  run(p+['-c',"insert into hive_vintage_administrators(membership_id) select id from hive_vintage_memberships where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
+
+ queen=f"select hive_set_annual_queen('11111111-1111-4111-8111-111111111111',2027,'{created}','00000000-0000-4000-8000-000000000004','abcdabcd-0000-4000-8000-000000000026',0)"
+ assert asuser(4,queen)=='1'
+ assert asuser(4,queen)=='1'
+ asuser(4,queen.replace('000000000026','000000000027'),False)
+ asuser(2,queen,False)
+ assert asuser(4,f"select count(*) from hive_vintage_queen_bee where event_id='{created}' and member_id='00000000-0000-4000-8000-000000000004'")=='1'
+ print('PASS: Legacy Queen Bee selection is explicit, admin-scoped and retry-safe.')
  assert asuser(4,news)=='1'
  reference="select hive_save_annual_reference('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000022','{\"action\":\"add\",\"title\":\"HIVE guide\",\"url\":\"https://example.org/guide\"}'::jsonb)"
  assert asuser(4,reference)=='abcdabcd-0000-4000-8000-000000000022'
