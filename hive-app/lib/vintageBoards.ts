@@ -56,22 +56,30 @@ export async function listVintageReplies(context: VintageBoardContext, postId: s
     return data as VintageReply[];
   });
 }
-export async function createVintagePost(context: VintageBoardContext, input: { title: string; content: string; audience: VintageAudience }): Promise<VintagePost> {
+export async function createVintagePost(context: VintageBoardContext, input: { title: string; content: string; audience: VintageAudience }, operationId: string): Promise<VintagePost> {
   if (input.audience !== 'both' && input.audience !== context.area) throw new Error('Choose the selected HIVE or both HIVEs.');
-  const title = input.title.trim();
+  const title = input.title.trim(), content=input.content.trim();
   if (!title || title.length > 200) throw new Error('Enter a title of up to 200 characters.');
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(operationId)) throw new Error('Invalid operation.');
   const [board, author_id] = await Promise.all([requireBoard(context), currentUserId()]);
-  const { data, error } = await supabase.from('hive_vintage_board_posts').insert({ board_id: board.id, author_id, title, content: input.content.trim(), audience: input.audience }).select('*').single();
-  if (error) throw error;
-  return data as VintagePost;
+  const expected={id:operationId,board_id:board.id,author_id,title,content,audience:input.audience};
+  const inserted=await supabase.from('hive_vintage_board_posts').insert(expected).select('*').maybeSingle();
+  if (!inserted.error && inserted.data) return inserted.data as VintagePost;
+  const existing=await supabase.from('hive_vintage_board_posts').select('*').eq('id',operationId).eq('board_id',board.id).is('archived_at',null).in('audience',[context.area,'both']).maybeSingle();
+  if (!existing.error && existing.data && Object.entries(expected).every(([key,value])=>(existing.data as unknown as Record<string,unknown>)[key]===value)) return existing.data as VintagePost;
+  throw new Error('Post not confirmed. Retry the earlier post.');
 }
-export async function createVintageReply(context: VintageBoardContext, postId: string, content: string, parentReplyId: string | null = null): Promise<VintageReply> {
+export async function createVintageReply(context: VintageBoardContext, postId: string, content: string, parentReplyId: string | null, operationId: string): Promise<VintageReply> {
   const text = content.trim();
   if (!text) throw new Error('Write a reply first.');
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(operationId)) throw new Error('Invalid operation.');
   const [post, author_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
-  const { data, error } = await supabase.from('hive_vintage_board_replies').insert({ post_id: post.id, author_id, content: text, parent_reply_id: parentReplyId }).select('*').single();
-  if (error) throw error;
-  return data as VintageReply;
+  const expected={id:operationId,post_id:post.id,author_id,content:text,parent_reply_id:parentReplyId};
+  const inserted=await supabase.from('hive_vintage_board_replies').insert(expected).select('*').maybeSingle();
+  if (!inserted.error && inserted.data) return inserted.data as VintageReply;
+  const existing=await supabase.from('hive_vintage_board_replies').select('*').eq('id',operationId).eq('post_id',post.id).maybeSingle();
+  if (!existing.error && existing.data && Object.entries(expected).every(([key,value])=>(existing.data as unknown as Record<string,unknown>)[key]===value)) return existing.data as VintageReply;
+  throw new Error('Reply not confirmed. Retry the earlier reply.');
 }
 
 export async function editVintagePost(context: VintageBoardContext, postId: string, title: string, content: string): Promise<VintagePost> {

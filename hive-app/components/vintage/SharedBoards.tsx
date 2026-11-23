@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { createVintagePost, createVintageReply, getVintagePostAuthor, getVintageReplyAuthor, editVintagePost, editVintageReply, requirePost, listVintagePosts, listVintageReplies, listVintageFiles, type VintageFile, type VintageArea, type VintageAudience, type VintageBoardContext, type VintageBoardKey, type VintagePost, type VintageReply } from '../../lib/vintageBoards';
 
@@ -7,6 +9,8 @@ import { EditButton } from '../ui/EditButton';
 import { Avatar } from '../ui/Avatar';
 import { VintageFiles, VintageReplyFiles } from './VintageFiles';
 import { orderVintageReplies } from '../../lib/vintageReplyOrder';
+
+type PendingWrite={id:string;kind:'post'|'reply';postId:string|null;parentId:string|null;title:string;content:string;audience:VintageAudience};
 
 const names: Record<VintageBoardKey, string> = { help: 'HIVE Help', approved: 'HIVE Approved', discussion: 'Discussion' };
 const audiences: Record<VintageAudience, string> = { legacy: 'Legacy', tech: 'Tech', both: 'Both HIVEs' };
@@ -53,6 +57,10 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
   const [fileBusy, setFileBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [pendingWrite,setPendingWrite]=useState<PendingWrite|null>(null);
+  const [writeStorageReady,setWriteStorageReady]=useState(false);
+  const writeKey=`hive-board-write:${session?.user.id??'none'}:${vintage}:${area}:${key??'none'}`;
+  useEffect(()=>{let active=true;setPendingWrite(null);setWriteStorageReady(false);if(!key||!session?.user.id)return()=>{active=false};void AsyncStorage.getItem(writeKey).then(raw=>{if(!active)return;if(raw){const pending=JSON.parse(raw) as PendingWrite;if(!pending.id||!['post','reply'].includes(pending.kind)||typeof pending.content!=='string')throw Error('Invalid pending operation');setPendingWrite(pending)}setWriteStorageReady(true)}).catch(()=>{if(active)setError('Could not check for an earlier post. Please reopen the board when connected.')});return()=>{active=false}},[writeKey,key,session?.user.id]);
   const context = useCallback((board: VintageBoardKey): VintageBoardContext => ({ vintage, area, key: board }), [vintage, area]);
   useEffect(() => {
     if (!key || post || compose) return;
@@ -86,14 +94,27 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
     getVintagePostAuthor(context(key), post.id).then(value => { if (active) setAuthor(value); }).catch(() => { if (active) setAuthor(null); });
     return () => { active = false; };
   }, [key, post?.id, context]);
-  async function submit() {
-    if (!key || busy) return;
+  async function submit(retry?:PendingWrite) {
+    if (!key || busy || !writeStorageReady) return;
+    if (!retry && pendingWrite) {setError('Retry the earlier post or reply first.');return;}
+    if (!retry && post && !content.trim()) {setError('Write a reply first.');return;}
+    if (!retry && !post && (!title.trim() || title.trim().length>200)) {setError('Enter a title of up to 200 characters.');return;}
+    const operation:PendingWrite=retry ?? {id:Crypto.randomUUID(),kind:post?'reply':'post',postId:post?.id??null,parentId:replyTo,title:title.trim(),content:content.trim(),audience};
     setBusy(true); setSaving(true); setError(''); setLoadFailed(false); setNotice('');
     try {
-      if (post) { const reply = await createVintageReply(context(key), post.id, content, replyTo); setReplyTo(null); setReplies(old => [...old, reply]); setContent(''); setNotice('Reply posted.'); }
-      else { await createVintagePost(context(key), { title, content, audience }); setTitle(''); setContent(''); setCompose(false); setNotice('Post shared.'); }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Please try again.'); }
-    finally { setBusy(false); setSaving(false); }
+      await AsyncStorage.setItem(writeKey,JSON.stringify(operation));setPendingWrite(operation);
+      if(operation.kind==='reply') {
+        if(!operation.postId)throw Error('Reply not confirmed.');
+        const reply=await createVintageReply(context(key),operation.postId,operation.content,operation.parentId,operation.id);
+        await AsyncStorage.removeItem(writeKey);setPendingWrite(null);
+        if(post?.id===operation.postId)setReplies(old=>old.some(item=>item.id===reply.id)?old:[...old,reply]);
+        setReplyTo(null);setContent('');setNotice('Reply posted.');
+      } else {
+        await createVintagePost(context(key),{title:operation.title,content:operation.content,audience:operation.audience},operation.id);
+        await AsyncStorage.removeItem(writeKey);setPendingWrite(null);setTitle('');setContent('');setCompose(false);setRetry(value=>value+1);setNotice('Post shared.');
+      }
+    } catch {setError('Could not confirm the post or reply. Retry the earlier item to avoid duplicates.');}
+    finally {setBusy(false);setSaving(false);}
   }
   async function saveEdit() {
     if (!key || !post || !editing || busy) return;
@@ -111,13 +132,14 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
     <Text accessibilityRole="header" style={{ fontSize: 25, color: '#29241D', fontWeight: '700' }}>{post ? post.title : compose ? 'New post' : key ? names[key] : 'Boards'}</Text>
     <Text style={{color:'#6c5a3b'}}>{area === 'legacy' ? 'Legacy HIVE' : 'Tech HIVE'} · {vintage} · Shared boards</Text>
     {!post && !compose && <Text style={{color:'#6c5a3b'}}>Both HIVEs use these boards. Each post shows whether it is for Legacy, Tech, or both.</Text>}
+    {key && pendingWrite && <View style={{padding:12,backgroundColor:'#fff3d3',gap:6}}><Text>An earlier {pendingWrite.kind} needs confirmation.</Text><Pressable accessibilityRole="button" disabled={busy || !writeStorageReady} onPress={()=>void submit(pendingWrite)} style={{minHeight:44,justifyContent:'center'}}><Text>Retry earlier {pendingWrite.kind}</Text></Pressable></View>}
     {!!error && <Text accessibilityRole="alert" style={{ color: '#A22828' }}>{error}</Text>}{loadFailed && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Try again</Text></Pressable>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
     {!key && (Object.keys(names) as VintageBoardKey[]).map(k => <Pressable key={k} accessibilityRole="button" onPress={() => { setPosts([]); setKey(k); }} style={{ ...button, backgroundColor: '#FFF7E7', borderWidth: 1, borderColor: '#CDBA91' }}><Text style={{ fontSize: 18 }}>{names[k]}</Text><Text style={{color:'#6c5a3b'}}>Legacy & Tech · {vintage}</Text></Pressable>)}
     {key && !post && !compose && <><Pressable accessibilityRole="button" onPress={() => { setAudience('both'); setCompose(true); }} style={button}><Text style={{ color: 'white' }}>New post</Text></Pressable>{!busy && posts.length === 0 && !error && <Text>No posts yet. Start a conversation.</Text>}{posts.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => { setReplies([]); setPost(item); }} style={{ padding: 14, borderWidth: 1, borderColor: '#D3C5A9', borderRadius: 8 }}><Text style={{ fontSize: 17, fontWeight: '600' }}>{item.title}</Text><Text>{audiences[item.audience]}</Text></Pressable>)}</>}
     {post && <><Text>{audiences[post.audience]}</Text>{author && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Avatar name={author.display_name} url={author.avatar_url} size={36} /><Text>{author.display_name}</Text></View>}<Text selectable>{post.content}</Text>{replyFilesError && <View><Text accessibilityRole="alert">Could not load reply files.</Text><Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Try again</Text></Pressable></View>}{key && <VintageFiles context={context(key)} postId={post.id} onBusyChange={setFileBusy} />}{session?.user.id === post.author_id && !editing && <EditButton accessibilityLabel="Edit post" onPress={() => { setEditing('post'); setEditTitle(post.title); setEditContent(post.content); }} />}{linkedReply && repliesLoaded && !replies.some(reply=>reply.id===linkedReply) && <Text accessibilityRole="alert">The linked reply is not available in this discussion.</Text>}{orderVintageReplies(replies).map(({reply,depth}) => <View key={reply.id} onLayout={event=>{if(reply.id===linkedReply&&!scrolledReply.current){scrolledReply.current=true;const y=event.nativeEvent.layout.y;requestAnimationFrame(()=>scroll.current?.scrollTo({y:Math.max(0,y-20),animated:true}));}}} style={{ padding: 12, marginLeft: Math.min(depth, 2) * 16, backgroundColor: '#F7F2E7', borderRadius: 8, borderWidth:reply.id===linkedReply?2:0, borderColor:'#795817' }}>{reply.id===linkedReply && <Text accessibilityRole="header" style={{fontWeight:'700',color:'#795817'}}>Linked reply</Text>}{depth > 0 && <Text>Reply</Text>}{key && <ReplyAuthor context={context(key)} replyId={reply.id} />}<Text selectable>{reply.content}</Text>{key && <VintageReplyFiles context={context(key)} postId={post.id} files={replyFiles.filter(file => file.reply_id === reply.id)} />}{!editing && <Pressable accessibilityRole="button" accessibilityLabel="Reply to comment" onPress={() => setReplyTo(reply.id)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Reply</Text></Pressable>}{session?.user.id === reply.author_id && !editing && <EditButton accessibilityLabel="Edit reply" onPress={() => { setEditing(reply.id); setEditContent(reply.content); }} />}</View>)}</>}
     {editing && <>{editing === 'post' && <TextInput accessibilityLabel="Edit title" value={editTitle} onChangeText={setEditTitle} style={input} maxLength={200} />}<TextInput accessibilityLabel={editing === 'post' ? 'Edit post' : 'Edit reply'} value={editContent} onChangeText={setEditContent} multiline style={{ ...input, minHeight: 100, textAlignVertical: 'top' }} /><Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} onPress={saveEdit} style={button}><Text style={{ color: 'white' }}>{saving ? 'Saving…' : 'Save changes'}</Text></Pressable></>}
     {!editing && (compose || post) && <>{compose && <><Text>Audience</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([area, 'both'] as VintageAudience[]).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: audience === value }} onPress={() => setAudience(value)} style={{ ...button, backgroundColor: audience === value ? '#6C521A' : '#DDD3BE' }}><Text style={{ color: audience === value ? 'white' : '#29241D' }}>{audiences[value]}</Text></Pressable>)}</View><TextInput accessibilityLabel="Title" placeholder="Title" value={title} onChangeText={setTitle} style={input} maxLength={200} /></>}
-      {post && replyTo && <View><Text>Replying to a comment</Text><Pressable accessibilityRole="button" onPress={() => setReplyTo(null)} style={{ minHeight:44, justifyContent:'center' }}><Text>Cancel reply</Text></Pressable></View>}<TextInput accessibilityLabel={post ? 'Reply' : 'Post'} placeholder={post ? 'Write a reply' : 'Write your post'} value={content} onChangeText={setContent} multiline style={{ ...input, minHeight: 100, textAlignVertical: 'top' }} /><Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={submit} style={button}><Text style={{ color: 'white' }}>{busy ? 'Saving…' : post ? 'Post reply' : 'Share post'}</Text></Pressable></>}
+      {post && replyTo && <View><Text>Replying to a comment</Text><Pressable accessibilityRole="button" onPress={() => setReplyTo(null)} style={{ minHeight:44, justifyContent:'center' }}><Text>Cancel reply</Text></Pressable></View>}<TextInput accessibilityLabel={post ? 'Reply' : 'Post'} placeholder={post ? 'Write a reply' : 'Write your post'} value={content} onChangeText={setContent} multiline style={{ ...input, minHeight: 100, textAlignVertical: 'top' }} /><Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !writeStorageReady || !!pendingWrite }} disabled={busy || !writeStorageReady || !!pendingWrite} onPress={()=>void submit()} style={button}><Text style={{ color: 'white' }}>{busy ? 'Saving…' : post ? 'Post reply' : 'Share post'}</Text></Pressable></>}
     {busy && <ActivityIndicator accessibilityLabel="Loading" />}
   </ScrollView>;
 }
