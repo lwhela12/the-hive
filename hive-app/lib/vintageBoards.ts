@@ -82,22 +82,22 @@ export async function createVintageReply(context: VintageBoardContext, postId: s
   throw new Error('Reply not confirmed. Retry the earlier reply.');
 }
 
-export async function editVintagePost(context: VintageBoardContext, postId: string, title: string, content: string): Promise<VintagePost> {
+export async function editVintagePost(context: VintageBoardContext, expected: VintagePost, title: string, content: string): Promise<VintagePost> {
   const trimmed = title.trim();
   if (!trimmed || trimmed.length > 200) throw new Error('Enter a title of up to 200 characters.');
-  const post = await requirePost(context, postId);
-  const { data, error } = await supabase.from('hive_vintage_board_posts').update({ title: trimmed, content: content.trim() }).eq('id', post.id).select('*').maybeSingle();
+  const post = await requirePost(context, expected.id);
+  const { data, error } = await supabase.from('hive_vintage_board_posts').update({ title: trimmed, content: content.trim() }).eq('id', post.id).eq('title', expected.title).eq('content', expected.content).select('*').maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error('This post cannot be edited.');
+  if (!data) throw new Error('This post changed or is no longer available. Your draft is still here; copy it before reopening the post.');
   return data as VintagePost;
 }
-export async function editVintageReply(context: VintageBoardContext, postId: string, replyId: string, content: string): Promise<VintageReply> {
+export async function editVintageReply(context: VintageBoardContext, postId: string, expected: VintageReply, content: string): Promise<VintageReply> {
   const trimmed = content.trim();
   if (!trimmed) throw new Error('Write a reply first.');
   const post = await requirePost(context, postId);
-  const { data, error } = await supabase.from('hive_vintage_board_replies').update({ content: trimmed }).eq('id', replyId).eq('post_id', post.id).select('*').maybeSingle();
+  const { data, error } = await supabase.from('hive_vintage_board_replies').update({ content: trimmed }).eq('id', expected.id).eq('post_id', post.id).eq('content', expected.content).select('*').maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error('This reply cannot be edited.');
+  if (!data) throw new Error('This reply changed or is no longer available. Your draft is still here; copy it before reopening the discussion.');
   return data as VintageReply;
 }
 

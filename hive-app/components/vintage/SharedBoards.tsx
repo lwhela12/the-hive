@@ -124,8 +124,8 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
     if (!key || !post || !editing || busy) return;
     setBusy(true); setSaving(true); setError(''); setNotice('');
     try {
-      if (editing === 'post') setPost(await editVintagePost(context(key), post.id, editTitle, editContent));
-      else { const updated = await editVintageReply(context(key), post.id, editing, editContent); setReplies(old => old.map(reply => reply.id === updated.id ? updated : reply)); }
+      if (editing === 'post') setPost(await editVintagePost(context(key), post, editTitle, editContent));
+      else { const original=replies.find(reply=>reply.id===editing); if(!original)throw new Error('This reply is no longer available. Your draft is still here.'); const updated = await editVintageReply(context(key), post.id, original, editContent); setReplies(old => old.map(reply => reply.id === updated.id ? updated : reply)); }
       setEditing(null); setNotice('Changes saved.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Please try again.'); }
     finally { setBusy(false); setSaving(false); }

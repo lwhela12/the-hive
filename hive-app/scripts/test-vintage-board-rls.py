@@ -92,6 +92,15 @@ try:
  assert run(p+['-c',"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000002'"],capture_output=True,text=True).stdout.strip()=='1'
  run(p+['-c',"delete from hive_private.hive_help_focus_receipts where operation_id='abcdabcd-0000-4000-8000-000000000002'; delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000002'; delete from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
  print('PASS: monthly focus uses one shared thread reply and safely rejects changed retries and revoked members.')
+ # A stale editor must not replace a newer post or reply.
+ asuser(1,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000099','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','both','Original','First')")
+ asuser(1,"insert into hive_vintage_board_replies(id,post_id,author_id,content) values ('abcdabcd-0000-4000-8000-000000000098','abcdabcd-0000-4000-8000-000000000099','00000000-0000-4000-8000-000000000001','First reply')")
+ assert asuser(1,"with changed as (update hive_vintage_board_posts set content='Newer' where id='abcdabcd-0000-4000-8000-000000000099' and title='Original' and content='First' returning 1) select count(*) from changed")=='1'
+ assert asuser(1,"with changed as (update hive_vintage_board_posts set content='Stale' where id='abcdabcd-0000-4000-8000-000000000099' and title='Original' and content='First' returning 1) select count(*) from changed")=='0'
+ assert asuser(1,"with changed as (update hive_vintage_board_replies set content='Newer reply' where id='abcdabcd-0000-4000-8000-000000000098' and content='First reply' returning 1) select count(*) from changed")=='1'
+ assert asuser(1,"with changed as (update hive_vintage_board_replies set content='Stale reply' where id='abcdabcd-0000-4000-8000-000000000098' and content='First reply' returning 1) select count(*) from changed")=='0'
+ run(p+['-c',"delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000098';delete from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000099'"],stdout=subprocess.DEVNULL)
+ print('PASS: conditional board edits do not overwrite newer posts or replies.')
  assert asuser(1,"select count(*) from hive_vintage_resolve_board(2026,'legacy','help')")=='1'
  assert asuser(1,"select count(*) from hive_vintage_resolve_board(2026,'tech','help')")=='0'
  assert asuser(2,"select count(*) from hive_vintage_resolve_board(2026,'tech','help')")=='1'
