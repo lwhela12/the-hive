@@ -238,6 +238,19 @@ try:
  assert asuser(2,"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2026)")=='0'
  print('PASS: board activity follows the selected HIVE and includes replies without exposing other audiences.')
  print('PASS: new reply parents must belong to the same visible thread.')
+ operation_post="insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000020','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','legacy','Retry fixture','Original body')"
+ asuser(1,operation_post)
+ asuser(1,operation_post,False)
+ assert asuser(1,"select count(*) from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000020' and title='Retry fixture' and content='Original body'")=='1'
+ assert asuser(2,"select count(*) from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000020'")=='0'
+ operation_reply="insert into hive_vintage_board_replies(id,post_id,author_id,content) values ('abcdabcd-0000-4000-8000-000000000021','abcdabcd-0000-4000-8000-000000000020','00000000-0000-4000-8000-000000000001','Retry reply')"
+ asuser(1,operation_reply)
+ asuser(1,operation_reply,False)
+ assert asuser(1,"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000021' and content='Retry reply'")=='1'
+ assert asuser(2,"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000021'")=='0'
+ run(p+['-c',"delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000021'; delete from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000020'"],stdout=subprocess.DEVNULL)
+ print('PASS: client operation IDs are insertable once and retry readback respects private audience.')
+
  reply_file='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/00000000-0000-4000-8000-000000000001/reply.png'
  asuser(1,f"insert into storage.objects values ('hive-vintage-attachments','{reply_file}')")
  asuser(1,f"insert into hive_vintage_files(post_id,reply_id,uploader_id,object_key,filename) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','{reply_id}','00000000-0000-4000-8000-000000000001','{reply_file}','reply.png')")
