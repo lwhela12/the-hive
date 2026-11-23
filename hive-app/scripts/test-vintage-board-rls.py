@@ -371,6 +371,11 @@ try:
  asuser(4,help_event.replace('000000000008','000000000009').replace('"help":"true"','"help":"false"'),False)
  run(p+['-c',"insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000004',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000004',2027,now()-interval '1 hour',now()+interval '1 hour'); update hive_vintage_board_posts set audience='tech' where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=2"],stdout=subprocess.DEVNULL)
  asuser(4,help_event.replace('000000000008','000000000010'),False)
+ tech_event=asuser(4,create_event.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222').replace('000000000005','000000000011').replace('Garden day','Tech-only event'))
+ assert asuser(4,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{tech_event}'")=='0'
+ assert asuser(4,f"select count(*) from hive_vintage_board_activity('22222222-2222-4222-8222-222222222222',2027) where event_id='{tech_event}'")=='1'
+ assert asuser(4,"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where post_id=(select id from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=2)")=='0'
+
  run(p+['-c',"update hive_vintage_board_posts set audience='both' where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=2; delete from hive_vintage_preview_grants where community_id='22222222-2222-4222-8222-222222222222' and user_id='00000000-0000-4000-8000-000000000004'; update hive_vintage_memberships set state='revoked' where community_id='22222222-2222-4222-8222-222222222222' and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
  print('PASS: annual Help activity atomically links its matching visible monthly thread and retries safely.')
  concurrent_event=create_event.replace('000000000005','000000000007').replace('Garden day','Concurrent day')
