@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { createVintagePost, createVintageReply, getVintagePostAuthor, getVintageReplyAuthor, editVintagePost, editVintageReply, listVintagePosts, listVintageReplies, type VintageArea, type VintageAudience, type VintageBoardContext, type VintageBoardKey, type VintagePost, type VintageReply } from '../../lib/vintageBoards';
+
+import { useAuth } from '../../lib/hooks/useAuth';
+import { EditButton } from '../ui/EditButton';
+import { Avatar } from '../ui/Avatar';
+import { VintageFiles } from './VintageFiles';
+
+const names: Record<VintageBoardKey, string> = { help: 'HIVE Help', approved: 'HIVE Approved', discussion: 'Discussion' };
+const audiences: Record<VintageAudience, string> = { legacy: 'Legacy', tech: 'Tech', both: 'Both HIVEs' };
+const button = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#6C521A' };
+const input = { borderWidth: 1, borderColor: '#9A8A6A', borderRadius: 8, padding: 12, marginTop: 8, minHeight: 44, color: '#29241D' };
+
+function ReplyAuthor({ context, replyId }: { context: VintageBoardContext; replyId: string }) {
+  const [author, setAuthor] = useState<{ display_name: string; avatar_url: string | null } | null>(null);
+  useEffect(() => {
+    let active = true; setAuthor(null);
+    getVintageReplyAuthor(context, replyId).then(value => { if (active) setAuthor(value); }).catch(() => { if (active) setAuthor(null); });
+    return () => { active = false; };
+  }, [context.area, context.vintage, context.key, replyId]);
+  return author ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Avatar name={author.display_name} url={author.avatar_url} size={36} /><Text>{author.display_name}</Text></View> : null;
+}
+
+/** Mounted only by the 2027 navigation once the selected vintage and area are authoritative. */
+export function SharedBoards({ vintage, area, initialBoard, initialPostId }: { vintage: number; area: VintageArea; initialBoard?: VintageBoardKey; initialPostId?: string }) {
+  const { session } = useAuth();
+  const [editing, setEditing] = useState<'post' | string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editContent, setEditContent] = useState('');
+  const [key, setKey] = useState<VintageBoardKey | null>(initialBoard ?? null);
+  const [pendingPostId, setPendingPostId] = useState<string | null>(initialBoard && initialPostId ? initialPostId : null);
+  const [posts, setPosts] = useState<VintagePost[]>([]);
+  const [author, setAuthor] = useState<{ display_name: string; show_bee: boolean; avatar_url: string | null } | null>(null);
+  const [post, setPost] = useState<VintagePost | null>(null);
+  const [replies, setReplies] = useState<VintageReply[]>([]);
+  const [compose, setCompose] = useState(false);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [audience, setAudience] = useState<VintageAudience>('both');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  const context = useCallback((board: VintageBoardKey): VintageBoardContext => ({ vintage, area, key: board }), [vintage, area]);
+  useEffect(() => {
+    if (!key || post || compose) return;
+    let active = true;
+    setBusy(true); setError(''); setLoadFailed(false);
+    listVintagePosts(context(key)).then(rows => { if (!active) return; setPosts(rows); if (pendingPostId) { const match = rows.find(row => row.id === pendingPostId); if (match) setPost(match); else setError('This post is not available in the selected HIVE.'); setPendingPostId(null); } }).catch(() => { if (active) { setError('Could not load posts.'); setLoadFailed(true); } }).finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [key, post, compose, context, retry]);
+  useEffect(() => {
+    if (!key || !post) return;
+    let active = true;
+    setBusy(true); setError(''); setLoadFailed(false);
+    listVintageReplies(context(key), post.id).then(rows => { if (active) setReplies(rows); }).catch(() => { if (active) { setError('Could not load replies.'); setLoadFailed(true); } }).finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [key, post, context, retry]);
+  useEffect(() => {
+    setAuthor(null);
+    if (!key || !post) return;
+    let active = true;
+    getVintagePostAuthor(context(key), post.id).then(value => { if (active) setAuthor(value); }).catch(() => { if (active) setAuthor(null); });
+    return () => { active = false; };
+  }, [key, post?.id, context]);
+  async function submit() {
+    if (!key || busy) return;
+    setBusy(true); setSaving(true); setError(''); setLoadFailed(false); setNotice('');
+    try {
+      if (post) { const reply = await createVintageReply(context(key), post.id, content); setReplies(old => [...old, reply]); setContent(''); setNotice('Reply posted.'); }
+      else { await createVintagePost(context(key), { title, content, audience }); setTitle(''); setContent(''); setCompose(false); setNotice('Post shared.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Please try again.'); }
+    finally { setBusy(false); setSaving(false); }
+  }
+  async function saveEdit() {
+    if (!key || !post || !editing || busy) return;
+    setBusy(true); setSaving(true); setError(''); setNotice('');
+    try {
+      if (editing === 'post') setPost(await editVintagePost(context(key), post.id, editTitle, editContent));
+      else { const updated = await editVintageReply(context(key), post.id, editing, editContent); setReplies(old => old.map(reply => reply.id === updated.id ? updated : reply)); }
+      setEditing(null); setNotice('Changes saved.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Please try again.'); }
+    finally { setBusy(false); setSaving(false); }
+  }
+  function back() { if (saving || fileBusy) return; if (editing) { setEditing(null); setError(''); return; } setPendingPostId(null); setError(''); setLoadFailed(false); setNotice(''); if (post) { setPost(null); setContent(''); } else if (compose) { setCompose(false); } else { setKey(null); } }
+  return <ScrollView contentContainerStyle={{ padding: 20, gap: 14, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
+    {key && <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Back</Text></Pressable>}
+    <Text accessibilityRole="header" style={{ fontSize: 25, color: '#29241D', fontWeight: '700' }}>{post ? post.title : compose ? 'New post' : key ? names[key] : 'Boards'}</Text>
+    {!!error && <Text accessibilityRole="alert" style={{ color: '#A22828' }}>{error}</Text>}{loadFailed && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Try again</Text></Pressable>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+    {!key && (Object.keys(names) as VintageBoardKey[]).map(k => <Pressable key={k} accessibilityRole="button" onPress={() => { setPosts([]); setKey(k); }} style={{ ...button, backgroundColor: '#FFF7E7', borderWidth: 1, borderColor: '#CDBA91' }}><Text style={{ fontSize: 18 }}>{names[k]}</Text></Pressable>)}
+    {key && !post && !compose && <><Pressable accessibilityRole="button" onPress={() => { setAudience('both'); setCompose(true); }} style={button}><Text style={{ color: 'white' }}>New post</Text></Pressable>{!busy && posts.length === 0 && !error && <Text>No posts yet. Start a conversation.</Text>}{posts.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => { setReplies([]); setPost(item); }} style={{ padding: 14, borderWidth: 1, borderColor: '#D3C5A9', borderRadius: 8 }}><Text style={{ fontSize: 17, fontWeight: '600' }}>{item.title}</Text><Text>{audiences[item.audience]}</Text></Pressable>)}</>}
+    {post && <><Text>{audiences[post.audience]}</Text>{author && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Avatar name={author.display_name} url={author.avatar_url} size={36} /><Text>{author.display_name}</Text></View>}<Text selectable>{post.content}</Text>{key && <VintageFiles context={context(key)} postId={post.id} onBusyChange={setFileBusy} />}{session?.user.id === post.author_id && !editing && <EditButton accessibilityLabel="Edit post" onPress={() => { setEditing('post'); setEditTitle(post.title); setEditContent(post.content); }} />}{replies.map(reply => <View key={reply.id} style={{ padding: 12, backgroundColor: '#F7F2E7', borderRadius: 8 }}>{key && <ReplyAuthor context={context(key)} replyId={reply.id} />}<Text selectable>{reply.content}</Text>{session?.user.id === reply.author_id && !editing && <EditButton accessibilityLabel="Edit reply" onPress={() => { setEditing(reply.id); setEditContent(reply.content); }} />}</View>)}</>}
+    {editing && <>{editing === 'post' && <TextInput accessibilityLabel="Edit title" value={editTitle} onChangeText={setEditTitle} style={input} maxLength={200} />}<TextInput accessibilityLabel={editing === 'post' ? 'Edit post' : 'Edit reply'} value={editContent} onChangeText={setEditContent} multiline style={{ ...input, minHeight: 100, textAlignVertical: 'top' }} /><Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} onPress={saveEdit} style={button}><Text style={{ color: 'white' }}>{saving ? 'Saving…' : 'Save changes'}</Text></Pressable></>}
+    {!editing && (compose || post) && <>{compose && <><Text>Audience</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([area, 'both'] as VintageAudience[]).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: audience === value }} onPress={() => setAudience(value)} style={{ ...button, backgroundColor: audience === value ? '#6C521A' : '#DDD3BE' }}><Text style={{ color: audience === value ? 'white' : '#29241D' }}>{audiences[value]}</Text></Pressable>)}</View><TextInput accessibilityLabel="Title" placeholder="Title" value={title} onChangeText={setTitle} style={input} maxLength={200} /></>}
+      <TextInput accessibilityLabel={post ? 'Reply' : 'Post'} placeholder={post ? 'Write a reply' : 'Write your post'} value={content} onChangeText={setContent} multiline style={{ ...input, minHeight: 100, textAlignVertical: 'top' }} /><Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={submit} style={button}><Text style={{ color: 'white' }}>{busy ? 'Saving…' : post ? 'Post reply' : 'Share post'}</Text></Pressable></>}
+    {busy && <ActivityIndicator accessibilityLabel="Loading" />}
+  </ScrollView>;
+}

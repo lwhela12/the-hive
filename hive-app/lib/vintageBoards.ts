@@ -1,0 +1,137 @@
+import { supabase } from './supabase';
+import { Platform } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import type { SelectedFile } from './filePicker';
+
+import type { VintageArea, VintageBoardKey, VintageAudience, VintageBoard, VintagePost, VintageReply, VintageBoardContext, VintageFile } from './vintageBoardTypes';
+export type { VintageArea, VintageBoardKey, VintageAudience, VintageBoard, VintagePost, VintageReply, VintageBoardContext, VintageFile } from './vintageBoardTypes';
+
+/** Resolve through the authenticated server, including the selected area. */
+export async function resolveVintageBoard(context: VintageBoardContext): Promise<VintageBoard | null> {
+  const { data, error } = await supabase.rpc('hive_vintage_resolve_board', { p_vintage: context.vintage, p_area: context.area, p_board_key: context.key });
+  if (error) throw error;
+  return ((data as VintageBoard[] | null) ?? [])[0] ?? null;
+}
+async function requireBoard(context: VintageBoardContext): Promise<VintageBoard> {
+  const board = await resolveVintageBoard(context);
+  if (!board) throw new Error('This board is not available in the selected HIVE.');
+  return board;
+}
+async function currentUserId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error('Please sign in to participate.');
+  return data.user.id;
+}
+/** Database policies remain authoritative; the area filter narrows a dual member's view. */
+export async function listVintagePosts(context: VintageBoardContext): Promise<VintagePost[]> {
+  const board = await requireBoard(context);
+  const { data, error } = await supabase.from('hive_vintage_board_posts').select('*')
+    .eq('board_id', board.id).is('archived_at', null).in('audience', [context.area, 'both']).order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as VintagePost[];
+}
+async function requirePost(context: VintageBoardContext, postId: string): Promise<VintagePost> {
+  const board = await requireBoard(context);
+  const { data, error } = await supabase.from('hive_vintage_board_posts').select('*')
+    .eq('board_id', board.id).eq('id', postId).in('audience', [context.area, 'both']).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This post is not available in the selected HIVE.');
+  return data as VintagePost;
+}
+export async function listVintageReplies(context: VintageBoardContext, postId: string): Promise<VintageReply[]> {
+  const post = await requirePost(context, postId);
+  const { data, error } = await supabase.from('hive_vintage_board_replies').select('*')
+    .eq('post_id', post.id).order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as VintageReply[];
+}
+export async function createVintagePost(context: VintageBoardContext, input: { title: string; content: string; audience: VintageAudience }): Promise<VintagePost> {
+  if (input.audience !== 'both' && input.audience !== context.area) throw new Error('Choose the selected HIVE or both HIVEs.');
+  const title = input.title.trim();
+  if (!title || title.length > 200) throw new Error('Enter a title of up to 200 characters.');
+  const [board, author_id] = await Promise.all([requireBoard(context), currentUserId()]);
+  const { data, error } = await supabase.from('hive_vintage_board_posts').insert({ board_id: board.id, author_id, title, content: input.content.trim(), audience: input.audience }).select('*').single();
+  if (error) throw error;
+  return data as VintagePost;
+}
+export async function createVintageReply(context: VintageBoardContext, postId: string, content: string): Promise<VintageReply> {
+  const text = content.trim();
+  if (!text) throw new Error('Write a reply first.');
+  const [post, author_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
+  const { data, error } = await supabase.from('hive_vintage_board_replies').insert({ post_id: post.id, author_id, content: text }).select('*').single();
+  if (error) throw error;
+  return data as VintageReply;
+}
+
+export async function editVintagePost(context: VintageBoardContext, postId: string, title: string, content: string): Promise<VintagePost> {
+  const trimmed = title.trim();
+  if (!trimmed || trimmed.length > 200) throw new Error('Enter a title of up to 200 characters.');
+  const post = await requirePost(context, postId);
+  const { data, error } = await supabase.from('hive_vintage_board_posts').update({ title: trimmed, content: content.trim() }).eq('id', post.id).select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This post cannot be edited.');
+  return data as VintagePost;
+}
+export async function editVintageReply(context: VintageBoardContext, postId: string, replyId: string, content: string): Promise<VintageReply> {
+  const trimmed = content.trim();
+  if (!trimmed) throw new Error('Write a reply first.');
+  const post = await requirePost(context, postId);
+  const { data, error } = await supabase.from('hive_vintage_board_replies').update({ content: trimmed }).eq('id', replyId).eq('post_id', post.id).select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This reply cannot be edited.');
+  return data as VintageReply;
+}
+
+export async function getVintagePostAuthor(context: VintageBoardContext, postId: string): Promise<{ display_name: string; show_bee: boolean; avatar_url: string | null } | null> {
+  const post = await requirePost(context, postId);
+  const { data, error } = await supabase.rpc('hive_vintage_post_author', { p_post: post.id, p_area: context.area });
+  if (error) throw error;
+  return data?.[0] ?? null;
+}
+
+export async function getVintageReplyAuthor(context: VintageBoardContext, replyId: string): Promise<{ display_name: string; show_bee: boolean; avatar_url: string | null } | null> {
+  const { data, error } = await supabase.rpc('hive_vintage_reply_author', { p_reply: replyId, p_area: context.area });
+  if (error) throw error;
+  return data?.[0] ?? null;
+}
+
+const VINTAGE_BUCKET = 'hive-vintage-attachments';
+export async function listVintageFiles(context: VintageBoardContext, postId: string): Promise<VintageFile[]> {
+  const post = await requirePost(context, postId);
+  const { data, error } = await supabase.from('hive_vintage_files').select('*').eq('post_id', post.id).order('created_at', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+export async function uploadVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile): Promise<{ post_id: string; uploader_id: string; object_key: string; filename: string }> {
+  const [post, uploader_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
+  const object_key = `${post.id}/${uploader_id}/${Crypto.randomUUID()}`;
+  let body: Blob | FormData;
+  if (Platform.OS === 'web') {
+    if (file.file) body = file.file;
+    else { const response = await fetch(file.uri); if (!response.ok) throw new Error('Could not read this file.'); body = await response.blob(); }
+  } else {
+    const form = new FormData();
+    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType || 'application/octet-stream' } as unknown as Blob);
+    body = form;
+  }
+  const { error } = await supabase.storage.from(VINTAGE_BUCKET).upload(object_key, body, { upsert: false, contentType: file.mimeType || 'application/octet-stream' });
+  if (error) throw error;
+  return { post_id: post.id, uploader_id, object_key, filename: file.name.slice(0, 255) || 'File' };
+}
+export async function registerVintageFile(record: Omit<VintageFile, 'id' | 'created_at'>): Promise<VintageFile> {
+  const existing = await supabase.from('hive_vintage_files').select('*').eq('object_key', record.object_key).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (existing.data) return existing.data;
+  const { data, error } = await supabase.from('hive_vintage_files').insert(record).select('*').single();
+  if (error) throw error;
+  return data;
+}
+export async function signVintageFile(context: VintageBoardContext, postId: string, file: VintageFile): Promise<string> {
+  const post = await requirePost(context, postId);
+  if (file.post_id !== post.id) throw new Error('This file is not in the selected thread.');
+  const { data, error } = await supabase.storage.from(VINTAGE_BUCKET).createSignedUrl(file.object_key, 60);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error('Could not open this file.');
+  return data.signedUrl;
+}

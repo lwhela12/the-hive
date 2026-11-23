@@ -1,3 +1,4 @@
+import { SharedBoardsEntry } from '../../components/vintage/SharedBoardsEntry';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, FlatList, RefreshControl, Pressable, ActivityIndicator, TextInput, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -141,6 +142,21 @@ function stackHeaderTitle(name: string, headerWidth: number): string {
 }
 
 export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } = {}) {
+  // This is set only by a separately configured 2027 build. The existing
+  // 2026 destination remains on its original data and screen.
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageBoardsRoute />;
+  return <LegacyBoardScreen reach={reach} />;
+}
+
+function VintageBoardsRoute() {
+  const params = useLocalSearchParams<{ board?: string | string[]; postId?: string | string[] }>();
+  const board = getRouteParam(params.board);
+  const postId = getRouteParam(params.postId);
+  const boardKey = board === 'help' || board === 'approved' || board === 'discussion' ? board : undefined;
+  return <SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} />;
+}
+
+function LegacyBoardScreen({ reach = 'hive' }: { reach?: BoardReach }) {
   const {
     profile,
     communityId: myCommunityId,

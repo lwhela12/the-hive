@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+const vm = require('node:vm');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../lib/hiveHelp2027.ts'), 'utf8');
+const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const moduleResult = { exports: {} };
+vm.runInNewContext(javascript, { module: moduleResult, exports: moduleResult.exports });
+const { HIVE_HELP_2027, hiveHelpThemeFor } = moduleResult.exports;
+assert.equal(HIVE_HELP_2027.length, 12);
+assert.equal(new Set(HIVE_HELP_2027.map((theme) => theme.month)).size, 12);
+for (let month = 1; month <= 12; month++) assert.equal(hiveHelpThemeFor(2027, month).month, month);
+for (const [year, month] of [[2026, 1], [2028, 1], [2027, 0], [2027, 13], [2027, 1.5]]) assert.equal(hiveHelpThemeFor(year, month), null);
+for (const month of [3, 4, 5]) assert.equal(hiveHelpThemeFor(2027, month).status, 'proposed');
+console.log('2027 HIVE Help: twelve distinct themes, proposals marked, no cross-vintage reuse.');

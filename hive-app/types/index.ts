@@ -1105,6 +1105,24 @@ export interface Database {
         Update: Partial<Omit<ContextSummary, 'id' | 'created_at'>>;
         Relationships: [];
       };
+      hive_vintage_files: {
+        Row: import('../lib/vintageBoardTypes').VintageFile;
+        Insert: Omit<import('../lib/vintageBoardTypes').VintageFile, 'id' | 'created_at'> & { id?: string; created_at?: string };
+        Update: never;
+        Relationships: [];
+      };
+      hive_vintage_board_posts: {
+        Row: import('../lib/vintageBoardTypes').VintagePost & { archived_at: string | null; attachments: unknown };
+        Insert: Omit<import('../lib/vintageBoardTypes').VintagePost, 'id' | 'created_at'> & { id?: string; created_at?: string };
+        Update: { title?: string; content?: string };
+        Relationships: [];
+      };
+      hive_vintage_board_replies: {
+        Row: import('../lib/vintageBoardTypes').VintageReply;
+        Insert: Omit<import('../lib/vintageBoardTypes').VintageReply, 'id' | 'created_at'> & { id?: string; created_at?: string };
+        Update: { content?: string };
+        Relationships: [];
+      };
       // Message Board tables
       board_categories: {
         Row: BoardCategory;
@@ -1250,6 +1268,22 @@ export interface Database {
       };
     };
     Functions: {
+      hive_vintage_reply_author: {
+        Args: { p_reply: string; p_area: string };
+        Returns: { display_name: string; show_bee: boolean; avatar_url: string | null }[];
+      };
+      hive_vintage_post_author: {
+        Args: { p_post: string; p_area: string };
+        Returns: { display_name: string; show_bee: boolean; avatar_url: string | null }[];
+      };
+      hive_vintage_resolve_board: {
+        Args: { p_vintage: number; p_area: string; p_board_key: string };
+        Returns: import('../lib/vintageBoardTypes').VintageBoard[];
+      };
+      hive_vintage_selected_area: {
+        Args: { p_vintage: number; p_community: string };
+        Returns: string | null;
+      };
       survey_submission_counts: {
         Args: { p_survey_id: string; p_community_id: string | null; p_period: string };
         Returns: { period_count: number; default_count: number; total_count: number };
