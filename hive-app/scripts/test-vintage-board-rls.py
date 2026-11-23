@@ -574,6 +574,9 @@ try:
  assert service_check(f"select count(*) from hive_board_notice_candidate('{race_id}')")=='0'
  run(p+['-c',f"update hive_private.hive_board_notice_outbox set lease_until=now()-interval '1 second' where id='{race_id}'"],stdout=subprocess.DEVNULL)
  assert service_check(f"select hive_claim_board_notice('{race_id}','{winning}')")=='sending'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000085','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','End-to-end fixture','Fixture')")
+ integrated_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000085',null)")
+ run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-board-delivery-db.mjs',b/'psql',sock,integrated_id])
  print('PASS: notice delivery fencing prevents competing or ambiguous automatic retries; no message was sent.')
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
  fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096',null)"
