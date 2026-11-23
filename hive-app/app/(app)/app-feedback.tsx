@@ -22,6 +22,7 @@ import { uploadMultipleImages, uploadMultipleFiles } from '../../lib/attachmentU
 import type { Attachment } from '../../types';
 import { consumeFeedbackDraft, validFeedbackCaptureNotice } from '../../lib/feedbackDraft';
 import { vintageFeedbackReceipt } from '../../lib/vintageFeedbackReceipt';
+import {claimFeedbackAttempt,clearFeedbackAttempt} from '../../lib/vintageFeedbackStorage';
 import {
   FEEDBACK_WHERE_OPTIONS,
   feedbackReturnPathForLabel,
@@ -199,7 +200,11 @@ export default function AppFeedbackScreen() {
       if (annual) {
         if (!pendingKey || !communityId) throw new Error('Annual context unavailable');
         const record:AnnualPending={userId:profile.id,communityId,body:{...body,community_id:communityId,vintage:2027,operation_id:pendingAnnualRef.current!.operation}};
-        await AsyncStorage.setItem(pendingKey,JSON.stringify(record));
+        if (!await claimFeedbackAttempt(pendingKey,record)) {
+          const existing=await AsyncStorage.getItem(pendingKey);
+          if (existing) setPendingState({key:pendingKey,pending:JSON.parse(existing),error:false});
+          throw new Error('Another feedback attempt is pending');
+        }
         setPendingState({key:pendingKey,pending:record,error:false});
       }
       requestStarted = true;
@@ -209,7 +214,7 @@ export default function AppFeedbackScreen() {
       const annualReceipt = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? vintageFeedbackReceipt(data) : null;
       if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && !annualReceipt) throw new Error('Unconfirmed feedback receipt');
 
-      if (annual && pendingKey) { await AsyncStorage.removeItem(pendingKey); pendingAnnualRef.current = null; setPendingState({key:pendingKey,pending:null,error:false}); }
+      if (annual && pendingKey) { if (!await clearFeedbackAttempt(pendingKey,pendingAnnualRef.current!.operation)) throw Error('A newer feedback attempt is pending'); pendingAnnualRef.current = null; setPendingState({key:pendingKey,pending:null,error:false}); }
       setMessage('');
       setWhereInApp('');
       setWhereOther(false);
@@ -258,7 +263,7 @@ export default function AppFeedbackScreen() {
   const retryEarlier = useCallback(async()=>{
     const pending=currentPending?.pending;if(!pending||!pendingKey||sending||inFlightRef.current)return;
     inFlightRef.current=true;setSending(true);setResult(null);
-    try{const {data,error}=await supabase.functions.invoke('app-feedback',{body:pending.body});if(error)throw error;const receipt=vintageFeedbackReceipt(data);if(!receipt)throw Error('Unconfirmed feedback receipt');await AsyncStorage.removeItem(pendingKey);pendingAnnualRef.current=null;setPendingState({key:pendingKey,pending:null,error:false});setResult({ok:true,emailed:receipt.emailed,text:`${receipt.text} Your current draft remains here.`});}
+    try{const {data,error}=await supabase.functions.invoke('app-feedback',{body:pending.body});if(error)throw error;const receipt=vintageFeedbackReceipt(data);if(!receipt)throw Error('Unconfirmed feedback receipt');if(!await clearFeedbackAttempt(pendingKey,pending.body.operation_id))throw Error('A newer feedback attempt is pending');pendingAnnualRef.current=null;setPendingState({key:pendingKey,pending:null,error:false});setResult({ok:true,emailed:receipt.emailed,text:`${receipt.text} Your current draft remains here.`});}
     catch{setResult({ok:false,emailed:false,text:'We could not confirm the earlier report. It is still saved on this device for another retry.'});}
     finally{inFlightRef.current=false;setSending(false)}
   },[currentPending,pendingKey,sending]);
