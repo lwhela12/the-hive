@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Tabs, usePathname, useRouter } from 'expo-router';
+import { Tabs, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Text, View, ImageSourcePropType, Platform, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -116,6 +116,7 @@ export default function AppLayout() {
   const signedOwnAvatar = useSignedAvatar(profile?.avatar_url);
   const router = useRouter();
   const pathname = usePathname();
+  const returnParams = useGlobalSearchParams();
   /**
    * KEEP THE REMEMBERED CHOICE IN STEP WITH THE ROUTE.
    *
@@ -240,7 +241,7 @@ export default function AppLayout() {
     if (!loading && session && communityId) {
       saveLastAppPath(pathname);
     }
-  }, [loading, session, communityId, pathname]);
+  }, [loading, session, communityId, pathname, returnParams]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -275,7 +276,7 @@ export default function AppLayout() {
     if (!session) {
       // Carry the destination through login. A texted link lands here signed
       // out just as often as signed in, and dropping it sent people to Home.
-      const returnTo = currentReturnTo(pathname);
+      const returnTo = currentReturnTo(pathname, process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? returnParams : undefined);
       router.replace(
         returnTo
           ? ({ pathname: '/(auth)/login', params: { returnTo } } as never)
