@@ -19,6 +19,7 @@ import { SelectedFile } from '../../lib/filePicker';
 import { uploadMultipleImages, uploadMultipleFiles } from '../../lib/attachmentUpload';
 import type { Attachment } from '../../types';
 import { consumeFeedbackDraft, validFeedbackCaptureNotice } from '../../lib/feedbackDraft';
+import { vintageFeedbackReceipt } from '../../lib/vintageFeedbackReceipt';
 import {
   FEEDBACK_WHERE_OPTIONS,
   feedbackReturnPathForLabel,
@@ -185,6 +186,8 @@ export default function AppFeedbackScreen() {
       });
 
       if (error) throw error;
+      const annualReceipt = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? vintageFeedbackReceipt(data) : null;
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && !annualReceipt) throw new Error('Unconfirmed feedback receipt');
 
       setMessage('');
       setWhereInApp('');
@@ -205,9 +208,9 @@ export default function AppFeedbackScreen() {
         ok: failedUploads === 0,
         emailed: !!data?.emailed,
         text:
-          (data?.emailed
+          (annualReceipt?.text ?? (data?.emailed
             ? 'Sent! It landed in Nat’s inbox.'
-            : 'Saved safely. The email hit a snag, so the HIVE team can recover your note.') + missing,
+            : 'Saved safely. The email hit a snag, so the HIVE team can recover your note.')) + missing,
       });
     } catch (error: any) {
       // The function stores before it emails. A network error is therefore
@@ -216,7 +219,9 @@ export default function AppFeedbackScreen() {
       setResult({
         ok: false,
         emailed: false,
-        text: 'That did not send. Your words are still here — try again in a moment.',
+        text: process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+          ? 'We could not confirm whether your note was saved. Your words are still here; check with the HIVE team before retrying to avoid sending it twice.'
+          : 'That did not send. Your words are still here — try again in a moment.',
       });
     } finally {
       inFlightRef.current = false;

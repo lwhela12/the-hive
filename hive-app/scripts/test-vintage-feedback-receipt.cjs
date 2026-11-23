@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const ts=require('typescript');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('lib/vintageFeedbackReceipt.ts','utf8');
+const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const testExports={};vm.runInNewContext(code,{exports:testExports});
+const receipt=testExports.vintageFeedbackReceipt;
+for(const invalid of [null,{},[],{stored:true,emailed:true},{stored:false,id:'id',emailed:true},{stored:true,id:'',emailed:false},{stored:true,id:'id'}])assert.equal(receipt(invalid),null);
+assert.equal(receipt({stored:true,id:'id',emailed:true}).text,'Saved and sent for delivery to Nat.');
+assert.match(receipt({stored:true,id:'id',emailed:false}).text,/email hit a snag/);
+console.log('PASS: feedback requires a saved receipt and does not claim email delivery.');
