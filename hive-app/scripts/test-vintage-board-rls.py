@@ -430,6 +430,12 @@ try:
  assert asuser(4,"select count(*) from events where id='55555555-aaaa-4555-8555-555555555555'")=='1'
  assert asuser(4,"select count(*) from events where id='66666666-aaaa-4666-8666-666666666666'")=='0'
  assert asuser(2,"select count(*) from events where id='55555555-aaaa-4555-8555-555555555555'")=='0'
+ # Mirror the meeting guide's annual IDs and dated event lookup.
+ guide_events="select count(*) from events where community_id='11111111-1111-4111-8111-111111111111' and id in (select event_id from hive_vintage_event_links where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027) and event_date between '2027-02-01' and '2027-12-31' and (status is null or status='scheduled')"
+ assert asuser(4,guide_events)=='1'
+ assert asuser(2,guide_events)=='0'
+ assert asuser(4,guide_events.replace('2027-02-01','2027-03-01'))=='0'
+ print('PASS: meeting event lookup respects selected vintage, membership and date.')
  run(p+['-c',"create policy fixture_legacy_broad_read on events for select to authenticated using (true)"],stdout=subprocess.DEVNULL)
  assert asuser(2,"select count(*) from events where id='55555555-aaaa-4555-8555-555555555555'")=='0'
  assert asuser(2,"select count(*) from events where id='66666666-aaaa-4666-8666-666666666666'")=='1'

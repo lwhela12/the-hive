@@ -16,7 +16,7 @@ export function VintageMeetingEvents({communityId,userId,eventId,eventDate}:{com
    if(!ids.length){if(active)setResult({scope,rows:[],failed:false});return}
    const events=await supabase.from('events').select('id,title,event_date,event_time,event_type').eq('community_id',communityId).in('id',ids).gte('event_date',eventDate).lte('event_date','2027-12-31').or('status.is.null,status.eq.scheduled').order('event_date',{ascending:true});
    if(events.error||!Array.isArray(events.data))throw Error('unavailable');
-   const rows=(events.data as Event[]).filter(row=>row.event_type!=='meeting').slice(0,25);if(active)setResult({scope,rows,failed:false});
+   const rows=(events.data as Event[]).filter(row=>row.event_type!=='meeting');if(active)setResult({scope,rows,failed:false});
   }catch{if(active)setResult({scope,rows:null,failed:true})}})();return()=>{active=false};
  },[scope,communityId,eventId,eventDate,attempt]);
  const current=result?.scope===scope?result:null;
