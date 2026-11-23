@@ -1,0 +1,14 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),ts=require('typescript');let handler,scenario,signed;
+const js=ts.transpileModule(fs.readFileSync('supabase/functions/annual-feedback-attachments/index.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json'}});
+const modules={
+ 'https://deno.land/std@0.168.0/http/server.ts':{serve:f=>handler=f},
+ 'https://esm.sh/@supabase/supabase-js@2':{createClient:(_url,key)=>key==='anon'?{rpc:async name=>({data:name==='is_hive_owner'?scenario.owner:name==='hive_vintage_is_admin'?scenario.admin:scenario.area,error:null})}:{from:()=>{const chain={select:()=>chain,eq:()=>chain,maybeSingle:async()=>({data:scenario.row,error:null})};return chain},storage:{from:()=>({createSignedUrl:async(path,ttl)=>{signed.push({path,ttl});return {data:{signedUrl:'https://example.invalid/signed'},error:null}}})}}},
+ '../_shared/cors.ts':{handleCors:()=>null,jsonResponse:json,errorResponse:(x,status=400)=>json({error:x},status)},
+ '../_shared/auth.ts':{verifySupabaseJwt:async()=>({userId:'owner',token:'token'}),isAuthError:()=>false},
+ '../_shared/feedbackAttachments.ts':{feedbackAttachmentStoragePath:(url,author)=>url==='owned'&&author==='author'?'author/file':null,validateFeedbackAttachmentList:x=>x??[]},
+};
+vm.runInNewContext(js,{exports:{},require:n=>{if(!modules[n])throw Error(n);return modules[n]},Deno:{env:{get:k=>({SUPABASE_URL:'https://example.invalid',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service'})[k]}},Response,Request,console});
+const body={community_id:'11111111-1111-4111-8111-111111111111',feedback_id:'22222222-2222-4222-8222-222222222222'};
+async function call(s){scenario=s;signed=[];const r=await handler(new Request('https://example.invalid',{method:'POST',body:JSON.stringify(body)}));return {status:r.status,body:await r.json(),cache:r.headers.get('Cache-Control'),signed}}
+(async()=>{const base={owner:true,admin:true,area:'legacy',row:{author_id:'author',attachments:[{url:'owned',filename:'report.png'}]}};let r=await call(base);assert.equal(r.status,200);assert.equal(r.cache,'no-store');assert.equal(r.signed[0].ttl,60);assert.equal(r.signed[0].path,'author/file');for(const change of [{owner:false},{admin:false},{area:null}]){r=await call({...base,...change});assert.equal(r.status,403);assert.equal(r.signed.length,0)}r=await call({...base,row:null});assert.equal(r.status,404);r=await call({...base,row:{author_id:'author',attachments:[{url:'other'}]}});assert.equal(r.status,503);assert.equal(r.signed.length,0);console.log('PASS: only selected-HIVE owner can obtain short-lived attachment links; missing and wrong-owner files fail closed.');})().catch(e=>{console.error(e);process.exitCode=1});
