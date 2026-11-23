@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { Platform } from 'react-native';
 import { orderVintagePosts } from './vintageBoardOrdering';
+import { readVintagePages, vintageCursorFilter } from './vintageBoardPagination';
 import * as Crypto from 'expo-crypto';
 import type { SelectedFile } from './filePicker';
 
@@ -27,10 +28,15 @@ async function currentUserId(): Promise<string> {
 /** Database policies remain authoritative; the area filter narrows a dual member's view. */
 export async function listVintagePosts(context: VintageBoardContext): Promise<VintagePost[]> {
   const board = await requireBoard(context);
-  const { data, error } = await supabase.from('hive_vintage_board_posts').select('*')
-    .eq('board_id', board.id).is('archived_at', null).in('audience', [context.area, 'both']).order('created_at', { ascending: false });
-  if (error) throw error;
-  return orderVintagePosts(context.key, (data ?? []) as VintagePost[]);
+  const rows = await readVintagePages<VintagePost>(async (cursor, limit) => {
+    let query = supabase.from('hive_vintage_board_posts').select('*').eq('board_id', board.id)
+      .is('archived_at', null).in('audience', [context.area, 'both']);
+    if (cursor) query = query.or(vintageCursorFilter(cursor, true));
+    const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit);
+    if (error || !Array.isArray(data)) throw error ?? new Error('Posts unavailable');
+    return data as VintagePost[];
+  });
+  return orderVintagePosts(context.key, rows);
 }
 export async function requirePost(context: VintageBoardContext, postId: string): Promise<VintagePost> {
   const board = await requireBoard(context);
@@ -42,10 +48,13 @@ export async function requirePost(context: VintageBoardContext, postId: string):
 }
 export async function listVintageReplies(context: VintageBoardContext, postId: string): Promise<VintageReply[]> {
   const post = await requirePost(context, postId);
-  const { data, error } = await supabase.from('hive_vintage_board_replies').select('*')
-    .eq('post_id', post.id).order('created_at', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as VintageReply[];
+  return readVintagePages<VintageReply>(async (cursor, limit) => {
+    let query = supabase.from('hive_vintage_board_replies').select('*').eq('post_id', post.id);
+    if (cursor) query = query.or(vintageCursorFilter(cursor, false));
+    const { data, error } = await query.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(limit);
+    if (error || !Array.isArray(data)) throw error ?? new Error('Replies unavailable');
+    return data as VintageReply[];
+  });
 }
 export async function createVintagePost(context: VintageBoardContext, input: { title: string; content: string; audience: VintageAudience }): Promise<VintagePost> {
   if (input.audience !== 'both' && input.audience !== context.area) throw new Error('Choose the selected HIVE or both HIVEs.');
