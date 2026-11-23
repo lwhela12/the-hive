@@ -29,7 +29,7 @@ export function currentReturnTo(pathname: string | null | undefined, params?:Rec
   const path=sanitizeReturnTo(pathname);
   if (!path || !params) return path;
   const allowed:Record<string,string[]>={
-    '/board':['board','postId','replyId'],
+    '/board':['communityId','board','postId','replyId'],
     '/vintage-event':['eventId'],
     '/vintage-meeting-guide':['eventId'],
   };

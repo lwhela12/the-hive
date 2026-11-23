@@ -1,4 +1,5 @@
 import { SharedBoardsEntry } from '../../components/vintage/SharedBoardsEntry';
+import { isVintageNoticeId } from '../../lib/vintageBoardNoticeLink';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, FlatList, RefreshControl, Pressable, ActivityIndicator, TextInput, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -149,11 +150,18 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 }
 
 function VintageBoardsRoute() {
-  const params = useLocalSearchParams<{ board?: string | string[]; postId?: string | string[]; replyId?: string | string[] }>();
+  const params = useLocalSearchParams<{ communityId?: string | string[]; board?: string | string[]; postId?: string | string[]; replyId?: string | string[] }>();
+  const {communityId,memberships,switchCommunity,loading}=useAuth();
+  const requestedCommunity=getRouteParam(params.communityId);
+  const [switchFailed,setSwitchFailed]=useState(false);
+  const canSwitch=!!requestedCommunity && isVintageNoticeId(requestedCommunity) && memberships.some(member=>member.community_id===requestedCommunity);
+  useEffect(()=>{let active=true;setSwitchFailed(false);if(requestedCommunity && canSwitch && requestedCommunity!==communityId)void switchCommunity(requestedCommunity).catch(()=>{if(active)setSwitchFailed(true)});return()=>{active=false}},[requestedCommunity,canSwitch,communityId,switchCommunity]);
   const board = getRouteParam(params.board);
   const postId = getRouteParam(params.postId);
   const replyId = getRouteParam(params.replyId);
   const boardKey = board === 'help' || board === 'approved' || board === 'discussion' ? board : undefined;
+  if(requestedCommunity && (loading || (canSwitch && requestedCommunity!==communityId && !switchFailed)))return <ActivityIndicator accessibilityLabel="Opening HIVE"/>;
+  if(requestedCommunity && (!canSwitch || switchFailed))return <View style={{padding:24}}><Text>This HIVE is not available to your account. Choose an accessible HIVE to continue.</Text></View>;
   return <SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}:${replyId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} initialReplyId={boardKey && postId ? replyId ?? undefined : undefined} />;
 }
 
