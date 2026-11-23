@@ -48,6 +48,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
  run(p+['-c',"create table public.app_feedback(id uuid primary key)"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125090000_hive_feedback_vintage.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125100000_hive_love_week_draw.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -483,6 +484,17 @@ try:
  assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")==accepted
  assert asuser(3,"select count(*) from hive_vintage_my_memberships(2027)")=='1'
  print('PASS: annual invitation requires verified matching email, grants only its HIVE and retries safely.')
+ draw="select hive_start_love_week_draw('11111111-1111-4111-8111-111111111111',2027,array['00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004']::uuid[],'abcdabcd-0000-4000-8000-000000000091')"
+ asuser(3,draw,False)
+ asuser(2,draw,False)
+ assert asuser(4,draw)=='t'
+ assert asuser(4,draw)=='t'
+ asuser(4,draw.replace('000000000091','000000000092'),False)
+ assert asuser(3,"select started||'|'||recipient_name from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)")=='true|Member 4'
+ assert asuser(4,"select started||'|'||recipient_name from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)")=='true|Member 3'
+ asuser(3,'select * from hive_private.hive_love_week_assignments',False)
+ asuser(2,"select * from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)",False)
+ print('PASS: Love Week draw is private, Legacy-only, non-self and retry-safe.')
  queen=f"select hive_set_annual_queen('11111111-1111-4111-8111-111111111111',2027,'{created}','00000000-0000-4000-8000-000000000004','abcdabcd-0000-4000-8000-000000000026',0)"
  assert asuser(4,queen)=='1'
  assert asuser(4,queen)=='1'
