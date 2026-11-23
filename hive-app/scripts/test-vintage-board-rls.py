@@ -53,6 +53,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125120000_hive_board_notice_outbox.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125130000_hive_board_notice_fanout.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125140000_hive_board_notice_producer.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125150000_hive_notice_delivery_fence.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -529,6 +530,34 @@ try:
  asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000089','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','New notice','New')")
  fresh=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000089',null)")
  assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='1'
+ lease='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';other_lease='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+ claim=f"select hive_claim_board_notice('{fresh}','{lease}')"
+ asuser(3,claim,False)
+ assert service_check(claim)=='acquired'
+ assert service_check(claim)=='acquired'
+ assert service_check(claim.replace(lease,other_lease))=='held'
+ begin=f"select hive_begin_board_notice_send('{fresh}','{lease}')"
+ assert service_check(begin)=='started'
+ assert service_check(begin)=='already_started'
+ assert service_check(claim.replace(lease,other_lease))=='sending'
+ finish=f"select hive_finish_board_notice_send('{fresh}','{lease}','fixture-provider-id')"
+ assert service_check(finish)=='accepted'
+ assert service_check(finish)=='accepted'
+ assert service_check(claim)=='accepted'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000088','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Uncertain notice','Fixture')")
+ uncertain_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000088',null)")
+ assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{lease}')")=='acquired'
+ assert service_check(f"select hive_begin_board_notice_send('{uncertain_id}','{lease}')")=='started'
+ assert service_check(f"select hive_mark_board_notice_uncertain('{uncertain_id}','{lease}')")=='uncertain'
+ assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{other_lease}')")=='uncertain'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000087','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Opt out notice','Fixture')")
+ cancel_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000087',null)")
+ assert service_check(f"select hive_claim_board_notice('{cancel_id}','{lease}')")=='acquired'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
+ assert service_check(f"select hive_begin_board_notice_send('{cancel_id}','{lease}')")=='canceled'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
+ assert service_check(f"select hive_claim_board_notice('{cancel_id}','{other_lease}')")=='canceled'
+ print('PASS: notice delivery fencing prevents competing or ambiguous automatic retries; no message was sent.')
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
  fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096',null)"
  asuser(3,fanout,False)

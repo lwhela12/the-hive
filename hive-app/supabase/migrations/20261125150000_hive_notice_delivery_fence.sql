@@ -1,0 +1,62 @@
+-- A delivery fence only: no provider, worker, scheduler or network call.
+-- Once sending begins, a lost response is uncertain and cannot auto-retry.
+alter table hive_private.hive_board_notice_outbox add column delivery_state text not null default 'queued'
+ check(delivery_state in ('queued','leased','sending','accepted','uncertain','canceled'));
+alter table hive_private.hive_board_notice_outbox add column lease_id uuid;
+alter table hive_private.hive_board_notice_outbox add column lease_until timestamptz;
+alter table hive_private.hive_board_notice_outbox add column provider_receipt text;
+alter table hive_private.hive_board_notice_outbox add column accepted_at timestamptz;
+
+create function public.hive_claim_board_notice(p_id uuid,p_lease uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare row_data hive_private.hive_board_notice_outbox%rowtype;
+begin
+ if p_id is null or p_lease is null then raise exception 'Invalid claim';end if;
+ select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
+ if not found then return 'missing';end if;
+ if row_data.delivery_state in ('sending','accepted','uncertain','canceled') then return row_data.delivery_state;end if;
+ if not exists(select 1 from public.hive_board_notice_candidate(p_id)) then
+  update hive_private.hive_board_notice_outbox set delivery_state='canceled',lease_id=null,lease_until=null where id=p_id;return 'canceled';
+ end if;
+ if row_data.delivery_state='leased' and row_data.lease_until>clock_timestamp() then
+  if row_data.lease_id=p_lease then return 'acquired';end if;return 'held';
+ end if;
+ update hive_private.hive_board_notice_outbox set delivery_state='leased',lease_id=p_lease,lease_until=clock_timestamp()+interval '2 minutes' where id=p_id;
+ return 'acquired';
+end $$;
+create function public.hive_begin_board_notice_send(p_id uuid,p_lease uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare row_data hive_private.hive_board_notice_outbox%rowtype;
+begin
+ select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
+ if not found then return 'missing';end if;
+ if row_data.delivery_state='sending' and row_data.lease_id=p_lease then return 'already_started';end if;
+ if row_data.delivery_state<>'leased' or row_data.lease_id is distinct from p_lease or row_data.lease_until<=clock_timestamp() then return 'not_leased';end if;
+ if not exists(select 1 from public.hive_board_notice_candidate(p_id)) then
+  update hive_private.hive_board_notice_outbox set delivery_state='canceled',lease_id=null,lease_until=null where id=p_id;return 'canceled';
+ end if;
+ update hive_private.hive_board_notice_outbox set delivery_state='sending' where id=p_id;return 'started';
+end $$;
+create function public.hive_finish_board_notice_send(p_id uuid,p_lease uuid,p_receipt text)
+returns text language plpgsql security definer set search_path='' as $$
+declare row_data hive_private.hive_board_notice_outbox%rowtype;
+begin
+ if p_receipt is null or length(btrim(p_receipt)) not between 1 and 300 then raise exception 'Provider receipt required';end if;
+ select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
+ if not found then return 'missing';end if;
+ if row_data.delivery_state='accepted' and row_data.lease_id=p_lease and row_data.provider_receipt=p_receipt then return 'accepted';end if;
+ if row_data.delivery_state<>'sending' or row_data.lease_id is distinct from p_lease then return 'not_sending';end if;
+ update hive_private.hive_board_notice_outbox set delivery_state='accepted',provider_receipt=p_receipt,accepted_at=clock_timestamp() where id=p_id;return 'accepted';
+end $$;
+create function public.hive_mark_board_notice_uncertain(p_id uuid,p_lease uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare row_data hive_private.hive_board_notice_outbox%rowtype;
+begin
+ select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
+ if not found then return 'missing';end if;
+ if row_data.delivery_state='uncertain' and row_data.lease_id=p_lease then return 'uncertain';end if;
+ if row_data.delivery_state<>'sending' or row_data.lease_id is distinct from p_lease then return 'not_sending';end if;
+ update hive_private.hive_board_notice_outbox set delivery_state='uncertain' where id=p_id;return 'uncertain';
+end $$;
+revoke all on function public.hive_claim_board_notice(uuid,uuid),public.hive_begin_board_notice_send(uuid,uuid),public.hive_finish_board_notice_send(uuid,uuid,text),public.hive_mark_board_notice_uncertain(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_claim_board_notice(uuid,uuid),public.hive_begin_board_notice_send(uuid,uuid),public.hive_finish_board_notice_send(uuid,uuid,text),public.hive_mark_board_notice_uncertain(uuid,uuid) to service_role;
