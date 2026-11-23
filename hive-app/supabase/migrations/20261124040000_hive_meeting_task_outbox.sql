@@ -18,7 +18,7 @@ create table hive_task_coordination.meeting_outbox (
  meeting_id uuid not null references hive_task_coordination.meeting_pilots(meeting_id),
  community_id uuid not null references public.communities(id),
  state text not null check(state in ('queued','owner_unresolved','confirmed')),
- source_description text not null, source_owner uuid, source_due date, source_completed boolean not null,
+ source_description text not null, source_owner uuid, source_due date, source_completed boolean not null, source_summary text not null,
  canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'),
  created_at timestamptz not null default clock_timestamp(),
  check ((state='confirmed')=(canonical_task_id is not null))
@@ -60,8 +60,8 @@ begin
         )
       ))
  ) then raise exception 'Meeting action date or owner requires review'; end if;
- insert into hive_task_coordination.meeting_outbox(source_action_id,meeting_id,community_id,state,source_description,source_owner,source_due,source_completed)
- select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,coalesce(completed,false)
+ insert into hive_task_coordination.meeting_outbox(source_action_id,meeting_id,community_id,state,source_description,source_owner,source_due,source_completed,source_summary)
+ select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,coalesce(completed,false),(select summary::text from public.meetings where id=p_meeting and community_id=pilot_community and processing_status='complete')
  from public.action_items where meeting_id=p_meeting and community_id=pilot_community and archived_at is null
  on conflict(source_action_id) do nothing;
  get diagnostics n=row_count;return n;
@@ -79,23 +79,28 @@ language sql stable security definer set search_path='' as $$
  select case when a.id is null or a.archived_at is not null or a.meeting_id<>q.meeting_id or a.community_id<>q.community_id
    or (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    or (a.assigned_to is not null and not exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   or not exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    then 'source_changed' else q.state end,
  q.meeting_id,q.community_id,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    then a.description else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    then a.assigned_to else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    then a.due_date else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    then coalesce(a.completed,false) else null end
  from hive_task_coordination.meeting_outbox q left join public.action_items a on a.id=q.source_action_id
  where q.source_action_id=p_source;
