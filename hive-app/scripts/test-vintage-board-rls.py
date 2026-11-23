@@ -57,6 +57,8 @@ try:
  run(p+['-c',"create table public.waitlist(id uuid primary key,name text,email text,message text,created_at timestamptz,interested_in text,interest_slugs text[],status text)"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125160000_hive_interest_review.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125170000_hive_interest_decisions.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create function public.hive_creed() returns text language sql stable as $$select 'fixture creed'::text$$"],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125180000_hive_annual_creed_gate.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -520,13 +522,25 @@ try:
 
  assert asuser(4,invite)==token
  asuser(2,invite,False)
- asuser(2,f"select * from hive_accept_annual_invite('{token}')",False)
+ asuser(2,f"select * from hive_accept_annual_invite('{token}',md5('fixture creed'))",False)
  run(p+['-c',"update auth.users set email_confirmed_at=null where id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
- asuser(3,f"select * from hive_accept_annual_invite('{token}')",False)
+ asuser(3,f"select * from hive_accept_annual_invite('{token}',md5('fixture creed'))",False)
  run(p+['-c',"update auth.users set email_confirmed_at=now() where id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
- accepted=asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")
+ assert asuser(3,f"select creed_text from hive_annual_invitation_creed('{token}')")=='fixture creed'
+ asuser(3,f"select * from hive_accept_annual_invite_unchecked('{token}')",False)
+ asuser(3,f"select * from hive_accept_annual_invite('{token}',md5('wrong creed'))",False)
+ run(p+['-c',"create or replace function public.hive_creed() returns text language sql stable as $$select 'changed creed'::text$$"],stdout=subprocess.DEVNULL)
+ asuser(3,f"select * from hive_accept_annual_invite('{token}',md5('fixture creed'))",False)
+ assert asuser(3,"select count(*) from hive_vintage_my_memberships(2027)")=='0'
+ run(p+['-c',"create or replace function public.hive_creed() returns text language sql stable as $$select 'fixture creed'::text$$"],stdout=subprocess.DEVNULL)
+ accepted=asuser(3,f"select community_id from hive_accept_annual_invite('{token}',md5('fixture creed'))")
  assert accepted=='11111111-1111-4111-8111-111111111111'
- assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")==accepted
+ assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}',md5('fixture creed'))")==accepted
+ run(p+['-c',"create or replace function public.hive_creed() returns text language sql stable as $$select 'changed creed'::text$$"],stdout=subprocess.DEVNULL)
+ assert asuser(3,f"select creed_text from hive_annual_invitation_creed('{token}')")=='fixture creed'
+ assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}',md5('fixture creed'))")==accepted
+ assert run(p+['-c',f"select creed_text from hive_private.hive_annual_creed_acceptances where invite_token='{token}'"],capture_output=True,text=True).stdout.strip()=='fixture creed'
+
  assert asuser(3,"select count(*) from hive_vintage_my_memberships(2027)")=='1'
  print('PASS: annual invitation requires verified matching email, grants only its HIVE and retries safely.')
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
