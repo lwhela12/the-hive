@@ -173,6 +173,7 @@ serve(async (req) => {
     message?: string;
     where_in_app?: string | null;
     community_id?: string | null;
+    vintage?: unknown;
     platform?: string | null;
     attachments?: unknown;
   };
@@ -227,7 +228,22 @@ serve(async (req) => {
   // a HIVE they are not in, which is a small lie that would live in Nat's inbox.
   let communityId: string | null = null;
   let communityName = 'HIVE-Wide';
-  if (payload.community_id) {
+  let vintage: number | null = null;
+  if (payload.vintage !== undefined && payload.vintage !== null) {
+    if (payload.vintage !== 2027 || !payload.community_id) return errorResponse('Choose your 2027 HIVE before sending feedback', 400);
+    const caller = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+      global: { headers: { Authorization: `Bearer ${auth.token}` } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    const { data: area, error: areaError } = await caller.rpc('hive_vintage_selected_area', {p_community: payload.community_id, p_vintage: 2027});
+    if (areaError) return errorResponse('Could not verify your HIVE access. Try again.', 503);
+    if (area !== 'legacy' && area !== 'tech') return errorResponse('This HIVE is not available to your account', 403);
+    const { data: selected, error: communityError } = await supabaseAdmin.from('communities').select('name').eq('id', payload.community_id).maybeSingle();
+    if (communityError || !selected) return errorResponse('Could not verify your HIVE access. Try again.', 503);
+    communityId = payload.community_id;
+    communityName = `${selected.name ?? 'HIVE'} · 2027`;
+    vintage = 2027;
+  } else if (payload.community_id) {
     const { data: membership } = await supabaseAdmin
       .from('community_memberships')
       .select('community_id, communities(name)')
@@ -249,6 +265,7 @@ serve(async (req) => {
       author_name: authorName,
       author_email: author?.email ?? null,
       community_id: communityId,
+      ...(vintage !== null ? { vintage } : {}),
       kind,
       message,
       where_in_app: whereInApp,

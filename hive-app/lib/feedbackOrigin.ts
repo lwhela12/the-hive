@@ -3,6 +3,9 @@ import { ADMIN_DESTINATION, NAV_DESTINATIONS } from './navigation';
 const DEEP_ORIGINS: ReadonlyArray<readonly [prefix: string, label: string]> = [
   ['/hive-wide-boards', 'Boards'],
   ['/meeting-helper', 'Meeting Helper'],
+  ['/vintage-meeting-guide', 'Meeting Helper'],
+  ['/vintage-event', 'Calendar'],
+  ['/vintage-profile', 'Members'],
   ['/monthly-tuneup', 'Before we meet'],
   ['/arrival-board', 'Arrival Board'],
   ['/newsletter', 'The Buzz'],
@@ -55,6 +58,9 @@ export function validFeedbackOriginLabel(value: unknown): string | null {
 export function feedbackReturnPathForPath(pathname: string | null | undefined): string | null {
   const path = (pathname ?? '').split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/app-feedback') return null;
+  if (path === '/vintage-meeting-guide') return '/meetings';
+  if (path === '/vintage-event') return '/meeting-helper';
+  if (path === '/vintage-profile') return '/members';
   if (routeLabels.has(path) || path === '/hive-wide' || path === '/hive') return path;
   return DEEP_ORIGINS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[0] ?? null;
 }

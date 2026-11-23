@@ -179,6 +179,7 @@ export default function AppFeedbackScreen() {
           // Context, not a requirement. NULL is a real answer: it means the
           // person was standing at HIVE-Wide when they said it.
           community_id: communityId ?? null,
+          ...(process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? { vintage: 2027 } : {}),
           platform: Platform.OS === 'web' ? 'web' : Platform.OS,
         },
       });
