@@ -1,3 +1,4 @@
+import { VintageNotificationSettings } from '../../components/vintage/VintageNotificationSettings';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -129,7 +130,7 @@ function RowDivider() {
 }
 
 export default function SettingsScreen() {
-  const { profile, memberships, refreshProfile, openHivePicker } = useAuth();
+  const { profile, memberships, refreshProfile, openHivePicker, communityId, session } = useAuth();
   const { permissionStatus, requestPermissions } = useNotifications({ enableListeners: false });
   const isNotificationEnabled =
     permissionStatus === 'granted' || permissionStatus === 'provisional';
@@ -349,9 +350,7 @@ export default function SettingsScreen() {
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? (
           <Section title="Email and text reminders">
             <Panel>
-              <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 20, color: MUTED, padding: 16 }}>
-                Email and text reminder settings for 2027 will be available when delivery is ready.
-              </Text>
+              {communityId && session?.user.id ? <VintageNotificationSettings key={`${communityId}:${session.user.id}`} communityId={communityId} userId={session.user.id} /> : <Text style={{ color: MUTED, padding: 16 }}>Choose a HIVE to set reminder preferences.</Text>}
             </Panel>
           </Section>
         ) : <Section title="Emails">
