@@ -5,6 +5,7 @@ import { AppHeader } from '../navigation';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { supabase } from '../../lib/supabase';
 import { VintageMemberRemoval } from './VintageMemberRemoval';
+import { VintageInvitations } from './VintageInvitations';
 
 type Offboarding = {user_id:string;external_status:string};
 type Member = { user_id: string; display_name: string; membership_state: string; role: string };
@@ -42,7 +43,8 @@ export function VintageAdminRoster() {
         {member.role!=='admin' && session?.user.id && communityId && <VintageMemberRemoval communityId={communityId} actorId={session.user.id} memberId={member.user_id} revoked={member.membership_state==='revoked'} onRemoved={retry}/>}
 
       </View>)}
-      <Text style={{ color: '#6c5a3b' }}>Invitations and automatic external-access removal are still being connected.</Text>
+      {current?.members && communityId && session?.user.id && <VintageInvitations key={selection} communityId={communityId} userId={session.user.id}/>}
+      <Text style={{ color: '#6c5a3b' }}>Automatic external-access removal is still being connected.</Text>
     </ScrollView>
   </SafeAreaView>;
 }
