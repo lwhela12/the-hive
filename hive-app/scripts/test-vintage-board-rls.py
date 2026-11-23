@@ -46,7 +46,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
- run(p+['-c',"create table public.app_feedback(id uuid primary key)"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb)"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125090000_hive_feedback_vintage.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125100000_hive_love_week_draw.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125110000_hive_notification_eligibility.sql'],stdout=subprocess.DEVNULL)
@@ -396,6 +396,16 @@ try:
  invalid_feedback=subprocess.run(p+['-c',"insert into app_feedback(id,vintage) values ('77777777-0000-4000-8000-000000000002',2025)"],capture_output=True,text=True)
  assert invalid_feedback.returncode!=0
  print('PASS: feedback annual context uses current selected membership and stores a valid vintage.')
+ feedback_op='77777777-0000-4000-8000-000000000099'; feedback_actor='00000000-0000-4000-8000-000000000004'
+ feedback_json='{"vintage":2027,"community_id":"11111111-1111-4111-8111-111111111111","kind":"bug","message":"Fixture feedback","attachments":[]}'
+ feedback_sql=f"set role service_role; select feedback_id || '|' || created from hive_save_annual_feedback('{feedback_actor}','{feedback_op}','{feedback_json}'::jsonb)"
+ feedback_first=run(p+['-c',feedback_sql],capture_output=True,text=True).stdout.splitlines()[-1]
+ feedback_retry=run(p+['-c',feedback_sql],capture_output=True,text=True).stdout.splitlines()[-1]
+ assert feedback_first.endswith('|true') and feedback_retry==feedback_first.replace('|true','|false')
+ feedback_conflict=subprocess.run(p+['-c',feedback_sql.replace('Fixture feedback','Changed feedback')],capture_output=True,text=True)
+ assert feedback_conflict.returncode!=0
+ asuser(4,f"select * from hive_save_annual_feedback('{feedback_actor}','{feedback_op}','{feedback_json}'::jsonb)",False)
+ print('PASS: annual feedback retry returns one saved row, rejects changed payload and is service-only.')
  set_email="select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'meeting','email',true)"
  set_sms="select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'meeting','sms',true)"
  assert asuser(4,set_email)=='t|f'
