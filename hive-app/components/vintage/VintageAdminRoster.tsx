@@ -4,23 +4,26 @@ import { SafeAreaView } from '../ui/SafeArea';
 import { AppHeader } from '../navigation';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { supabase } from '../../lib/supabase';
+import { VintageMemberRemoval } from './VintageMemberRemoval';
 
+type Offboarding = {user_id:string;external_status:string};
 type Member = { user_id: string; display_name: string; membership_state: string; role: string };
 export function VintageAdminRoster() {
   const { communityId, session } = useAuth();
   const selection = `${session?.user.id ?? ''}:${communityId ?? ''}`;
-  const [result, setResult] = useState<{ selection: string; members: Member[] | null; error: boolean } | null>(null);
+  const [result, setResult] = useState<{ selection: string; members: Member[] | null; offboarding:Offboarding[]; error: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   useEffect(() => {
     let active = true;
     setResult(null);
-    if (!communityId || !session?.user) { setResult({ selection, members: null, error: false }); return () => { active = false; }; }
+    if (!communityId || !session?.user) { setResult({ selection, members: null, offboarding:[], error: false }); return () => { active = false; }; }
     void (async () => {
       try {
-        const { data, error } = await (supabase as any).rpc('hive_vintage_admin_roster', { p_community: communityId, p_vintage: 2027 });
-        if (active) setResult({ selection, members: error ? null : (data ?? []), error: !!error });
-      } catch { if (active) setResult({ selection, members: null, error: true }); }
+        const [roster, jobs] = await Promise.all([(supabase as any).rpc('hive_vintage_admin_roster', { p_community: communityId, p_vintage: 2027 }), (supabase as any).rpc('hive_annual_offboarding_status', { p_community: communityId, p_vintage: 2027 })]);
+        const error=!!roster.error || !!jobs.error || !Array.isArray(roster.data) || !Array.isArray(jobs.data);
+        if (active) setResult({ selection, members: error ? null : roster.data, offboarding:error?[]:jobs.data, error });
+      } catch { if (active) setResult({ selection, members: null, offboarding:[], error: true }); }
     })();
     return () => { active = false; };
   }, [attempt, communityId, selection, session?.user]);
@@ -35,8 +38,11 @@ export function VintageAdminRoster() {
       </View> : current.members.length === 0 ? <Text>No members are listed yet.</Text> : current.members.map(member => <View key={member.user_id} style={{ padding: 16, borderRadius: 12, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#dfd1b5', gap: 4 }}>
         <Text style={{ fontSize: 16, fontWeight: '700', color: '#30291d' }}>{member.display_name}</Text>
         <Text style={{ color: '#6c5a3b' }}>{member.role === 'admin' ? 'Admin' : 'Member'} · {member.membership_state}</Text>
+        {current.offboarding.some(job=>job.user_id===member.user_id && job.external_status!=='verified') && <Text accessibilityRole="alert" style={{color:'#8a3427'}}>{current.offboarding.some(job=>job.user_id===member.user_id && job.external_status==='failed')?'External access removal failed and needs attention.':'External access follow-up pending.'} Drive and other resources have not been verified as removed.</Text>}
+        {member.role!=='admin' && session?.user.id && communityId && <VintageMemberRemoval communityId={communityId} actorId={session.user.id} memberId={member.user_id} revoked={member.membership_state==='revoked'} onRemoved={retry}/>}
+
       </View>)}
-      <Text style={{ color: '#6c5a3b' }}>Membership changes and invitations are still being connected.</Text>
+      <Text style={{ color: '#6c5a3b' }}>Invitations and automatic external-access removal are still being connected.</Text>
     </ScrollView>
   </SafeAreaView>;
 }
