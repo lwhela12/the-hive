@@ -34,6 +34,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124180000_hive_annual_event_create.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124190000_hive_annual_availability.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124200000_hive_annual_board_activity.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124210000_hive_annual_meeting_updates.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -368,6 +369,18 @@ try:
  created=asuser(4,create_event)
  assert asuser(4,create_event)==created
  assert asuser(4,f"select count(*) from hive_vintage_event_links where event_id='{created}'")=='1'
+ run(p+['-c',f"update events set event_type='meeting' where id='{created}'"],stdout=subprocess.DEVNULL)
+ update=f"select hive_save_meeting_update('11111111-1111-4111-8111-111111111111',2027,'{created}','abcdabcd-0000-4000-8000-000000000012',0,'{{\"progress\":\"Building\",\"obstacles\":\"Stuck\",\"priorities\":\"Next\",\"help\":\"Feedback\"}}'::jsonb)"
+ assert asuser(4,update)=='1'
+ assert asuser(4,update)=='1'
+ asuser(4,update.replace('Building','Changed'),False)
+ asuser(4,update.replace('000000000012','000000000013'),False)
+ asuser(2,update,False)
+ assert asuser(4,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}' and progress='Building'")=='1'
+ assert asuser(2,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}'")=='0'
+ run(p+['-c',f"update events set event_type='custom' where id='{created}'"],stdout=subprocess.DEVNULL)
+ print('PASS: annual meeting updates are member-scoped, versioned and retry-safe.')
+
  assert asuser(4,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{created}'")=='1'
  assert asuser(2,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{created}'")=='0'
  run(p+['-c',f"update events set status='cancelled' where id='{created}'"],stdout=subprocess.DEVNULL)

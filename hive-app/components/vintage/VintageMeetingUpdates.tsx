@@ -1,0 +1,30 @@
+import {useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
+import {supabase} from '../../lib/supabase';
+
+type Fields={progress:string;obstacles:string;priorities:string;help:string};
+type Update=Fields & {user_id:string;version:number};
+type Pending={id:string;expected:number;fields:Fields};
+const blank=():Fields=>({progress:'',obstacles:'',priorities:'',help:''});
+export function VintageMeetingUpdates({communityId,userId,eventId}:{communityId:string;userId:string;eventId:string}){
+ const key=`hive-meeting-update:2027:${communityId}:${userId}:${eventId}`;
+ const preserveDraft=useRef<Fields|null>(null);
+ const [area,setArea]=useState<'legacy'|'tech'|null>(null),[rows,setRows]=useState<Update[]>([]),[names,setNames]=useState<Record<string,string>>({}),[fields,setFields]=useState<Fields>(blank),[version,setVersion]=useState(0),[pending,setPending]=useState<Pending|null>(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[attempt,setAttempt]=useState(0);
+ useEffect(()=>{let active=true;setReady(false);setError('');void (async()=>{try{
+  const [selected,directory,updates,stored]=await Promise.all([(supabase as any).rpc('hive_vintage_selected_area',{p_vintage:2027,p_community:communityId}),(supabase as any).rpc('hive_vintage_member_directory',{p_vintage:2027,p_community:communityId}),(supabase as any).from('hive_vintage_meeting_updates').select('user_id,progress,obstacles,priorities,help,version').eq('event_id',eventId).eq('community_id',communityId).eq('vintage',2027),AsyncStorage.getItem(key)]);
+  if(selected.error||!['legacy','tech'].includes(selected.data)||directory.error||updates.error||!Array.isArray(directory.data)||!Array.isArray(updates.data))throw Error('unavailable');
+  const saved=stored?JSON.parse(stored) as Pending:null;if(saved&&(!saved.id||typeof saved.expected!=='number'||!saved.fields))throw Error('invalid pending update');
+  if(!active)return;const own=updates.data.find((row:Update)=>row.user_id===userId);setArea(selected.data);setRows(updates.data);setNames(Object.fromEntries(directory.data.map((row:{user_id:string;display_name:string})=>[row.user_id,row.display_name])));setFields(preserveDraft.current??(own?{progress:own.progress,obstacles:own.obstacles,priorities:own.priorities,help:own.help}:blank()));preserveDraft.current=null;setVersion(own?.version??0);setPending(saved);setReady(true);
+ }catch{if(active)setError('Could not load meeting updates.')} })();return()=>{active=false}},[communityId,userId,eventId,key,attempt]);
+ async function save(retry?:Pending){if(busy||!ready)return;const operation=retry??{id:Crypto.randomUUID(),expected:version,fields};if(!retry&&pending){setError('Retry the earlier update first.');return}setBusy(true);setError('');setNotice('');try{
+  await AsyncStorage.setItem(key,JSON.stringify(operation));setPending(operation);
+  const result=await (supabase as any).rpc('hive_save_meeting_update',{p_community:communityId,p_vintage:2027,p_event:eventId,p_operation:operation.id,p_expected:operation.expected,p_payload:operation.fields});
+  if(result.error?.code==='40001'){await AsyncStorage.removeItem(key);setPending(null);preserveDraft.current=operation.fields;setError('Your update changed elsewhere. Refresh to review your draft against the latest version.');return}
+  if(result.error||typeof result.data!=='number')throw Error('unconfirmed');
+  await AsyncStorage.removeItem(key);setPending(null);setNotice('Update saved.');setAttempt(value=>value+1);
+ }catch{setError('Could not confirm your update. Retry the earlier update.')}finally{setBusy(false)}}
+ const labels=area==='tech'?{progress:'What I’m building or exploring',obstacles:'Highs and lows',priorities:'What’s next',help:'Feedback or help needed'}:{progress:'Progress and recognition',obstacles:'Obstacles or open decisions',priorities:'Priorities',help:'Help needed'};
+ return <View style={{gap:10,padding:14,backgroundColor:'#fffaf0',borderRadius:10}}><Text accessibilityRole="header" style={{fontSize:18,fontWeight:'700'}}>Meeting updates</Text><Text style={{color:'#6c5a3b'}}>Shared with members of this HIVE for this meeting.</Text>{!ready&&!error?<ActivityIndicator accessibilityLabel="Loading meeting updates"/>:null}{!!error&&<><Text accessibilityRole="alert">{error}</Text>{!ready||error.includes('Refresh')?<Pressable accessibilityRole="button" onPress={()=>setAttempt(v=>v+1)} style={{minHeight:44,justifyContent:'center'}}><Text>Refresh updates</Text></Pressable>:null}</>}{ready&&<>{rows.filter(row=>row.user_id!==userId).map(row=><View key={row.user_id} style={{gap:4,paddingVertical:8}}><Text style={{fontWeight:'700'}}>{names[row.user_id]??'HIVE member'}</Text>{(Object.keys(labels) as (keyof Fields)[]).filter(field=>!!row[field].trim()).map(field=><Text key={field}>{labels[field]}: {row[field]}</Text>)}</View>)}<Text style={{fontWeight:'700'}}>Your update</Text>{(Object.keys(labels) as (keyof Fields)[]).map(field=><View key={field} style={{gap:4}}><Text>{labels[field]}</Text><TextInput accessibilityLabel={labels[field]} value={fields[field]} onChangeText={value=>setFields(old=>({...old,[field]:value}))} editable={!busy&&!pending} multiline maxLength={4000} style={{minHeight:52,borderWidth:1,borderColor:'#b8a987',borderRadius:8,padding:8,textAlignVertical:'top'}}/></View>)}{!!pending&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>void save(pending)} style={{minHeight:44,justifyContent:'center'}}><Text>Retry earlier update</Text></Pressable>}<Pressable accessibilityRole="button" disabled={busy||!!pending} onPress={()=>void save()} style={{minHeight:44,justifyContent:'center'}}><Text style={{fontWeight:'700',color:'#795817'}}>{busy?'Saving…':'Save update'}</Text></Pressable>{!!notice&&<Text accessibilityLiveRegion="polite">{notice}</Text>}</>}</View>;
+}
