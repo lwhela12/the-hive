@@ -249,3 +249,8 @@ verify_jwt = false
 # the search. Both are spelled out at the top of the function.
 [functions.import-meet-transcripts]
 verify_jwt = false
+
+# Public 2027 interest intake is disabled unless separately configured and
+# protected; the function verifies Turnstile server-side before any write.
+[functions.annual-interest]
+verify_jwt = false
