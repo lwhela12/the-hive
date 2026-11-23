@@ -51,6 +51,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125100000_hive_love_week_draw.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125110000_hive_notification_eligibility.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125120000_hive_board_notice_outbox.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125130000_hive_board_notice_fanout.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -520,6 +521,20 @@ try:
  run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
+ fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096',null)"
+ asuser(3,fanout,False)
+ asuser(4,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
+ assert service_check(fanout)=='1'
+ assert service_check(fanout)=='1'
+ assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where post_id='abcdabcd-0000-4000-8000-000000000096'"],capture_output=True,text=True).stdout.strip()=='1'
+ asuser(3,"insert into hive_vintage_board_replies(id,post_id,author_id,content) values ('abcdabcd-0000-4000-8000-000000000095','abcdabcd-0000-4000-8000-000000000096','00000000-0000-4000-8000-000000000003','Fixture reply')")
+ reply_fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096','abcdabcd-0000-4000-8000-000000000095')"
+ assert service_check(reply_fanout)=='1'
+ assert service_check(reply_fanout)=='1'
+ assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where reply_id='abcdabcd-0000-4000-8000-000000000095' and recipient='00000000-0000-4000-8000-000000000004'"],capture_output=True,text=True).stdout.strip()=='1'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
+ assert service_check(fanout)=='0'
+ print('PASS: trusted board fanout honors preferences and does not duplicate queued notices.')
 
  draw="select hive_start_love_week_draw('11111111-1111-4111-8111-111111111111',2027,array['00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004']::uuid[],'abcdabcd-0000-4000-8000-000000000091')"
  asuser(3,draw,False)
