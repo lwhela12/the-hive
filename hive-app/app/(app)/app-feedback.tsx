@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import { Image } from 'expo-image';
 import * as Crypto from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/hooks/useAuth';
@@ -32,6 +33,7 @@ import { ComposerBar } from '../../components/ui/ComposerBar';
 import { ThinkingBee } from '../../components/ui/ThinkingBee';
 
 type Kind = 'bug' | 'idea' | 'confusing' | 'love';
+type AnnualPending = {userId:string;communityId:string;body:{kind:Kind;message:string;where_in_app:string|null;attachments:Attachment[];community_id:string;vintage:2027;operation_id:string;platform:string}};
 
 const KINDS: { key: Kind; emoji: string; label: string; prompt: string }[] = [
   {
@@ -112,6 +114,13 @@ export default function AppFeedbackScreen() {
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const capturedDraftRef = useRef<ReturnType<typeof consumeFeedbackDraft>>(null);
+  const annual = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027';
+  const pendingKey = profile?.id && communityId ? `hive-feedback-pending:2027:${profile.id}:${communityId}` : null;
+  const [pendingState,setPendingState] = useState<{key:string;pending:AnnualPending|null;error:boolean}|null>(null);
+  useEffect(()=>{let active=true;if(!annual||!pendingKey||!profile?.id||!communityId){setPendingState(null);return()=>{active=false}}
+    setPendingState(null);void (async()=>{try{const raw=await AsyncStorage.getItem(pendingKey);let pending:AnnualPending|null=null;if(raw){const value=JSON.parse(raw);if(value?.userId!==profile.id||value?.communityId!==communityId||value?.body?.community_id!==communityId||value?.body?.vintage!==2027||typeof value?.body?.operation_id!=='string'||!Array.isArray(value?.body?.attachments))throw Error('Invalid pending feedback');pending=value}if(active)setPendingState({key:pendingKey,pending,error:false})}catch{if(active)setPendingState({key:pendingKey,pending:null,error:true})}})();return()=>{active=false};
+  },[annual,pendingKey,profile?.id,communityId]);
+
 
   useEffect(() => {
     const draft = consumeFeedbackDraft();
@@ -142,7 +151,8 @@ export default function AppFeedbackScreen() {
 
   const hasAttachments = selectedImages.length > 0 || selectedFiles.length > 0;
   const capturedScreenshot = capturedDraftRef.current?.screenshot ?? null;
-  const canSend = (message.trim().length > 0 || hasAttachments) && !sending;
+  const currentPending = pendingState?.key===pendingKey ? pendingState : null;
+  const canSend = (message.trim().length > 0 || hasAttachments) && !sending && (!annual || (!!currentPending && !currentPending.error && !currentPending.pending));
 
   const send = useCallback(async () => {
     if (!canSend || !profile?.id || inFlightRef.current) return;
@@ -153,7 +163,6 @@ export default function AppFeedbackScreen() {
     let requestStarted = false;
     let incompleteUpload = false;
     let changedAfterAttempt = false;
-    const annual = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027';
     const signature = JSON.stringify([profile.id,communityId,kind,message.trim(),whereInApp.trim(),selectedImages.map(image=>[image.uri,image.fileName,image.fileSize]),selectedFiles.map(file=>[file.uri,file.name,file.size])]);
     try {
       const pending = annual ? pendingAnnualRef.current : null;
@@ -186,26 +195,21 @@ export default function AppFeedbackScreen() {
       }
 
       if (annual && !pendingAnnualRef.current) pendingAnnualRef.current={signature,operation:Crypto.randomUUID(),attachments:[...uploaded]};
+      const body = {kind,message:message.trim(),where_in_app:whereInApp.trim() || null,attachments:uploaded,community_id:communityId ?? null,...(annual ? {vintage:2027 as const,operation_id:pendingAnnualRef.current!.operation} : {}),platform:Platform.OS === 'web' ? 'web' : Platform.OS};
+      if (annual) {
+        if (!pendingKey || !communityId) throw new Error('Annual context unavailable');
+        const record:AnnualPending={userId:profile.id,communityId,body:{...body,community_id:communityId,vintage:2027,operation_id:pendingAnnualRef.current!.operation}};
+        await AsyncStorage.setItem(pendingKey,JSON.stringify(record));
+        setPendingState({key:pendingKey,pending:record,error:false});
+      }
       requestStarted = true;
-      const { data, error } = await supabase.functions.invoke('app-feedback', {
-        body: {
-          kind,
-          message: message.trim(),
-          where_in_app: whereInApp.trim() || null,
-          attachments: uploaded,
-          // Context, not a requirement. NULL is a real answer: it means the
-          // person was standing at HIVE-Wide when they said it.
-          community_id: communityId ?? null,
-          ...(annual ? { vintage: 2027, operation_id:pendingAnnualRef.current!.operation } : {}),
-          platform: Platform.OS === 'web' ? 'web' : Platform.OS,
-        },
-      });
+      const { data, error } = await supabase.functions.invoke('app-feedback', {body});
 
       if (error) throw error;
       const annualReceipt = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? vintageFeedbackReceipt(data) : null;
       if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && !annualReceipt) throw new Error('Unconfirmed feedback receipt');
 
-      if (annual) pendingAnnualRef.current = null;
+      if (annual && pendingKey) { await AsyncStorage.removeItem(pendingKey); pendingAnnualRef.current = null; setPendingState({key:pendingKey,pending:null,error:false}); }
       setMessage('');
       setWhereInApp('');
       setWhereOther(false);
@@ -242,7 +246,7 @@ export default function AppFeedbackScreen() {
             : incompleteUpload
             ? 'Some attachments did not upload. Your note and attachments are still here; please try again.'
             : requestStarted
-              ? 'We could not confirm whether your note was saved. Your words are still here; retry this same note while this screen stays open.'
+              ? 'We could not confirm whether your note was saved. Your report is saved on this device for a safe retry.'
               : 'Your note could not be prepared. Your words are still here; please try again.'
           : 'That did not send. Your words are still here — try again in a moment.',
       });
@@ -250,7 +254,15 @@ export default function AppFeedbackScreen() {
       inFlightRef.current = false;
       setSending(false);
     }
-  }, [canSend, kind, message, whereInApp, communityId, profile?.id, selectedImages, selectedFiles, hasAttachments]);
+  }, [canSend, kind, message, whereInApp, communityId, profile?.id, selectedImages, selectedFiles, hasAttachments, annual, pendingKey]);
+  const retryEarlier = useCallback(async()=>{
+    const pending=currentPending?.pending;if(!pending||!pendingKey||sending||inFlightRef.current)return;
+    inFlightRef.current=true;setSending(true);setResult(null);
+    try{const {data,error}=await supabase.functions.invoke('app-feedback',{body:pending.body});if(error)throw error;const receipt=vintageFeedbackReceipt(data);if(!receipt)throw Error('Unconfirmed feedback receipt');await AsyncStorage.removeItem(pendingKey);pendingAnnualRef.current=null;setPendingState({key:pendingKey,pending:null,error:false});setResult({ok:true,emailed:receipt.emailed,text:`${receipt.text} Your current draft remains here.`});}
+    catch{setResult({ok:false,emailed:false,text:'We could not confirm the earlier report. It is still saved on this device for another retry.'});}
+    finally{inFlightRef.current=false;setSending(false)}
+  },[currentPending,pendingKey,sending]);
+
 
   const active = KIND_BY_KEY[kind];
 
@@ -531,6 +543,8 @@ export default function AppFeedbackScreen() {
               Add a screenshot, or talk instead of typing
             </Text>
 
+            {annual && currentPending?.pending && <View style={{marginTop:20,gap:8}}><Text accessibilityRole="alert" style={{color:skin.inkBody}}>An earlier report needs confirmation before sending another.</Text><Pressable accessibilityRole="button" disabled={sending} onPress={()=>void retryEarlier()} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:skin.gold}}>Retry earlier report</Text></Pressable></View>}
+            {annual && currentPending?.error && <Text accessibilityRole="alert" style={{marginTop:20,color:skin.inkBody}}>Could not open the saved feedback attempt on this device.</Text>}
             <Pressable
               onPress={send}
               disabled={!canSend}
