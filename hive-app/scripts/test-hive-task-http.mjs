@@ -1,0 +1,9 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHiveTaskHttp} from '../supabase/functions/_shared/hiveTaskHttp.mjs';
+const gateway={list:async()=>({status:200,tasks:[]}),read:async()=>({status:404}),change:async()=>({status:200,code:'verified',secret:'hidden'})};const handler=createHiveTaskHttp(gateway);
+function request(body,auth='Bearer aaa.bbb.ccc'){return new Request('https://example.test',{method:'POST',headers:{authorization:auth,'content-type':'application/json'},body:JSON.stringify(body)})}
+const common={communityId:'id',vintage:2027};
+test('returns an explicit empty list and never caches it',async()=>{const r=await handler(request({...common,operation:'list'}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{tasks:[]});assert.match(r.headers.get('cache-control'),/no-store/)});
+test('rejects missing credentials and extra browser supplied project',async()=>{assert.equal((await handler(request({...common,operation:'list'},''))).status,401);assert.equal((await handler(request({...common,operation:'list',project:'other'}))).status,400)});
+test('maps failures and does not expose write internals',async()=>{assert.equal((await handler(request({...common,operation:'read',id:'x'}))).status,404);assert.deepEqual(await (await handler(request({...common,operation:'change',id:'x',command:{}}))).json(),{ok:true})});
+
+test('distinguishes revision conflicts from uncertain writes and requires confirmation',async()=>{for(const [result,status,error] of [[{status:409,code:'revision_conflict'},409,'conflict'],[{status:409,code:'operation_held'},409,'unconfirmed'],[{status:200},503,'unconfirmed']]){const h=createHiveTaskHttp({...gateway,change:async()=>result});const r=await h(request({...common,operation:'change',id:'x',command:{}}));assert.equal(r.status,status);assert.equal((await r.json()).error,error)}});

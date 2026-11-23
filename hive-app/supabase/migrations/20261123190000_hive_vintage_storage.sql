@@ -32,15 +32,19 @@ create policy hive_vintage_file_read on storage.objects for select to authentica
 create policy hive_vintage_file_insert on storage.objects for insert to authenticated
   with check (bucket_id='hive-vintage-attachments' and hive_private.can_access_vintage_object(name,true));
 
+create unique index hive_vintage_reply_post_identity on public.hive_vintage_board_replies(id,post_id);
+
 -- A board-visible attachment is recorded only after the object exists. A failed
 -- metadata write can be retried using the same unique object key.
 create table public.hive_vintage_files (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.hive_vintage_board_posts(id),
+  reply_id uuid,
   uploader_id uuid not null references public.profiles(id),
   object_key text not null unique,
   filename text not null check (length(btrim(filename)) between 1 and 255),
   created_at timestamptz not null default now(),
+  foreign key (reply_id,post_id) references public.hive_vintage_board_replies(id,post_id),
   check (split_part(object_key,'/',1) = post_id::text and split_part(object_key,'/',2) = uploader_id::text)
 );
 create index hive_vintage_files_post on public.hive_vintage_files(post_id, created_at);
@@ -51,4 +55,5 @@ create policy hive_vintage_files_read on public.hive_vintage_files for select to
   using (hive_private.can_read_vintage_post(post_id));
 create policy hive_vintage_files_insert on public.hive_vintage_files for insert to authenticated
   with check (uploader_id = auth.uid() and hive_private.can_access_vintage_object(object_key,true)
+    and (reply_id is null or exists (select 1 from public.hive_vintage_board_replies r where r.id=reply_id and r.post_id=hive_vintage_files.post_id))
     and exists (select 1 from storage.objects o where o.bucket_id='hive-vintage-attachments' and o.name=object_key));

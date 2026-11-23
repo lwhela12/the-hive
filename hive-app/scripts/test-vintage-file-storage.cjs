@@ -1,0 +1,7 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {processFileCopy}=require('./lib/vintage-file-storage.cjs');
+const id='11111111-1111-4111-8111-111111111111';
+function fixture(){const files=new Map([['old',Buffer.from('fixture')]]);let finished=0;const row={id,source_file_id:'source',destination_key:'new',status:'pending'};const bucket={download:async p=>files.has(p)?{data:new Blob([files.get(p)]),error:null}:{data:null,error:{statusCode:'404'}},upload:async(p,b)=>{files.set(p,Buffer.from(b));return {error:null}}};const client={from:t=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:t==='hive_vintage_files'?{object_key:'old'}:row,error:null})})})}),storage:{from:()=>bucket},rpc:async()=>{finished++;return {data:'file',error:null}}};return {client,files,get finished(){return finished}}}
+test('trusted job copies, reads back and completes',async()=>{const f=fixture();assert.equal(await processFileCopy(f.client,id),'file');assert.equal(f.files.get('new').toString(),'fixture');assert.equal(f.finished,1)});
+test('mismatch cannot be marked complete',async()=>{const f=fixture();f.files.set('new',Buffer.from('wrong'));await assert.rejects(processFileCopy(f.client,id));assert.equal(f.finished,0)});
+test('unknown or malformed job is rejected',async()=>{const f=fixture();await assert.rejects(processFileCopy(f.client,'bad'));assert.equal(f.finished,0)});

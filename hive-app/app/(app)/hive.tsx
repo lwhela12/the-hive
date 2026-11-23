@@ -375,7 +375,26 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
   const addToCalendar = useAddToCalendar();
   // Who you are, so an event you can only SEE does not hand you the address and
   // the joining link (migration 148).
-  const { memberships, profile, refreshProfile } = useAuth();
+  const { memberships, profile, refreshProfile, communityId, session } = useAuth();
+  const router = useRouter();
+  const [helpLinkResult, setHelpLinkResult] = useState<{ scope: string; links: Record<string, string> }>({ scope: '', links: {} });
+  const [helpLinksFailed, setHelpLinksFailed] = useState(false);
+  const [helpLinksRetry, setHelpLinksRetry] = useState(0);
+  const eventIds = events.map(event => event.id).filter(id => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)).sort().join(',');
+  const helpLinkScope = `${session?.user.id ?? ''}:${communityId ?? ''}:${eventIds}`;
+  const helpEventLinks = helpLinkResult.scope === helpLinkScope ? helpLinkResult.links : {};
+  useEffect(() => {
+    let active = true;
+    setHelpLinkResult({ scope: helpLinkScope, links: {} }); setHelpLinksFailed(false);
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' || !session?.user.id || !communityId || !eventIds) return;
+    void (async () => {
+      const { data, error } = await supabase.from('hive_vintage_help_event_links').select('event_id, post_id').in('event_id', eventIds.split(','));
+      if (!active) return;
+      if (error) { setHelpLinksFailed(true); return; }
+      setHelpLinkResult({ scope: helpLinkScope, links: Object.fromEntries((data ?? []).map(link => [link.event_id, link.post_id])) });
+    })().catch(() => { if (active) setHelpLinksFailed(true); });
+    return () => { active = false; };
+  }, [eventIds, communityId, session?.user.id, helpLinksRetry, helpLinkScope]);
   const myCommunityIds = memberships.map((m) => m.community_id);
 
   // The birthday whose "who sees this" editor is open, plus its draft values.
@@ -417,6 +436,7 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
 
   return (
     <View className="bg-white rounded-xl shadow-sm overflow-hidden">
+      {helpLinksFailed && <Pressable accessibilityRole="button" onPress={() => setHelpLinksRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}><Text>Could not load HIVE Help links. Try again.</Text></Pressable>}
       {events.map((event, index) => {
         // Who can see it, and who's invited. Birthdays carry these too:
         // `getNextBirthdayEvent` in `useHiveDataQuery` copies
@@ -490,6 +510,7 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
                   </Text>
                 )}
               </View>
+              {helpEventLinks[event.id] && <Pressable accessibilityRole="link" onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/(app)/board', params: { board: 'help', postId: helpEventLinks[event.id] } } as never); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: 'Lato_700Bold', color: '#795817' }}>Open HIVE Help discussion</Text></Pressable>}
               {networkingDetails?.focus ? (
                 <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-sm text-charcoal/70 mt-1">{networkingDetails.focus}</Text>
               ) : null}

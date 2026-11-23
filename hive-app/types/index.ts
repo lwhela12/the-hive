@@ -1105,6 +1105,18 @@ export interface Database {
         Update: Partial<Omit<ContextSummary, 'id' | 'created_at'>>;
         Relationships: [];
       };
+      hive_vintage_profiles: {
+        Row: import('../lib/vintageProfile').VintageProfile;
+        Insert: Omit<import('../lib/vintageProfile').VintageProfile, 'updated_at'>;
+        Update: Partial<Pick<import('../lib/vintageProfile').VintageProfile, 'introduction' | 'focus' | 'help_needed' | 'ask_me_about'>>;
+        Relationships: [];
+      };
+      hive_vintage_help_event_links: {
+        Row: { event_id: string; post_id: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       hive_vintage_files: {
         Row: import('../lib/vintageBoardTypes').VintageFile;
         Insert: Omit<import('../lib/vintageBoardTypes').VintageFile, 'id' | 'created_at'> & { id?: string; created_at?: string };

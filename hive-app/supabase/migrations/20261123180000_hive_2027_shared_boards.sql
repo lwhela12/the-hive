@@ -317,7 +317,15 @@ alter policy vintage_post_insert on public.hive_vintage_board_posts
   with check (author_id = auth.uid() and help_month is null and carried_from_post_id is null
     and source_2026_post_id is null and archived_at is null and attachments = '[]'::jsonb
     and hive_private.can_read_vintage_board(board_id, audience));
+-- Resolve the parent under the caller's post access without recursive RLS.
+create function hive_private.valid_vintage_reply_parent(p_post uuid,p_parent uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_parent is null or (hive_private.can_read_vintage_post(p_post) and exists
+    (select 1 from public.hive_vintage_board_replies r where r.id=p_parent and r.post_id=p_post));
+$$;
+revoke all on function hive_private.valid_vintage_reply_parent(uuid,uuid) from public,anon,authenticated;
+grant execute on function hive_private.valid_vintage_reply_parent(uuid,uuid) to authenticated;
 alter policy vintage_reply_insert on public.hive_vintage_board_replies
   with check (author_id = auth.uid() and carried_from_reply_id is null and source_2026_reply_id is null
-    and source_2026_share_scope is null and parent_reply_id is null and attachments = '[]'::jsonb
+    and source_2026_share_scope is null and hive_private.valid_vintage_reply_parent(post_id,parent_reply_id) and attachments = '[]'::jsonb
     and hive_private.can_read_vintage_post(post_id));

@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+const vm = require('node:vm');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../lib/vintageBoardOrdering.ts'), 'utf8');
+const js = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS}}).outputText;
+const mod = {exports: {}};
+vm.runInNewContext(js, {module: mod, exports: mod.exports});
+const entries = [{id:'may',help_month:5,created_at:'2027-01-01'}, {id:'chat-old',help_month:null,created_at:'2027-01-01'}, {id:'jan',help_month:1,created_at:'2027-01-01'}, {id:'chat-new',help_month:null,created_at:'2027-02-01'}];
+assert.equal(Array.from(mod.exports.orderVintagePosts('help', entries), x=>x.id).join(','), 'jan,may,chat-new,chat-old');
+assert.equal(Array.from(mod.exports.orderVintagePosts('approved', entries), x=>x.id).join(','), 'may,chat-old,jan,chat-new');
+assert.equal(entries[0].id, 'may');
+console.log('PASS: HIVE Help months appear in calendar order; discussion ordering and input remain unchanged.');

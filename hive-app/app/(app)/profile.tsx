@@ -2359,6 +2359,7 @@ export default function ProfileScreen() {
       >
         {!immersiveSkillsGarden && (
         <>
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && <Pressable accessibilityRole="button" onPress={() => router.push('/vintage-profile' as never)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, marginBottom: 12, backgroundColor: '#fdf3dc', borderRadius: 8 }}><Text style={{ fontFamily: 'Lato_700Bold', color: '#6C521A' }}>Edit my 2027 HIVE profile</Text></Pressable>}
         {/* Backstage marker — the one place that's yours alone. The member
             card on the Members tab is the audience view; this is the wings. */}
         <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fdf3dc', borderWidth: 1, borderColor: 'rgba(222,193,129,0.5)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5, marginBottom: 10 }}>

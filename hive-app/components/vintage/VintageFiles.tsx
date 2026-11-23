@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../../lib/hooks/useAuth';
 import { pickMultipleFiles } from '../../lib/filePicker';
 import { listVintageFiles, registerVintageFile, signVintageFile, uploadVintageFile, type VintageBoardContext, type VintageFile } from '../../lib/vintageBoards';
 
 type Pending = Omit<VintageFile, 'id' | 'created_at'>;
 export function VintageFiles({ context, postId, onBusyChange }: { context: VintageBoardContext; postId: string; onBusyChange: (busy: boolean) => void }) {
+  const { session } = useAuth();
+  const recoveryKey = `hive-vintage-file:${session?.user.id ?? 'none'}:${context.vintage}:${context.area}:${postId}`;
   const [files, setFiles] = useState<VintageFile[]>([]);
+  const [recovering, setRecovering] = useState(true);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -13,16 +18,34 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true; setFiles([]); setError('');
-    listVintageFiles(context, postId).then(rows => { if (active) setFiles(rows); }).catch(() => { if (active) setError('Could not load files.'); });
+    listVintageFiles(context, postId).then(rows => { if (active) setFiles(rows.filter(row => row.reply_id === null)); }).catch(() => { if (active) setError('Could not load files.'); });
     return () => { active = false; };
   }, [context.area, context.key, context.vintage, postId, retry]);
+  useEffect(() => {
+    let active = true;
+    setPending(null); setRecovering(true);
+    if (!session?.user.id) { setRecovering(false); return; }
+    AsyncStorage.getItem(recoveryKey).then(raw => {
+      if (!active || !raw) return;
+      try {
+        const value = JSON.parse(raw) as Pending;
+        if (value.post_id === postId && value.uploader_id === session.user.id &&
+            typeof value.object_key === 'string' && value.object_key.startsWith(`${postId}/${session.user.id}/`) &&
+            typeof value.filename === 'string') {
+          setPending(value); setError('An uploaded file is waiting to be added.');
+        }
+      } catch { /* A corrupt recovery entry cannot authorize a write. */ }
+    }).catch(() => { if (active) setError('Could not check for a pending file.'); }).finally(() => { if (active) setRecovering(false); });
+    return () => { active = false; };
+  }, [recoveryKey, postId, session?.user.id]);
   async function save(record: Pending) {
     const saved = await registerVintageFile(record);
     setFiles(old => old.some(item => item.id === saved.id) ? old : [...old, saved]);
+    await AsyncStorage.removeItem(recoveryKey);
     setPending(null); setNotice('File added.');
   }
   async function add() {
-    if (busy) return;
+    if (busy || recovering) return;
     setBusy(true); onBusyChange(true); setError(''); setNotice('');
     let uploaded = pending;
     try {
@@ -32,6 +55,7 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
         if (!file) return;
         const record = await uploadVintageFile(context, postId, file);
         uploaded = record; setPending(record);
+        await AsyncStorage.setItem(recoveryKey, JSON.stringify(record));
         await save(record);
       }
     } catch { setError(uploaded ? 'File uploaded, but could not be added to the thread. Retry to finish.' : 'Could not upload this file. Please try again.'); }
@@ -49,7 +73,17 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
     {files.map(file => <Pressable key={file.id} accessibilityRole="button" disabled={busy} onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{!pending && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Reload files</Text></Pressable>}</>}
     {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
-    <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} onPress={() => void add()} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{busy ? 'Working…' : pending ? 'Retry adding file' : 'Add file'}</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={busy || recovering} accessibilityState={{ disabled: busy || recovering }} onPress={() => void add()} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{busy ? 'Working…' : recovering ? 'Checking files…' : pending ? 'Retry adding file' : 'Add file'}</Text></Pressable>
     {busy && <ActivityIndicator accessibilityLabel="Working" />}
   </View>;
+}
+
+/** Reply files share the thread's one permission-scoped file request. */
+export function VintageReplyFiles({ context, postId, files }: { context: VintageBoardContext; postId: string; files: VintageFile[] }) {
+  const [error, setError] = useState('');
+  async function open(file: VintageFile) {
+    try { setError(''); await Linking.openURL(await signVintageFile(context, postId, file)); }
+    catch { setError('Could not open this file.'); }
+  }
+  return <View>{files.map(file => <Pressable key={file.id} accessibilityRole="button" onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}{!!error && <Text accessibilityRole="alert">{error}</Text>}</View>;
 }

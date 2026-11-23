@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { Platform } from 'react-native';
+import { orderVintagePosts } from './vintageBoardOrdering';
 import * as Crypto from 'expo-crypto';
 import type { SelectedFile } from './filePicker';
 
@@ -29,7 +30,7 @@ export async function listVintagePosts(context: VintageBoardContext): Promise<Vi
   const { data, error } = await supabase.from('hive_vintage_board_posts').select('*')
     .eq('board_id', board.id).is('archived_at', null).in('audience', [context.area, 'both']).order('created_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []) as VintagePost[];
+  return orderVintagePosts(context.key, (data ?? []) as VintagePost[]);
 }
 async function requirePost(context: VintageBoardContext, postId: string): Promise<VintagePost> {
   const board = await requireBoard(context);
@@ -55,11 +56,11 @@ export async function createVintagePost(context: VintageBoardContext, input: { t
   if (error) throw error;
   return data as VintagePost;
 }
-export async function createVintageReply(context: VintageBoardContext, postId: string, content: string): Promise<VintageReply> {
+export async function createVintageReply(context: VintageBoardContext, postId: string, content: string, parentReplyId: string | null = null): Promise<VintageReply> {
   const text = content.trim();
   if (!text) throw new Error('Write a reply first.');
   const [post, author_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
-  const { data, error } = await supabase.from('hive_vintage_board_replies').insert({ post_id: post.id, author_id, content: text }).select('*').single();
+  const { data, error } = await supabase.from('hive_vintage_board_replies').insert({ post_id: post.id, author_id, content: text, parent_reply_id: parentReplyId }).select('*').single();
   if (error) throw error;
   return data as VintageReply;
 }
@@ -103,7 +104,7 @@ export async function listVintageFiles(context: VintageBoardContext, postId: str
   if (error) throw error;
   return data ?? [];
 }
-export async function uploadVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile): Promise<{ post_id: string; uploader_id: string; object_key: string; filename: string }> {
+export async function uploadVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile): Promise<{ post_id: string; reply_id: null; uploader_id: string; object_key: string; filename: string }> {
   const [post, uploader_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
   const object_key = `${post.id}/${uploader_id}/${Crypto.randomUUID()}`;
   let body: Blob | FormData;
@@ -117,7 +118,7 @@ export async function uploadVintageFile(context: VintageBoardContext, postId: st
   }
   const { error } = await supabase.storage.from(VINTAGE_BUCKET).upload(object_key, body, { upsert: false, contentType: file.mimeType || 'application/octet-stream' });
   if (error) throw error;
-  return { post_id: post.id, uploader_id, object_key, filename: file.name.slice(0, 255) || 'File' };
+  return { post_id: post.id, reply_id: null, uploader_id, object_key, filename: file.name.slice(0, 255) || 'File' };
 }
 export async function registerVintageFile(record: Omit<VintageFile, 'id' | 'created_at'>): Promise<VintageFile> {
   const existing = await supabase.from('hive_vintage_files').select('*').eq('object_key', record.object_key).maybeSingle();
