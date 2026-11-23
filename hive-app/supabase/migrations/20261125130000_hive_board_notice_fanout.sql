@@ -8,7 +8,7 @@ begin
  if p_post is null or not exists(
   select 1 from public.hive_vintage_board_posts p join public.hive_vintage_boards b on b.id=p.board_id
   where p.id=p_post and b.vintage=2027 and p.archived_at is null
-   and ((p_reply is null and p.help_month is null) or (p_reply is not null and exists(select 1 from public.hive_vintage_board_replies r where r.id=p_reply and r.post_id=p.id)))
+   and ((p_reply is null and p.help_month is null and p.carried_from_post_id is null and p.source_2026_post_id is null) or (p_reply is not null and exists(select 1 from public.hive_vintage_board_replies r where r.id=p_reply and r.post_id=p.id and r.carried_from_reply_id is null and r.source_2026_reply_id is null)))
  ) then raise exception 'Board activity unavailable';end if;
  for candidate in
   select prefs.community_id,prefs.user_id,channels.channel

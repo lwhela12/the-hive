@@ -23,8 +23,8 @@ returns boolean language sql stable security definer set search_path='' as $$
   where post.id=p_post and post.archived_at is null
    and ((post.audience in ('legacy','both') and g.legacy_community_id=p_community)
      or (post.audience in ('tech','both') and g.tech_community_id=p_community))
-   and ((p_reply is null and post.author_id<>p_user and post.help_month is null)
-     or (p_reply is not null and reply.id is not null and reply.author_id<>p_user))
+   and ((p_reply is null and post.author_id<>p_user and post.help_month is null and post.carried_from_post_id is null and post.source_2026_post_id is null)
+     or (p_reply is not null and reply.id is not null and reply.author_id<>p_user and reply.carried_from_reply_id is null and reply.source_2026_reply_id is null))
  );
 $$;
 revoke all on function hive_private.hive_board_notice_visible(uuid,uuid,uuid,uuid,text) from public,anon,authenticated,service_role;
