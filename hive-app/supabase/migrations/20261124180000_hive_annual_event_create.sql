@@ -27,7 +27,7 @@ begin
  end if;
  if p_payload->>'help' = 'true' then
   select post.id into help_post from public.hive_vintage_board_posts post join public.hive_vintage_boards board on board.id=post.board_id
-   where board.vintage=p_vintage and board.board_key='help' and post.help_month=extract(month from event_day) and post.archived_at is null and hive_private.can_read_vintage_post(post.id);
+   where board.vintage=p_vintage and board.board_key='help' and post.help_month=extract(month from event_day) and post.archived_at is null and post.audience in (public.hive_vintage_selected_area(p_vintage,p_community),'both') and hive_private.can_read_vintage_post(post.id);
   if help_post is null then raise exception 'HIVE Help discussion unavailable'; end if;
  end if;
  insert into public.events(id,title,description,event_date,end_date,event_time,end_time,event_type,location,visibility,invited_scope,created_by,community_id)
