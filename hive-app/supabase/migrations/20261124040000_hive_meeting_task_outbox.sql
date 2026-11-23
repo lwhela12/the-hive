@@ -32,12 +32,12 @@ revoke all on hive_task_coordination.meeting_pilots,hive_task_coordination.meeti
 -- items can be queued. Unassigned items are held for a decision, never guessed.
 create function hive_task_coordination.queue_meeting_items(p_meeting uuid) returns integer
 language plpgsql security definer set search_path='' as $$
-declare n integer; pilot_community uuid; summary_json jsonb; active_descriptions text[]; reviewed_descriptions text[];
+declare n integer; pilot_community uuid; summary_text text; summary_json jsonb; active_descriptions text[]; reviewed_descriptions text[];
 begin
  select community_id into pilot_community from hive_task_coordination.meeting_pilots where meeting_id=p_meeting;
  if pilot_community is null or not exists(select 1 from public.meetings where id=p_meeting and community_id=pilot_community) then raise exception 'Pilot meeting is not configured'; end if;
  begin
-  select summary::jsonb into summary_json from public.meetings where id=p_meeting and community_id=pilot_community and processing_status='complete';
+  select summary::text,summary::jsonb into summary_text,summary_json from public.meetings where id=p_meeting and community_id=pilot_community and processing_status='complete';
  exception when invalid_text_representation then raise exception 'Meeting summary is not reviewable'; end;
  if summary_json is null or summary_json->>'import_status' is distinct from 'applied' or jsonb_typeof(summary_json->'action_items') is distinct from 'array' then raise exception 'Meeting has not been applied'; end if;
  select coalesce(array_agg(btrim(description) order by btrim(description)),array[]::text[]) into active_descriptions
@@ -61,7 +61,7 @@ begin
       ))
  ) then raise exception 'Meeting action date or owner requires review'; end if;
  insert into hive_task_coordination.meeting_outbox(source_action_id,meeting_id,community_id,state,source_description,source_owner,source_due,source_completed,source_summary)
- select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,coalesce(completed,false),(select summary::text from public.meetings where id=p_meeting and community_id=pilot_community and processing_status='complete')
+ select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,coalesce(completed,false),summary_text
  from public.action_items where meeting_id=p_meeting and community_id=pilot_community and archived_at is null
  on conflict(source_action_id) do nothing;
  get diagnostics n=row_count;return n;
