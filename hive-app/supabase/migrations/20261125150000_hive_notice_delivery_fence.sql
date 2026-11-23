@@ -7,6 +7,20 @@ alter table hive_private.hive_board_notice_outbox add column lease_until timesta
 alter table hive_private.hive_board_notice_outbox add column provider_receipt text;
 alter table hive_private.hive_board_notice_outbox add column accepted_at timestamptz;
 
+-- A candidate disappears once sending has begun. A worker must claim before
+-- beginning delivery; an accepted or ambiguous request is never sendable again.
+create or replace function public.hive_board_notice_candidate(p_id uuid)
+returns table(community_id uuid,recipient uuid,channel text,board_key text,post_id uuid,reply_id uuid)
+language sql stable security definer set search_path='' as $$
+ select q.community_id,q.recipient,q.channel,b.board_key,q.post_id,q.reply_id
+ from hive_private.hive_board_notice_outbox q join public.hive_vintage_board_posts p on p.id=q.post_id
+ join public.hive_vintage_boards b on b.id=p.board_id
+ join public.hive_vintage_notification_preferences pref on pref.community_id=q.community_id and pref.vintage=q.vintage and pref.user_id=q.recipient and pref.activity='board'
+ where q.id=p_id and q.delivery_state in ('queued','leased')
+ and q.preference_revision=case q.channel when 'email' then pref.email_revision else pref.sms_revision end
+ and hive_private.hive_board_notice_visible(q.community_id,q.recipient,q.post_id,q.reply_id,q.channel);
+$$;
+
 create function public.hive_claim_board_notice(p_id uuid,p_lease uuid)
 returns text language plpgsql security definer set search_path='' as $$
 declare row_data hive_private.hive_board_notice_outbox%rowtype;

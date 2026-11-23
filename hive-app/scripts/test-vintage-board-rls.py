@@ -538,6 +538,7 @@ try:
  assert service_check(claim.replace(lease,other_lease))=='held'
  begin=f"select hive_begin_board_notice_send('{fresh}','{lease}')"
  assert service_check(begin)=='started'
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='0'
  assert service_check(begin)=='already_started'
  assert service_check(claim.replace(lease,other_lease))=='sending'
  finish=f"select hive_finish_board_notice_send('{fresh}','{lease}','fixture-provider-id')"
@@ -557,6 +558,22 @@ try:
  assert service_check(f"select hive_begin_board_notice_send('{cancel_id}','{lease}')")=='canceled'
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
  assert service_check(f"select hive_claim_board_notice('{cancel_id}','{other_lease}')")=='canceled'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000086','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Concurrency notice','Fixture')")
+ race_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000086',null)")
+ race_leases=['cccccccc-cccc-4ccc-8ccc-cccccccccccc','dddddddd-dddd-4ddd-8ddd-dddddddddddd']
+ workers=[subprocess.Popen(p+['-c',f"set role service_role; select hive_claim_board_notice('{race_id}','{lease_value}')"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for lease_value in race_leases]
+ outputs=[worker.communicate(timeout=15) for worker in workers]
+ assert all(worker.returncode==0 for worker in workers),outputs
+ assert sorted(output[0].splitlines()[-1] for output in outputs)==['acquired','held'],outputs
+ winning=race_leases[next(i for i,output in enumerate(outputs) if output[0].splitlines()[-1]=='acquired')]
+ losing=next(value for value in race_leases if value!=winning)
+ run(p+['-c',f"update hive_private.hive_board_notice_outbox set lease_until=now()-interval '1 second' where id='{race_id}'"],stdout=subprocess.DEVNULL)
+ assert service_check(f"select hive_claim_board_notice('{race_id}','{losing}')")=='acquired'
+ assert service_check(f"select hive_begin_board_notice_send('{race_id}','{winning}')")=='not_leased'
+ assert service_check(f"select hive_begin_board_notice_send('{race_id}','{losing}')")=='started'
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{race_id}')")=='0'
+ run(p+['-c',f"update hive_private.hive_board_notice_outbox set lease_until=now()-interval '1 second' where id='{race_id}'"],stdout=subprocess.DEVNULL)
+ assert service_check(f"select hive_claim_board_notice('{race_id}','{winning}')")=='sending'
  print('PASS: notice delivery fencing prevents competing or ambiguous automatic retries; no message was sent.')
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
  fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096',null)"
