@@ -375,8 +375,13 @@ try:
  assert asuser(4,update)=='1'
  asuser(4,update.replace('Building','Changed'),False)
  asuser(4,update.replace('000000000012','000000000013'),False)
+ newer=update.replace('000000000012','000000000014').replace("',0,'{", "',1,'{").replace('Building','Newer work')
+ assert asuser(4,newer)=='2'
+ assert asuser(4,update)=='1'
+ assert asuser(4,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}' and progress='Newer work' and version=2")=='1'
+
  asuser(2,update,False)
- assert asuser(4,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}' and progress='Building'")=='1'
+ assert asuser(4,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}' and progress='Newer work'")=='1'
  assert asuser(2,f"select count(*) from hive_vintage_meeting_updates where event_id='{created}'")=='0'
  run(p+['-c',f"update events set event_type='custom' where id='{created}'"],stdout=subprocess.DEVNULL)
  print('PASS: annual meeting updates are member-scoped, versioned and retry-safe.')
