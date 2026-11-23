@@ -996,6 +996,7 @@ function RootLayoutInner() {
                 runtime, so the line went with it. */}
             <Stack.Screen name="join" />
             <Stack.Screen name="annual-access" />
+            <Stack.Screen name="annual-invite" />
           </Stack>
         </ThemeProvider>
       </AuthContext.Provider>

@@ -59,3 +59,12 @@ begin
 end $$;
 revoke all on function public.hive_accept_annual_invite(uuid) from public,anon,authenticated;
 grant execute on function public.hive_accept_annual_invite(uuid) to authenticated;
+
+-- The existing code sender may check only whether an unsent invite matches an
+-- address. Only the server's service role can call this; it reveals no token.
+create function public.hive_annual_invite_matches(p_token uuid,p_email text)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from hive_private.hive_annual_invites i where i.token=p_token and i.email=lower(btrim(p_email)) and i.vintage=2027 and i.cancelled_at is null and i.accepted_at is null and i.expires_at>now());
+$$;
+revoke all on function public.hive_annual_invite_matches(uuid,text) from public,anon,authenticated;
+grant execute on function public.hive_annual_invite_matches(uuid,text) to service_role;

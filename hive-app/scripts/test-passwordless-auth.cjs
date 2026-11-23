@@ -59,3 +59,7 @@ assert.match(emailData, /reserve_email_login_send/, 'email-code sends need a dat
 assert.match(envExample, /EXPO_PUBLIC_EMAIL_AUTH_ENABLED=false/, 'the documented default must keep email auth off');
 
 console.log('PASS: Email login stays gated, new Auth users need an invite, and a verified profile inbox recovers the existing member ID.');
+assert.match(requestEmailCode,/hive_annual_invite_matches/, 'annual invitations must be checked by the server');
+assert.match(requestEmailCode,/if \(!mode\) return jsonResponse\(\{ sent: true \}\)/, 'unknown addresses remain indistinguishable');
+assert.match(login,/annualInviteToken/, 'annual invitation token must reach the guarded code sender');
+console.log('PASS: annual invitation code requests use the guarded non-enumerating path.');

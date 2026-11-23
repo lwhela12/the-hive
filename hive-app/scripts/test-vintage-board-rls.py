@@ -413,9 +413,16 @@ try:
  run(p+['-c',"insert into auth.users values ('00000000-0000-4000-8000-000000000003','invitee@example.org',now()),('00000000-0000-4000-8000-000000000002','wrong@example.org',now())"],stdout=subprocess.DEVNULL)
  invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"
  token=asuser(4,invite)
+ assert run(p+['-c',f"set role service_role; select hive_annual_invite_matches('{token}','invitee@example.org')"],capture_output=True,text=True).stdout.splitlines()[-1]=='t'
+ assert run(p+['-c',f"set role service_role; select hive_annual_invite_matches('{token}','wrong@example.org')"],capture_output=True,text=True).stdout.splitlines()[-1]=='f'
+ asuser(2,f"select hive_annual_invite_matches('{token}','invitee@example.org')",False)
+
  assert asuser(4,invite)==token
  asuser(2,invite,False)
  asuser(2,f"select * from hive_accept_annual_invite('{token}')",False)
+ run(p+['-c',"update auth.users set email_confirmed_at=null where id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ asuser(3,f"select * from hive_accept_annual_invite('{token}')",False)
+ run(p+['-c',"update auth.users set email_confirmed_at=now() where id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  accepted=asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")
  assert accepted=='11111111-1111-4111-8111-111111111111'
  assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")==accepted

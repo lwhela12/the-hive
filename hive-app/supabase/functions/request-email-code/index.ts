@@ -29,10 +29,11 @@ serve(async (req) => {
   if (preflight) return preflight;
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
 
-  let body: { email?: unknown; inviteToken?: unknown };
+  let body: { email?: unknown; inviteToken?: unknown; annualInviteToken?: unknown };
   try { body = await req.json(); } catch { return errorResponse('Enter an email address.', 400); }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken.trim() : '';
+  const annualInviteToken = typeof body.annualInviteToken === 'string' ? body.annualInviteToken.trim() : '';
   if (!emailPattern.test(email) || email.length > 254) return errorResponse('Enter a complete email address.', 400);
 
   const url = Deno.env.get('SUPABASE_URL') ?? '';
@@ -64,6 +65,12 @@ serve(async (req) => {
       && !invite.accepted_at && (!invite.expires_at || Date.parse(invite.expires_at) > Date.now())) {
       mode = 'invite';
     }
+  }
+
+  if (!mode && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(annualInviteToken)) {
+    const {data:matches,error}=await admin.rpc('hive_annual_invite_matches',{p_token:annualInviteToken,p_email:email});
+    if(error) return errorResponse('Email sign-in is temporarily unavailable.',503);
+    if(matches===true) mode='invite';
   }
 
   // Do not reveal which addresses belong to HIVE.

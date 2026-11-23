@@ -348,8 +348,10 @@ export default function LoginScreen() {
       const inviteToken = safeReturnTo?.startsWith('/join?')
         ? new URLSearchParams(safeReturnTo.slice('/join?'.length)).get('token')
         : null;
+      const annualInviteToken = safeReturnTo?.startsWith('/annual-invite?')
+        ? new URLSearchParams(safeReturnTo.slice('/annual-invite?'.length)).get('token') : null;
       const { error } = await supabase.functions.invoke('request-email-code', {
-        body: { email: address, inviteToken },
+        body: { email: address, inviteToken, annualInviteToken },
       });
       if (error) throw error;
       setEmail(address);
