@@ -4,3 +4,9 @@ const nav=load('lib/navigation.ts',()=>({}));const route=load('lib/hiveSwitchRou
 assert.equal(nav.placeForRoute('/nat-feedback'),'either');assert.equal(route.routeAfterHiveSwitch('/nat-feedback','hive'),null);assert.equal(route.routeAfterHiveSwitch('/nat-feedback','wide'),null);
 assert.equal(nav.placeForRoute('/og-party-planning'),'either');assert.equal(route.routeAfterHiveSwitch('/og-party-planning','hive'),null);
 console.log('PASS: private feedback and OG planning links survive HIVE switching.');
+const base={isAdmin:false,isOwner:false,wholeHive:false};
+assert.equal(nav.destinationsForPlace(base).some(item=>item.key==='things-we-know'),false);
+assert.equal(nav.destinationsForPlace({...base,vintage:2027}).some(item=>item.key==='things-we-know'),true);
+assert.equal(nav.destinationsForPlace({...base,vintage:2027,wholeHive:true}).some(item=>item.key==='things-we-know'),false);
+assert.equal(nav.activeKeyForPath('/things-we-know'),'things-we-know');
+console.log('PASS: references navigation is visible only inside a 2027 HIVE.');

@@ -44,6 +44,8 @@ export type NavDestination = {
   route: string;
   /** Who sees it at all. */
   gate: NavGate;
+  /** This destination belongs only to the specified annual experience. */
+  vintageOnly?: number;
   /** Which live count rides on it, if any. */
   badge?: 'dms';
   /** A rule above this item in the rail, to group things loosely. */
@@ -140,7 +142,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   // Every HIVE's next meeting is already on the Whole HIVE page itself, and the
   // meetings screen is where you CREATE one — which has no all-HIVEs meaning.
   { key: 'meetings', label: 'Meetings', emoji: '🗓️', route: '/meetings', gate: 'everyone', atWholeHive: 'hidden' },
-  ...(process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? [{ key: 'things-we-know', label: 'Things We Know', shortLabel: 'Things', emoji: '📚', route: '/things-we-know', gate: 'everyone' as const, atWholeHive: 'hidden' as const }] : []),
+  { key: 'things-we-know', label: 'Things We Know', shortLabel: 'Things', emoji: '📚', route: '/things-we-know', gate: 'everyone', atWholeHive: 'hidden', vintageOnly: 2027 },
   { key: 'meeting-helper', label: 'Meeting Helper', emoji: '🎬', shortLabel: 'Helper', route: '/meeting-helper', gate: 'everyone', atWholeHive: 'hidden' },
   // Real money, belonging to one HIVE. It is already switched off for Tech.
   { key: 'honey-pot', label: 'Honey Pot', emoji: '🍯', route: '/honey-pot', gate: 'everyone', atWholeHive: 'hidden' },
@@ -193,6 +195,7 @@ export function destinationsForPlace(opts: {
   isAdmin: boolean;
   isOwner: boolean;
   wholeHive: boolean;
+  vintage?: number;
 }): NavDestination[] {
   return visibleDestinations(opts)
     .filter((d) => (
@@ -218,8 +221,10 @@ export const ADMIN_DESTINATION: NavDestination = {
 export function visibleDestinations(opts: {
   isAdmin: boolean;
   isOwner: boolean;
+  vintage?: number;
 }): NavDestination[] {
   return NAV_DESTINATIONS.filter((d) => {
+    if (d.vintageOnly !== undefined && d.vintageOnly !== opts.vintage) return false;
     if (d.gate === 'owner') return opts.isOwner;
     if (d.gate === 'admin') return opts.isAdmin || opts.isOwner;
     return true;

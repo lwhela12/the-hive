@@ -383,7 +383,7 @@ export const SideRail = memo(function SideRail({
   // HIVE's colour — "it should be dark, like outer space" (Nat 2026-08-03).
   // It is the same black the globe hangs in, so the rail and the page agree.
   const railColour = onHiveWide ? WIDE_BLACK : deepen(accent);
-  const destinations = destinationsForPlace({ isAdmin, isOwner, wholeHive: onHiveWide })
+  const destinations = destinationsForPlace({ isAdmin, isOwner, wholeHive: onHiveWide, vintage: process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? 2027 : undefined })
     .filter(destination => process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027'
       || !['clive', 'messages', 'buzz'].includes(destination.key));
 
