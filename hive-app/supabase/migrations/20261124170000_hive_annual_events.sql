@@ -4,6 +4,7 @@ create table public.hive_vintage_event_links (
  event_id uuid primary key references public.events(id),
  community_id uuid not null,
  vintage integer not null,
+ created_at timestamptz not null default now(),
  foreign key(community_id,vintage) references public.hive_vintage_config(community_id,vintage)
 );
 alter table public.hive_vintage_event_links enable row level security;

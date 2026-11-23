@@ -7,7 +7,7 @@ try:
  sql="""create role anon;create role authenticated;create role service_role;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;create table public.communities(id uuid primary key);create table public.profiles(id uuid primary key, name text, avatar_url text, profile_scope text default 'hive');"""
  run(p+['-c',sql],stdout=subprocess.DEVNULL)
  for f in ['20261123173005_hive_vintage_memberships.sql','20261123180000_hive_2027_shared_boards.sql','20261123200000_hive_vintage_provision.sql']:run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations' / f],stdout=subprocess.DEVNULL)
- run(p+['-c',"create table public.events(id uuid primary key,event_date date,community_id uuid,title text,description text,end_date date,event_time time,end_time time,event_type text,location text,visibility text,invited_scope text,created_by uuid); alter table public.events enable row level security; grant select on public.events to authenticated; create policy fixture_event_read on public.events for select to authenticated using (true); create schema storage; create table storage.buckets(id text primary key, name text, public boolean); create table storage.objects(bucket_id text, name text); alter table storage.objects enable row level security; grant usage on schema storage to authenticated; grant select,insert on storage.objects to authenticated"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create table public.events(id uuid primary key,event_date date,community_id uuid,title text,description text,end_date date,event_time time,end_time time,event_type text,location text,visibility text,invited_scope text,created_by uuid,status text); alter table public.events enable row level security; grant select on public.events to authenticated; create policy fixture_event_read on public.events for select to authenticated using (true); create schema storage; create table storage.buckets(id text primary key, name text, public boolean); create table storage.objects(bucket_id text, name text); alter table storage.objects enable row level security; grant usage on schema storage to authenticated; grant select,insert on storage.objects to authenticated"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261123190000_hive_vintage_storage.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261123210000_hive_help_event_links.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261123220000_hive_vintage_file_rollover.sql'],stdout=subprocess.DEVNULL)
@@ -355,6 +355,12 @@ try:
  created=asuser(4,create_event)
  assert asuser(4,create_event)==created
  assert asuser(4,f"select count(*) from hive_vintage_event_links where event_id='{created}'")=='1'
+ assert asuser(4,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{created}'")=='1'
+ assert asuser(2,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{created}'")=='0'
+ run(p+['-c',f"update events set status='cancelled' where id='{created}'"],stdout=subprocess.DEVNULL)
+ assert asuser(4,f"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2027) where event_id='{created}'")=='0'
+ run(p+['-c',f"update events set status=null where id='{created}'"],stdout=subprocess.DEVNULL)
+
  asuser(4,create_event.replace('Garden day','Changed'),False)
  asuser(2,create_event,False)
  asuser(4,create_event.replace('2027-03-15','2028-03-15').replace('000000000005','000000000006'),False)
