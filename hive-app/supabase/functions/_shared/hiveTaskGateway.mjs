@@ -4,7 +4,7 @@ const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-
 const taskId = value => typeof value === 'string' && /^[a-f0-9]{48}$/.test(value);
 const validScope = scope => !!(scope && uuid(scope.subject) && typeof scope.project === 'string' && scope.project.trim() === scope.project && scope.project.length > 0 && scope.project.length <= 100);
 function projectTask(row,project) {
-  if (!row || !taskId(row.taskId) || row.project!==project || typeof row.title!=='string' || !row.title.trim() || row.title.length>240 || !['open','in_progress','done'].includes(row.status) || !(row.ownerId===null || uuid(row.ownerId)) || !/^[a-f0-9]{64}$/.test(row.revision??'')) return null;
+  if (!row || !taskId(row.taskId) || row.project!==project || typeof row.title!=='string' || !row.title.trim() || row.title.length>240 || !['planned','open','in_progress','waiting','blocked','done'].includes(row.status) || !(row.ownerId===null || uuid(row.ownerId)) || !/^[a-f0-9]{64}$/.test(row.revision??'')) return null;
   if (row.dueDay!==null) {
     if (typeof row.dueDay!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.dueDay)) return null;
     const date=new Date(row.dueDay+'T00:00:00Z');
@@ -17,7 +17,7 @@ function projectTask(row,project) {
 function validCommand(command) {
   return !!(command && typeof command==='object' && !Array.isArray(command)
     && Object.keys(command).sort().join(',')==='kind,operationId,revision,value'
-    && command.kind==='status' && ['open','in_progress','done'].includes(command.value)
+    && command.kind==='status' && ['planned','open','in_progress','waiting','blocked','done'].includes(command.value)
     && uuid(command.operationId) && /^[a-f0-9]{64}$/.test(command.revision??''));
 }
 const sameScope = (a,b) => validScope(a) && validScope(b) && a.subject === b.subject && a.project === b.project;
@@ -35,7 +35,7 @@ export function createHiveTaskGateway({authorize,provider}) {
   async function list({token,communityId,vintage}) {
     const scope=await scopeFor(token,communityId,vintage);
     if (!scope) return {status:403};
-    const rows=await provider.list(scope.project);
+    const rows=await provider.list({project:scope.project,communityId,vintage});
     if (!Array.isArray(rows) || rows.length>10000) return {status:503};
     const tasks=rows.map(row=>projectTask(row,scope.project));
     if (tasks.some(row=>!row) || new Set(tasks.map(row=>row.taskId)).size!==tasks.length) return {status:503};
@@ -46,7 +46,7 @@ export function createHiveTaskGateway({authorize,provider}) {
     if (!taskId(id)) return {status:400};
     const scope=await scopeFor(token,communityId,vintage);
     if (!scope) return {status:403};
-    const record=await provider.read(id);
+    const record=await provider.read(id,{project:scope.project,communityId,vintage});
     if (!record || record.taskId!==id || record.project!==scope.project) return {status:404};
     const task=projectTask(record,scope.project);
     if (!task) return {status:503};
@@ -57,13 +57,13 @@ export function createHiveTaskGateway({authorize,provider}) {
     if (!taskId(id) || !validCommand(command)) return {status:400};
     const scope=await scopeFor(token,communityId,vintage);
     if (!scope) return {status:403};
-    const record=await provider.read(id);
+    const record=await provider.read(id,{project:scope.project,communityId,vintage});
     if (!record || record.taskId!==id || record.project!==scope.project) return {status:404};
     if (!await allowedAgain(scope,token,communityId,vintage)) return {status:403};
     // The provider is responsible for revision and idempotency checks, and must
     // invoke authorizeWrite immediately before its actual canonical write.
     const authorizeWrite = async () => allowedAgain(scope,token,communityId,vintage);
-    return provider.change({subject:scope.subject,project:scope.project,taskId:id,command,authorizeWrite});
+    return provider.change({subject:scope.subject,project:scope.project,communityId,vintage,taskId:id,command,authorizeWrite});
   }
   return {list,read,change};
 }

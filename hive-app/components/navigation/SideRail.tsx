@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions, Animated, Platform } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -352,7 +352,24 @@ export const SideRail = memo(function SideRail({
 
   const isAdmin = communityRole === 'admin' || communityRole === 'treasurer';
   const isOwner = profile?.is_owner === true;
-  const canSeeAdmin = isAdmin || isOwner;
+  const vintageKey = `${communityId ?? ''}:${profile?.id ?? ''}`;
+  const [annualAdmin, setAnnualAdmin] = useState<{ key: string; allowed: boolean } | null>(null);
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
+    let active = true;
+    setAnnualAdmin(null);
+    if (!communityId || !profile?.id) return () => { active = false; };
+    void (async () => {
+      try {
+        const { data, error } = await (supabase as any).rpc('hive_vintage_is_admin', { p_community: communityId, p_vintage: 2027 });
+        if (active) setAnnualAdmin({ key: vintageKey, allowed: !error && data === true });
+      } catch { if (active) setAnnualAdmin({ key: vintageKey, allowed: false }); }
+    })();
+    return () => { active = false; };
+  }, [communityId, profile?.id, vintageKey]);
+  const canSeeAdmin = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+    ? annualAdmin?.key === vintageKey && annualAdmin.allowed
+    : isAdmin || isOwner;
   const accent = hiveAccent(community);
   const activeKey = activeKeyForPath(pathname);
   // The rail used to add `|| activeKey === 'hive-wide'` here, patching around a
@@ -366,7 +383,9 @@ export const SideRail = memo(function SideRail({
   // HIVE's colour — "it should be dark, like outer space" (Nat 2026-08-03).
   // It is the same black the globe hangs in, so the rail and the page agree.
   const railColour = onHiveWide ? WIDE_BLACK : deepen(accent);
-  const destinations = destinationsForPlace({ isAdmin, isOwner, wholeHive: onHiveWide });
+  const destinations = destinationsForPlace({ isAdmin, isOwner, wholeHive: onHiveWide })
+    .filter(destination => process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027'
+      || !['clive', 'messages', 'buzz'].includes(destination.key));
 
   /** Put the phone's full-height drawer away once it has been used. */
   const foldAwayOnPhone = useCallback(() => {
@@ -962,7 +981,7 @@ export const SideRail = memo(function SideRail({
                 active={activeKey === 'admin'}
                 bounceKey="admin"
                 onPress={() => {
-                  if (!onHiveWide) enterWholeHive();
+                  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' && !onHiveWide) enterWholeHive();
                   go(ADMIN_DESTINATION.route, 'admin');
                 }}
               />

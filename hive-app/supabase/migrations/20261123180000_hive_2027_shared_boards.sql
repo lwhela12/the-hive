@@ -120,20 +120,20 @@ begin
   if help_board is null then raise exception '2027 HIVE Help board is not configured'; end if;
   if not exists (select 1 from public.profiles where id = p_author) then raise exception 'HIVE Help author does not exist'; end if;
   insert into public.hive_vintage_board_posts (board_id, author_id, audience, title, content, help_month)
-  select help_board, p_author, 'both', theme.title, theme.content, theme.month
+  select help_board, p_author, 'both', theme.title, theme.content || E'\n\nLegacy sets the focus; Tech can adapt activities locally. Share ideas, links, updates, and photos in this thread.', theme.month
   from (values
-    (1, 'January: Meet the group', 'Establish the year and roles.'),
-    (2, 'February: Love Week', 'Legacy members draw names anonymously.'),
+    (1, 'January: Meet the group', 'Meet the group, plan the year, and establish roles.'),
+    (2, 'February: Love Week', 'Celebrate Love Week. Legacy members draw names anonymously.'),
     (3, 'March: Support women', 'Proposed focus.'),
     (4, 'April: Native planting and pollinators', 'Proposed focus.'),
     (5, 'May: Care for caregivers', 'Proposed focus.'),
-    (6, 'June: LGBTQIA+ community support', ''),
-    (7, 'July: Post-fireworks cleanup', ''),
-    (8, 'August: School supplies', ''),
-    (9, 'September: Collect meal containers', ''),
-    (10, 'October: Collect nonperishable food', ''),
-    (11, 'November: Thanksgiving meals', 'Prepare and deliver Thanksgiving meals.'),
-    (12, 'December: Beanies and essentials satchels', 'Crocheted essentials satchels.')
+    (6, 'June: LGBTQIA+ community support', 'Explore ways to support the LGBTQIA+ community.'),
+    (7, 'July: Post-fireworks cleanup', 'Coordinate a cleanup after fireworks.'),
+    (8, 'August: School supplies', 'Coordinate a school-supply effort.'),
+    (9, 'September: Collect meal containers', 'Coordinate the collection of meal containers.'),
+    (10, 'October: Collect nonperishable food', 'Coordinate the collection of nonperishable food.'),
+    (11, 'November: Thanksgiving meals', 'Prepare and deliver Thanksgiving meals together.'),
+    (12, 'December: Beanies and essentials satchels', 'Gather beanies and prepare crocheted essentials satchels.')
   ) as theme(month, title, content)
   on conflict (board_id, help_month) where help_month is not null do nothing;
   get diagnostics inserted_count = row_count;

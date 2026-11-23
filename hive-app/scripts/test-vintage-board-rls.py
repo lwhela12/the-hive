@@ -14,15 +14,64 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261123230000_hive_legacy_file_import.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261123233000_hive_task_project_scope.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124000000_hive_vintage_profiles.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124010000_hive_vintage_notification_preferences.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124020000_hive_task_owner_mapping.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124030000_hive_task_operation_fence.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create table public.community_memberships(community_id uuid,user_id uuid); create table public.meetings(id uuid primary key,community_id uuid not null,summary text,processing_status text,date date not null default current_date); create table public.action_items(id uuid primary key default gen_random_uuid(),meeting_id uuid,community_id uuid,assigned_to uuid,archived_at timestamptz,description text not null,due_date date,completed boolean,archived_by uuid,archive_reason text,related_wish_id uuid,related_board_category_id uuid,related_board_post_id uuid,related_user_id uuid)"],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124040000_hive_meeting_task_outbox.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124050000_hive_meeting_packet_links.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124060000_hive_reviewed_action_batch.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124070000_hive_help_focus_reply.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124080000_hive_vintage_admin_roles.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124090000_hive_vintage_admin_roster.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
   result=subprocess.run(p+['-c',f"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-{i:012}',false); "+sql],capture_output=True,text=True)
   assert (result.returncode==0)==ok,(result.stdout,result.stderr);return result.stdout.splitlines()[-1]
+ assert asuser(1,"select hive_vintage_is_admin('11111111-1111-4111-8111-111111111111',2026)")=='f'
+ run(p+['-c',"insert into hive_vintage_administrators(membership_id) select id from hive_vintage_memberships where user_id='00000000-0000-4000-8000-000000000001' and community_id='11111111-1111-4111-8111-111111111111' and vintage=2026"],stdout=subprocess.DEVNULL)
+ assert asuser(1,"select hive_vintage_is_admin('11111111-1111-4111-8111-111111111111',2026)")=='t'
+ assert asuser(1,"select hive_vintage_is_admin('22222222-2222-4222-8222-222222222222',2026)")=='f'
+ assert asuser(3,"select hive_vintage_is_admin('11111111-1111-4111-8111-111111111111',2026)")=='f'
+ asuser(2,"select * from hive_vintage_administrators",False)
+ asuser(1,"insert into hive_vintage_administrators select id,now() from hive_vintage_memberships",False)
+ print('PASS: annual admin authority requires an explicit current membership grant and cannot be self-granted.')
+ assert asuser(1,"select count(*) from hive_vintage_admin_roster('11111111-1111-4111-8111-111111111111',2026)")=='2'
+ assert asuser(1,"select role from hive_vintage_admin_roster('11111111-1111-4111-8111-111111111111',2026) where user_id='00000000-0000-4000-8000-000000000001'")=='admin'
+ asuser(2,"select * from hive_vintage_admin_roster('11111111-1111-4111-8111-111111111111',2026)",False)
+ asuser(1,"select * from hive_vintage_admin_roster('22222222-2222-4222-8222-222222222222',2026)",False)
+ print('PASS: annual roster is restricted to admins of the selected HIVE and vintage.')
+ run(p+['-c',"update hive_vintage_memberships set state='revoked' where user_id='00000000-0000-4000-8000-000000000001' and community_id='11111111-1111-4111-8111-111111111111' and vintage=2026"],stdout=subprocess.DEVNULL)
+ assert asuser(1,"select hive_vintage_is_admin('11111111-1111-4111-8111-111111111111',2026)")=='f'
+ asuser(1,"select * from hive_vintage_admin_roster('11111111-1111-4111-8111-111111111111',2026)",False)
+ run(p+['-c',"update hive_vintage_memberships set state='active' where user_id='00000000-0000-4000-8000-000000000001' and community_id='11111111-1111-4111-8111-111111111111' and vintage=2026"],stdout=subprocess.DEVNULL)
+ print('PASS: revoking annual membership immediately removes roster and admin access.')
+
+
  assert asuser(1,"select hive_vintage_selected_area(2026,'11111111-1111-4111-8111-111111111111')")=='legacy'
  assert asuser(2,"select hive_vintage_selected_area(2026,'22222222-2222-4222-8222-222222222222')")=='tech'
  assert asuser(3,"select coalesce(hive_vintage_selected_area(2026,'11111111-1111-4111-8111-111111111111'),'denied')")=='denied'
  assert asuser(1,"select coalesce(hive_vintage_selected_area(2026,'22222222-2222-4222-8222-222222222222'),'denied')")=='denied'
+ run(p+['-c',"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,help_month) values ('abcdabcd-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','both','January',1)"],stdout=subprocess.DEVNULL)
+ focus="select hive_vintage_help_focus(2026,'11111111-1111-4111-8111-111111111111',1,'abcdabcd-0000-4000-8000-000000000002','A shared focus')"
+ assert asuser(1,focus)==asuser(1,focus)
+ asuser(1,"update hive_vintage_board_replies set content='Edited later' where id='abcdabcd-0000-4000-8000-000000000002'")
+ assert asuser(1,focus)=='abcdabcd-0000-4000-8000-000000000001'
+ assert asuser(1,"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000002'")=='Edited later'
+ concurrent=focus.replace('abcdabcd-0000-4000-8000-000000000002','abcdabcd-0000-4000-8000-000000000003')
+ query="set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false); "+concurrent
+ workers=[subprocess.Popen(p+['-c',query],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for _ in range(2)]
+ outputs=[worker.communicate(timeout=15) for worker in workers]
+ assert all(worker.returncode==0 for worker in workers),outputs
+ assert run(p+['-c',"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000003'"],capture_output=True,text=True).stdout.strip()=='1'
+ run(p+['-c',"delete from hive_private.hive_help_focus_receipts where operation_id='abcdabcd-0000-4000-8000-000000000003'; delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ print('PASS: concurrent retries create one shared focus reply.')
+ asuser(1,focus.replace('A shared focus','Changed'),False)
+ asuser(3,focus,False)
+ assert run(p+['-c',"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000002'"],capture_output=True,text=True).stdout.strip()=='1'
+ run(p+['-c',"delete from hive_private.hive_help_focus_receipts where operation_id='abcdabcd-0000-4000-8000-000000000002'; delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000002'; delete from hive_vintage_board_posts where id='abcdabcd-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
+ print('PASS: monthly focus uses one shared thread reply and safely rejects changed retries and revoked members.')
  assert asuser(1,"select count(*) from hive_vintage_resolve_board(2026,'legacy','help')")=='1'
  assert asuser(1,"select count(*) from hive_vintage_resolve_board(2026,'tech','help')")=='0'
  assert asuser(2,"select count(*) from hive_vintage_resolve_board(2026,'tech','help')")=='1'
@@ -34,6 +83,89 @@ try:
  assert asuser(4,"select coalesce(hive_vintage_task_project(2026,'11111111-1111-4111-8111-111111111111'),'denied')")=='denied'
  asuser(1,"select * from hive_vintage_task_projects",False)
  print('PASS: canonical task scope is mapped by the server and requires current selected-HIVE membership.')
+ run(p+['-c',"insert into hive_vintage_task_owner_mapping values ('11111111-1111-4111-8111-111111111111',2026,'Fixture owner','00000000-0000-4000-8000-000000000001')"],stdout=subprocess.DEVNULL)
+ asuser(1,"select * from hive_vintage_task_owner_mapping",False)
+ invalid=subprocess.run(p+['-c',"insert into hive_vintage_task_owner_mapping values ('11111111-1111-4111-8111-111111111111',2026,'Wrong HIVE','00000000-0000-4000-8000-000000000002')"],capture_output=True,text=True)
+ assert invalid.returncode!=0
+ assert run(p+['-c',"select has_table_privilege('service_role','public.hive_vintage_task_owner_mapping','select')"],capture_output=True,text=True).stdout.strip()=='t'
+ print('PASS: task owner mappings are trusted-only and require a matching vintage membership.')
+ task='a'*48;digest='b'*64;actor='00000000-0000-4000-8000-000000000001';op='aaaaaaaa-0000-4000-8000-000000000001';lease='aaaaaaaa-0000-4000-8000-000000000002';other='aaaaaaaa-0000-4000-8000-000000000003'
+ def fence(action,operation=op,lease_id=lease,rev=None,actor_id=actor):
+  rev_sql=f"'{rev}'" if rev else 'null'
+  return run(p+['-c',f"set role service_role; select hive_task_operation('{action}','{actor_id}','{task}','{operation}','{digest}','{lease_id}',{rev_sql})"],capture_output=True,text=True).stdout.splitlines()[-1]
+ assert fence('acquire')=='acquired'
+ assert fence('begin_write')=='recorded'
+ assert fence('release')=='released'
+ assert fence('acquire',other,other,actor_id='00000000-0000-4000-8000-000000000002')=='held'
+ assert fence('acquire')=='acquired'
+ assert fence('begin_write')=='held'
+ assert fence('confirm',rev='c'*64)=='confirmed'
+ assert fence('release')=='released'
+ assert fence('acquire',other,other,actor_id='00000000-0000-4000-8000-000000000002')=='acquired'
+ asuser(1,f"select hive_task_operation('acquire','{actor}','{task}','{op}','{digest}','{lease}',null)",False)
+ print('PASS: task operations fence competing writers and retain uncertain writes for reconciliation.')
+ pilot='99999999-0000-4000-8000-000000000001';community='22222222-2222-4222-8222-222222222222'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Unassigned task"}},{{"description":"Assigned task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot}','{community}');insert into community_memberships values ('{community}','00000000-0000-4000-8000-000000000002');insert into action_items(id,meeting_id,community_id,assigned_to,archived_at,description,due_date,completed) values ('99999999-0000-4000-8000-000000000002','{pilot}','{community}',null,null,'Unassigned task',null,false),('99999999-0000-4000-8000-000000000003','{pilot}','{community}','00000000-0000-4000-8000-000000000002',null,'Assigned task',null,false)'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='2'
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
+ assert run(p+['-c',"select count(*) from hive_task_coordination.meeting_outbox where state='owner_unresolved'"],capture_output=True,text=True).stdout.strip()=='1'
+ asuser(2,f"select hive_queue_pilot_meeting('{pilot}')",False)
+ run(p+['-c',f"update meetings set summary=replace(summary,'Member 2','Nickname') where id='{pilot}'"],stdout=subprocess.DEVNULL)
+ mismatch=subprocess.run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True)
+ assert mismatch.returncode!=0
+ run(p+['-c',f"insert into hive_task_coordination.meeting_owner_aliases values ('{pilot}','nickname','00000000-0000-4000-8000-000000000002')"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
+ run(p+['-c',f"update meetings set summary=replace(summary,'Nickname','Member 2') where id='{pilot}'"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"update action_items set description='Mismatch' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ mismatch=subprocess.run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True)
+ assert mismatch.returncode!=0
+ run(p+['-c',"update action_items set description='Assigned task' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"update action_items set due_date='2027-02-01' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ mismatch=subprocess.run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True)
+ assert mismatch.returncode!=0
+ run(p+['-c',"update action_items set due_date=null,assigned_to='00000000-0000-4000-8000-000000000001' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ mismatch=subprocess.run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot}')"],capture_output=True,text=True)
+ assert mismatch.returncode!=0
+ run(p+['-c',"update action_items set assigned_to='00000000-0000-4000-8000-000000000002' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
+ run(p+['-c',"update action_items set description='Changed task' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed'
+ asuser(2,"select * from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')",False)
+ asuser(2,"select * from hive_task_coordination.meeting_outbox",False)
+ print('PASS: pilot meeting actions queue once; unresolved owners remain flagged.')
+ batch='77777777-0000-4000-8000-000000000001'; actor='00000000-0000-4000-8000-000000000002'
+ command=f"set role service_role; select hive_replace_pilot_actions('{batch}','{pilot}','{community}','{actor}', '[{{\"description\":\"Replacement\"}}]'::jsonb)"
+ first=run(p+['-c',command],capture_output=True,text=True).stdout.splitlines()[-1]
+ second=run(p+['-c',command],capture_output=True,text=True).stdout.splitlines()[-1]
+ assert first==second
+ assert run(p+['-c',f"select count(*) from action_items where meeting_id='{pilot}' and archived_at is null"],capture_output=True,text=True).stdout.strip()=='1'
+ wrong=subprocess.run(p+['-c',command.replace('Replacement','Different')],capture_output=True,text=True)
+ assert wrong.returncode!=0
+ assert run(p+['-c',f"select count(*) from action_items where meeting_id='{pilot}' and archived_at is null"],capture_output=True,text=True).stdout.strip()=='1'
+ failed_batch='77777777-0000-4000-8000-000000000002'
+ bad=f"set role service_role; select hive_replace_pilot_actions('{failed_batch}','{pilot}','{community}','{actor}', '[{{\"description\":\"Will fail\",\"due_date\":\"not-a-date\"}}]'::jsonb)"
+ failure=subprocess.run(p+['-c',bad],capture_output=True,text=True)
+ assert failure.returncode!=0, failure.stdout
+ assert run(p+['-c',f"select description from action_items where meeting_id='{pilot}' and archived_at is null"],capture_output=True,text=True).stdout.strip()=='Replacement'
+ assert run(p+['-c',f"select count(*) from hive_task_coordination.reviewed_action_batches where operation_id='{failed_batch}'"],capture_output=True,text=True).stdout.strip()=='0'
+ print('PASS: reviewed action replacement is atomic and retry returns the original receipt.')
+ run(p+['-c',f"insert into hive_vintage_meeting_packets values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],stdout=subprocess.DEVNULL)
+ assert asuser(2,"select count(*) from hive_vintage_meeting_packets")=='1'
+ assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='1'
+ assert asuser(1,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='0'
+ assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,current_date,null)")=='0'
+ assert asuser(1,"select count(*) from hive_vintage_meeting_packets")=='0'
+ wrong=subprocess.run(p+['-c',f"insert into hive_vintage_meeting_packets values ('11111111-1111-4111-8111-111111111111',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],capture_output=True,text=True)
+ assert wrong.returncode!=0
+ asuser(2,f"insert into hive_vintage_meeting_packets values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')",False)
+ print('PASS: meeting packet links remain HIVE-scoped and cannot be created by members.')
+ run(p+['-c',f"insert into meetings(id,community_id) select ('88888888-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'{community}' from generate_series(1,25) i;insert into hive_vintage_meeting_packets select '{community}',2026,id,'https://drive.google.com/drive/folders/fixture' from meetings where id::text like '88888888-%'"],stdout=subprocess.DEVNULL)
+ assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='20'
+ cursor=asuser(2,f"select meeting_date||'|'||meeting_id from hive_vintage_packet_page('{community}',2026,null,null) offset 19 limit 1")
+ day,last_id=cursor.split('|')
+ assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,'{day}','{last_id}')")=='6'
+ run(p+['-c',"delete from hive_vintage_meeting_packets where meeting_id::text like '88888888-%';delete from meetings where id::text like '88888888-%'"],stdout=subprocess.DEVNULL)
+ print('PASS: meeting packet pagination reaches older records without attendance filtering.')
  asuser(1,"insert into hive_vintage_profiles(community_id,vintage,user_id,introduction) values ('11111111-1111-4111-8111-111111111111',2026,'00000000-0000-4000-8000-000000000001','Hello')")
  assert asuser(1,"select count(*) from hive_vintage_profiles")=='1'
  assert asuser(2,"select count(*) from hive_vintage_profiles")=='0'
@@ -56,6 +188,12 @@ try:
  run(p+['-c',"update hive_vintage_memberships set state=case when user_id='00000000-0000-4000-8000-000000000001' then 'active' else 'revoked' end where user_id in ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000004')"],stdout=subprocess.DEVNULL)
  asuser(2,"select hive_private.vintage_profile_owner_active('11111111-1111-4111-8111-111111111111',2026,'00000000-0000-4000-8000-000000000001')",False)
  print('PASS: yearly profile reads and edits are limited to current members of the selected HIVE.')
+ asuser(1,"insert into hive_vintage_notification_preferences(community_id,vintage,user_id,activity,email_enabled) values ('11111111-1111-4111-8111-111111111111',2026,'00000000-0000-4000-8000-000000000001','meeting',true)")
+ assert asuser(1,"select count(*) from hive_vintage_notification_preferences where email_enabled and not sms_enabled")=='1'
+ assert asuser(2,"select count(*) from hive_vintage_notification_preferences")=='0'
+ asuser(2,"insert into hive_vintage_notification_preferences(community_id,vintage,user_id,activity) values ('22222222-2222-4222-8222-222222222222',2026,'00000000-0000-4000-8000-000000000001','meeting')",False)
+ assert asuser(2,"update hive_vintage_notification_preferences set sms_enabled=true returning activity")=='UPDATE 0'
+ print('PASS: per-activity notification choices remain private and cannot be changed by another member.')
  assert asuser(2,"select count(*) from hive_vintage_resolve_board(2027,'tech','help')")=='0'
  assert asuser(4,"select count(*) from hive_vintage_resolve_board(2026,'tech','help')")=='0'
  asuser(1,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','both','shared')")
@@ -120,9 +258,10 @@ try:
  seed="select hive_private.seed_2027_help('00000000-0000-4000-8000-000000000001')"
  assert run(p+['-c',seed],capture_output=True,text=True).stdout.strip()=='12'
  assert run(p+['-c',seed],capture_output=True,text=True).stdout.strip()=='0'
- assert run(p+['-c',"select count(*) from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and content='Proposed focus.'"],capture_output=True,text=True).stdout.strip()=='3'
+ assert run(p+['-c',"select count(*) from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and content like 'Proposed focus.%'"],capture_output=True,text=True).stdout.strip()=='3'
  asuser(1,seed,False)
  asuser(1,"insert into hive_vintage_board_posts(board_id,author_id,audience,title,help_month) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','both','fake month',1)",False)
+ assert run(p+['-c',"select count(*) from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month is not null and content like '%Share ideas, links, updates, and photos%'"],capture_output=True,text=True).stdout.strip()=='12'
  print('PASS: twelve annual threads seed once; proposals stay labeled and members cannot seed or claim annual slots.')
  # Carry only Approved posts and replies, exactly once, without membership.
  run(p+['-c',"insert into hive_vintage_boards(id,vintage,board_key) values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',2026,'approved'),('ffffffff-ffff-4fff-8fff-ffffffffffff',2027,'approved'); insert into hive_vintage_board_posts(id,board_id,author_id,audience,title) values ('12345678-0000-4000-8000-000000000001','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','00000000-0000-4000-8000-000000000001','both','Recommended'); insert into hive_vintage_board_replies(post_id,author_id,content) values ('12345678-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','Helpful')"],stdout=subprocess.DEVNULL)

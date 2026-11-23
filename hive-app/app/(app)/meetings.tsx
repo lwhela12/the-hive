@@ -1,3 +1,4 @@
+import { VintageMeetingPackets } from '../../components/vintage/VintageMeetingPackets';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput, timeWindowError } from '../../lib/timeInput';
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -1648,6 +1649,8 @@ export default function MeetingsScreen() {
           </View>
           </FadeIn>
         )}
+
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE==='2027' && communityId && session?.user.id && <VintageMeetingPackets key={`${communityId}:${session.user.id}`} communityId={communityId} vintage={2027} userId={session.user.id} />}
 
         {/* Meeting Summaries Header */}
         <Text className="text-lg font-semibold text-gray-800 mb-3">

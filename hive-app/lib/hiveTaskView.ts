@@ -2,7 +2,7 @@
 export type HiveTask = {
   taskId: string;
   title: string;
-  status: 'open' | 'in_progress' | 'done';
+  status: 'planned' | 'open' | 'in_progress' | 'waiting' | 'blocked' | 'done';
   ownerId: string | null;
   dueDay: string | null;
   revision: string;
@@ -13,7 +13,7 @@ export function visibleHiveTasks(tasks: HiveTask[], audience: TaskAudience, memb
   return audience === 'mine' ? tasks.filter(task => task.ownerId === memberId) : tasks;
 }
 export function groupHiveTasks(tasks: HiveTask[], view: TaskView): { key: string; title: string; tasks: HiveTask[] }[] {
-  if (view === 'board') return ([['open','To do'],['in_progress','In progress'],['done','Done']] as const).map(([key,title]) => ({key,title,tasks:tasks.filter(task => task.status === key)}));
+  if (view === 'board') return ([['planned','Planned'],['open','To do'],['in_progress','In progress'],['waiting','Waiting'],['blocked','Blocked'],['done','Done']] as const).map(([key,title]) => ({key,title,tasks:tasks.filter(task => task.status === key)}));
   if (view === 'calendar') {
     const days = [...new Set(tasks.map(task => task.dueDay).filter((day): day is string => !!day))].sort();
     const groups = days.map(day => ({key:day,title:day,tasks:tasks.filter(task => task.dueDay === day)}));

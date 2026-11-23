@@ -1105,10 +1105,22 @@ export interface Database {
         Update: Partial<Omit<ContextSummary, 'id' | 'created_at'>>;
         Relationships: [];
       };
+      hive_vintage_notification_preferences: {
+        Row: import('../lib/vintageNotifications').VintageNotificationPreference;
+        Insert: Omit<import('../lib/vintageNotifications').VintageNotificationPreference, 'updated_at'> & { updated_at?: string };
+        Update: Partial<Pick<import('../lib/vintageNotifications').VintageNotificationPreference, 'email_enabled' | 'sms_enabled'>>;
+        Relationships: [];
+      };
       hive_vintage_profiles: {
         Row: import('../lib/vintageProfile').VintageProfile;
         Insert: Omit<import('../lib/vintageProfile').VintageProfile, 'updated_at'>;
         Update: Partial<Pick<import('../lib/vintageProfile').VintageProfile, 'introduction' | 'focus' | 'help_needed' | 'ask_me_about'>>;
+        Relationships: [];
+      };
+      hive_vintage_meeting_packets: {
+        Row: { community_id:string; vintage:number; meeting_id:string; packet_url:string };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       hive_vintage_help_event_links: {
@@ -1280,6 +1292,10 @@ export interface Database {
       };
     };
     Functions: {
+      hive_vintage_packet_page: {
+        Args: { p_community:string; p_vintage:number; p_before_date?:string|null; p_before_id?:string|null };
+        Returns: { meeting_id:string; meeting_date:string; packet_url:string }[];
+      };
       hive_vintage_reply_author: {
         Args: { p_reply: string; p_area: string };
         Returns: { display_name: string; show_bee: boolean; avatar_url: string | null }[];

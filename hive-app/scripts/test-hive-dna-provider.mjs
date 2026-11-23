@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {createHiveDnaProvider} from '../supabase/functions/_shared/hiveDnaProvider.mjs';
+import {createHiveTaskGateway} from '../supabase/functions/_shared/hiveTaskGateway.mjs';
+const user='00000000-0000-4000-8000-000000000001',communityId='11111111-1111-4111-8111-111111111111',id='a'.repeat(48),scope={communityId,vintage:2027,project:'Tech HIVE'};
+const record={taskId:id,project:'Tech HIVE',title:'Fixture task',status:'open',ownerId:user,dueDay:null,revision:'b'.repeat(64)};
+test('gateway reads only the scoped canonical adapter and blocks writes',async()=>{let passed;const provider=createHiveDnaProvider({readProject:async value=>{passed=value;return [record]}}),gateway=createHiveTaskGateway({authorize:async()=>({subject:user,project:'Tech HIVE'}),provider});const request={token:'token',communityId,vintage:2027};assert.equal((await gateway.list(request)).tasks[0].taskId,id);assert.deepEqual(passed,scope);assert.equal((await gateway.read({...request,id})).status,200);assert.equal((await gateway.change({...request,id,command:{kind:'status',value:'done',revision:'b'.repeat(64),operationId:'22222222-2222-4222-8222-222222222222'}})).status,503)});
+test('a duplicate task cannot be opened',async()=>{const provider=createHiveDnaProvider({readProject:async()=>[record,record]});await assert.rejects(provider.read(id,scope))});

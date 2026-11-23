@@ -7,7 +7,7 @@ import type { HiveTask } from '../../lib/hiveTaskView';
 type Status = HiveTask['status'];
 type Command = { kind:'status'; value:Status; revision:string; operationId:string };
 type ChangeResult = { kind:'confirmed' } | { kind:'conflict' } | { kind:'unconfirmed' };
-const labels: Record<Status,string> = {open:'To do',in_progress:'In progress',done:'Done'};
+const labels: Record<Status,string> = {planned:'Planned',open:'To do',in_progress:'In progress',waiting:'Waiting',blocked:'Blocked',done:'Done'};
 const control={minHeight:44,justifyContent:'center' as const,paddingHorizontal:14,borderRadius:8};
 /** A confirmed write is followed by a fresh canonical read in the parent. */
 export function TaskDetail({task,storageScope,changeStatus,onBack,onRefresh}: {task:HiveTask;storageScope:string;changeStatus:(taskId:string,command:Command)=>Promise<ChangeResult>;onBack:()=>void;onRefresh:()=>void}) {
@@ -20,7 +20,7 @@ export function TaskDetail({task,storageScope,changeStatus,onBack,onRefresh}: {t
     AsyncStorage.getItem(storageKey).then(raw=>{
       if(!active || !raw)return;
       const saved=JSON.parse(raw) as Command;
-      if(saved.kind!=='status' || !['open','in_progress','done'].includes(saved.value) || !/^[a-f0-9]{64}$/.test(saved.revision) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(saved.operationId)) throw new Error('Invalid pending update');
+      if(saved.kind!=='status' || !['planned','open','in_progress','waiting','blocked','done'].includes(saved.value) || !/^[a-f0-9]{64}$/.test(saved.revision) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(saved.operationId)) throw new Error('Invalid pending update');
       pending.current=saved;setMessage('A previous update needs confirmation. Retry to check it.');
     }).catch(()=>{if(active){setStorageFailed(true);setMessage('Could not check for a previous update.');}}).finally(()=>{if(active)setRecovering(false)});
     return ()=>{active=false};
@@ -47,7 +47,7 @@ export function TaskDetail({task,storageScope,changeStatus,onBack,onRefresh}: {t
     <Text accessibilityRole="header" style={{fontSize:25,fontWeight:'700'}}>{task.title}</Text>
     <Text>Status: {labels[task.status]}</Text>
     {task.dueDay && <Text>Due {task.dueDay}</Text>}
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(['open','in_progress','done'] as Status[]).map(value=><Pressable key={value} accessibilityRole="button" disabled={busy || recovering || storageFailed || (!!pending.current && pending.current.value!==value)} onPress={()=>void change(value)} style={{...control,backgroundColor:value===task.status?'#6C521A':'#EEE6D4'}}><Text style={{color:value===task.status?'white':'#29241D'}}>{pending.current?.value===value?'Retry':labels[value]}</Text></Pressable>)}</View>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(['planned','open','in_progress','waiting','blocked','done'] as Status[]).map(value=><Pressable key={value} accessibilityRole="button" disabled={busy || recovering || storageFailed || (!!pending.current && pending.current.value!==value)} onPress={()=>void change(value)} style={{...control,backgroundColor:value===task.status?'#6C521A':'#EEE6D4'}}><Text style={{color:value===task.status?'white':'#29241D'}}>{pending.current?.value===value?'Retry':labels[value]}</Text></Pressable>)}</View>
     {!!message && <Text accessibilityRole="alert">{message}</Text>}
     {message.includes('Refresh') && <Pressable accessibilityRole="button" onPress={onRefresh} style={control}><Text>Refresh task</Text></Pressable>}
     {busy && <ActivityIndicator accessibilityLabel="Saving task" />}

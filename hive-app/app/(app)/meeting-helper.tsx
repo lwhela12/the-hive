@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import { MeetingNoteSection } from '../../components/meetings/MeetingNoteSection';
 import { meetingTurnOrder } from '../../lib/meetingTurnOrder';
 import { meetingFocus, storyCutoff } from '../../lib/memberWishStory';
@@ -1020,6 +1022,32 @@ export default function MeetingHelperScreen() {
   // created automatically.
   const [monthFocusDrafts, setMonthFocusDrafts] = useState<Record<string, string>>({});
   const [monthFocusSaving, setMonthFocusSaving] = useState<string | null>(null);
+  const deferredFocusDrafts = useRef<Record<string, string>>({});
+
+  // Restore only this signed-in member's pending submissions after a reload.
+  // A draft already typed while storage was loading takes precedence.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
+    let active = true;
+    setMonthFocusDrafts({});
+    deferredFocusDrafts.current = {};
+    if (!communityId || !profile?.id) return () => { active = false; };
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const keys = months.map((_, index) => `hive-help-focus:2027:${communityId}:${profile.id}:${index + 1}`);
+    void AsyncStorage.multiGet(keys).then(entries => {
+      if (!active) return;
+      const restored: Record<string, string> = {};
+      entries.forEach(([, value], index) => {
+        if (!value) return;
+        try {
+          const pending = JSON.parse(value);
+          if (typeof pending.focus === 'string' && typeof pending.operation === 'string') restored[months[index]] = pending.focus;
+        } catch { /* Leave unreadable records intact for investigation. */ }
+      });
+      setMonthFocusDrafts(current => ({ ...restored, ...current }));
+    }).catch(error => console.warn('Could not restore HIVE Help drafts:', error));
+    return () => { active = false; };
+  }, [communityId, profile?.id]);
 
   // Plan mode: the top cards pick what a calendar tap schedules — a hang
   // (quick pencil-in) or a full meeting (the same scheduler as the Meetings
@@ -1034,7 +1062,12 @@ export default function MeetingHelperScreen() {
 
   // Month pager for the Meet Ups calendars — mini arrows page the two-month
   // window without leaving the slide (the big edge arrows change slides).
-  const [monthOffset, setMonthOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return 0;
+    const now = new Date();
+    // During the December preview, open at the start of the new vintage.
+    return Math.max(0, (2027 - now.getFullYear()) * 12 - now.getMonth());
+  });
 
   // Quick-add: tap a calendar day on Plan the Meet Ups to pencil in a hang.
   const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
@@ -1546,6 +1579,11 @@ export default function MeetingHelperScreen() {
     if (!communityId || !session?.access_token) {
       throw new Error('Not authenticated');
     }
+    // This existing function receives a community but no vintage, so it cannot
+    // safely schedule a meeting in the separate 2027 experience yet.
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+      throw new Error('Scheduling for HIVE 2027 is still being connected.');
+    }
     const response = await supabase.functions.invoke('schedule-meeting', {
       body: { ...data, communityId },
     });
@@ -1570,6 +1608,41 @@ export default function MeetingHelperScreen() {
   const handlePostHelpFocus = async (monthLabel: string) => {
     const focus = (monthFocusDrafts[monthLabel] ?? '').trim();
     if (!focus || !communityId || !profile || monthFocusSaving) return;
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+      if (Array.from(focus).length > 2000) {
+        showAlert('Focus is too long', 'Please keep the focus to 2,000 characters or fewer.');
+        return;
+      }
+      const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].indexOf(monthLabel) + 1;
+      if (!month) { showAlert('Month not found', 'Please choose a month and try again.'); return; }
+      const key = `hive-help-focus:2027:${communityId}:${profile.id}:${month}`;
+      setMonthFocusSaving(monthLabel);
+      try {
+        const saved = await AsyncStorage.getItem(key);
+        const pending: { operation: string; focus: string } = saved ? JSON.parse(saved) : { operation: Crypto.randomUUID(), focus };
+        if (pending.focus !== focus) {
+          deferredFocusDrafts.current[monthLabel] = focus;
+          setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: pending.focus }));
+          showAlert('Finish the earlier post', 'The earlier focus is back in the box. Retry it first; your new focus will return afterward.');
+          return;
+        }
+        if (!saved) await AsyncStorage.setItem(key, JSON.stringify(pending));
+        const { error } = await (supabase as any).rpc('hive_vintage_help_focus', {
+          p_vintage: 2027, p_community: communityId, p_month: month,
+          p_operation: pending.operation, p_focus: pending.focus,
+        });
+        if (error) throw error;
+        await AsyncStorage.removeItem(key);
+        const deferred = deferredFocusDrafts.current[monthLabel] ?? '';
+        delete deferredFocusDrafts.current[monthLabel];
+        setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred }));
+        showAlert('Shared with HIVE Help', `The focus is in the ${monthLabel} discussion.`);
+      } catch (error) {
+        console.warn('Could not confirm HIVE Help focus:', error);
+        showAlert('Post not confirmed', 'Please retry the same focus. We will check the original submission so it does not create a duplicate.');
+      } finally { setMonthFocusSaving(null); }
+      return;
+    }
     setMonthFocusSaving(monthLabel);
     try {
       const { data: categories } = await supabase
@@ -1910,6 +1983,12 @@ export default function MeetingHelperScreen() {
 
   const handleSealMeeting = async () => {
     if (!communityId || sealState === 'saving' || sealState === 'done') return;
+    // The legacy sealing endpoint selects by community and today's date only;
+    // it has no 2027-vintage boundary and must not seal the wrong meeting.
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+      setSealNote('Finishing a 2027 meeting is still being connected.');
+      return;
+    }
     setSealState('saving');
     setSealNote(null);
     try {
@@ -2888,7 +2967,10 @@ export default function MeetingHelperScreen() {
       // it here and the thread is created automatically.
       // Canonical: "{Month} HIVE Help — {Focus}"; legacy "HIVE Helpers" still parses.
       const focusPattern = new RegExp(`^${monthLabel}\\s+HIVE Help(?:ers)?\\s*[—–-]+\\s*(.+)$`, 'i');
-      const existingFocus = helperPosts
+      // 2027 focus updates are replies on the shared annual thread, not
+      // titles on 2026 community boards. Never display a legacy title here.
+      const isVintagePreview = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027';
+      const existingFocus = isVintagePreview ? undefined : helperPosts
         .map((post) => (post.title ?? '').trim().match(focusPattern)?.[1])
         .find((match) => !!match);
 
@@ -2911,7 +2993,7 @@ export default function MeetingHelperScreen() {
                 Only for a HIVE that has chosen to run HIVE Help: Tech is
                 still deciding whether it wants one, so Tech's calendar
                 doesn't carry the controls for running it. */}
-            {!deck.plan.hasHelpFocusHeader ? null : existingFocus ? (
+            {(isVintagePreview ? monthStart.getFullYear() !== 2027 : !deck.plan.hasHelpFocusHeader) ? null : existingFocus ? (
               <Text
                 numberOfLines={1}
                 style={{ fontFamily: 'Lato_400Regular', fontStyle: 'italic', fontSize: sz(19, 12), color: GOLD_DEEP, textAlign: 'center', marginBottom: sz(8, 5) }}

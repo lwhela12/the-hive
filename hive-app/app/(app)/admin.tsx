@@ -1,3 +1,4 @@
+import { VintageAdminRoster } from '../../components/vintage/VintageAdminRoster';
 import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
 import {
   View,
@@ -704,6 +705,11 @@ function LockedAdminScreen({
 }
 
 export default function AdminScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageAdminRoster />;
+  return <LegacyAdminScreen />;
+}
+
+function LegacyAdminScreen() {
   const { profile, community, communityId, communityRole } = useAuth();
   const { width, height } = useWindowDimensions();
   const router = useRouter();

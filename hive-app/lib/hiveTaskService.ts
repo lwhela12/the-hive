@@ -4,7 +4,7 @@ const uuid=(value: unknown): value is string => typeof value==='string' && /^[a-
 function task(value: unknown): value is HiveTask {
   if (!value || typeof value!=='object') return false;
   const row=value as Record<string,unknown>;
-  if (typeof row.taskId!=='string' || !/^[a-f0-9]{48}$/.test(row.taskId) || typeof row.title!=='string' || !row.title.trim() || row.title.length>240 || !['open','in_progress','done'].includes(row.status as string) || !(row.ownerId===null || uuid(row.ownerId)) || typeof row.revision!=='string' || !/^[a-f0-9]{64}$/.test(row.revision)) return false;
+  if (typeof row.taskId!=='string' || !/^[a-f0-9]{48}$/.test(row.taskId) || typeof row.title!=='string' || !row.title.trim() || row.title.length>240 || !['planned','open','in_progress','waiting','blocked','done'].includes(row.status as string) || !(row.ownerId===null || uuid(row.ownerId)) || typeof row.revision!=='string' || !/^[a-f0-9]{64}$/.test(row.revision)) return false;
   if (row.dueDay===null) return true;
   if (typeof row.dueDay!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.dueDay)) return false;
   const date=new Date(row.dueDay+'T00:00:00Z');return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===row.dueDay;
