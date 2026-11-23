@@ -32,10 +32,10 @@ export async function listVintagePosts(context: VintageBoardContext): Promise<Vi
   if (error) throw error;
   return orderVintagePosts(context.key, (data ?? []) as VintagePost[]);
 }
-async function requirePost(context: VintageBoardContext, postId: string): Promise<VintagePost> {
+export async function requirePost(context: VintageBoardContext, postId: string): Promise<VintagePost> {
   const board = await requireBoard(context);
   const { data, error } = await supabase.from('hive_vintage_board_posts').select('*')
-    .eq('board_id', board.id).eq('id', postId).in('audience', [context.area, 'both']).maybeSingle();
+    .eq('board_id', board.id).eq('id', postId).is('archived_at', null).in('audience', [context.area, 'both']).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error('This post is not available in the selected HIVE.');
   return data as VintagePost;

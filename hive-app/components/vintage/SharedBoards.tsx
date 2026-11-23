@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { createVintagePost, createVintageReply, getVintagePostAuthor, getVintageReplyAuthor, editVintagePost, editVintageReply, listVintagePosts, listVintageReplies, listVintageFiles, type VintageFile, type VintageArea, type VintageAudience, type VintageBoardContext, type VintageBoardKey, type VintagePost, type VintageReply } from '../../lib/vintageBoards';
+import { createVintagePost, createVintageReply, getVintagePostAuthor, getVintageReplyAuthor, editVintagePost, editVintageReply, requirePost, listVintagePosts, listVintageReplies, listVintageFiles, type VintageFile, type VintageArea, type VintageAudience, type VintageBoardContext, type VintageBoardKey, type VintagePost, type VintageReply } from '../../lib/vintageBoards';
 
 import { useAuth } from '../../lib/hooks/useAuth';
 import { EditButton } from '../ui/EditButton';
@@ -54,9 +54,13 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId }: { v
     if (!key || post || compose) return;
     let active = true;
     setBusy(true); setError(''); setLoadFailed(false);
-    listVintagePosts(context(key)).then(rows => { if (!active) return; setPosts(rows); if (pendingPostId) { const match = rows.find(row => row.id === pendingPostId); if (match) setPost(match); else setError('This post is not available in the selected HIVE.'); setPendingPostId(null); } }).catch(() => { if (active) { setError('Could not load posts.'); setLoadFailed(true); } }).finally(() => { if (active) setBusy(false); });
+    if (pendingPostId) {
+      requirePost(context(key), pendingPostId).then(match => { if (active) { setPost(match); setPendingPostId(null); } }).catch(() => { if (active) { setError('Could not open this post. It may be unavailable in this HIVE, or the connection may have failed.'); setLoadFailed(true); } }).finally(() => { if (active) setBusy(false); });
+    } else {
+      listVintagePosts(context(key)).then(rows => { if (active) setPosts(rows); }).catch(() => { if (active) { setError('Could not load posts.'); setLoadFailed(true); } }).finally(() => { if (active) setBusy(false); });
+    }
     return () => { active = false; };
-  }, [key, post, compose, context, retry]);
+  }, [key, post, compose, context, retry, pendingPostId]);
   useEffect(() => {
     if (!key || !post) return;
     let active = true;
