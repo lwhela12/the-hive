@@ -17,6 +17,13 @@ import { BounceScrollView } from '../../components/ui/BounceScrollView';
 
 
 export default function HoneyPotScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+    return <SafeAreaView className="flex-1 bg-honey-50" edges={['top']}><AppHeader title="Honey Pot" /><View style={{padding:24,gap:12}}><Text accessibilityRole="header" style={{fontSize:23,fontWeight:'700',color:'#30291d'}}>2027 Honey Pot</Text><Text style={{color:'#514730'}}>The 2027 Honey Pot and its financial connection are still being set up for this HIVE. A balance and transactions will appear here once they are connected and verified.</Text></View></SafeAreaView>;
+  }
+  return <LegacyHoneyPotScreen />;
+}
+
+function LegacyHoneyPotScreen() {
   const { communityId, communityRole, profile, community } = useAuth();
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState<HoneyPotLedgerEntry[]>([]);
