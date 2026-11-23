@@ -149,11 +149,12 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 }
 
 function VintageBoardsRoute() {
-  const params = useLocalSearchParams<{ board?: string | string[]; postId?: string | string[] }>();
+  const params = useLocalSearchParams<{ board?: string | string[]; postId?: string | string[]; replyId?: string | string[] }>();
   const board = getRouteParam(params.board);
   const postId = getRouteParam(params.postId);
+  const replyId = getRouteParam(params.replyId);
   const boardKey = board === 'help' || board === 'approved' || board === 'discussion' ? board : undefined;
-  return <SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} />;
+  return <SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}:${replyId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} initialReplyId={boardKey && postId ? replyId ?? undefined : undefined} />;
 }
 
 function LegacyBoardScreen({ reach = 'hive' }: { reach?: BoardReach }) {

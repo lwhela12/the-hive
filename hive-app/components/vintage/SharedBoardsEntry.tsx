@@ -6,7 +6,7 @@ import { SharedBoards } from './SharedBoards';
 import type { VintageArea, VintageBoardKey } from '../../lib/vintageBoards';
 
 /** Resolve the selected HIVE server-side; never infer an area from its name. */
-export function SharedBoardsEntry({ vintage, initialBoard, initialPostId }: { vintage: number; initialBoard?: VintageBoardKey; initialPostId?: string }) {
+export function SharedBoardsEntry({ vintage, initialBoard, initialPostId, initialReplyId }: { vintage: number; initialBoard?: VintageBoardKey; initialPostId?: string; initialReplyId?: string }) {
   const { communityId, session } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; area: VintageArea | null; failed: boolean } | null>(null);
@@ -25,5 +25,5 @@ export function SharedBoardsEntry({ vintage, initialBoard, initialPostId }: { vi
   }, [attempt, communityId, selection, session?.user, vintage]);
   if (!result || result.key !== selection) return <ActivityIndicator accessibilityLabel="Loading boards" />;
   if (!result.area) return <View style={{ padding: 20 }}><Text>{result.failed ? 'Could not open boards.' : 'Boards are not available for this HIVE.'}</Text>{result.failed && <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Try again</Text></Pressable>}</View>;
-  return <SharedBoards key={selection} vintage={vintage} area={result.area} initialBoard={initialBoard} initialPostId={initialPostId} />;
+  return <SharedBoards key={selection} vintage={vintage} area={result.area} initialBoard={initialBoard} initialPostId={initialPostId} initialReplyId={initialReplyId} />;
 }
