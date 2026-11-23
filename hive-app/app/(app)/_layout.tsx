@@ -282,7 +282,7 @@ export default function AppLayout() {
           : '/(auth)/login'
       );
     } else if (!communityId) {
-      router.replace('/join');
+      router.replace((process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? '/annual-access' : '/join') as never);
     }
   }, [loading, session, communityId, pathname]);
 

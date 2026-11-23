@@ -43,7 +43,7 @@ export default function Index() {
 
   // Logged in but no community -> go to join screen
   if (!communityId) {
-    return <Redirect href="/join" />;
+    return <Redirect href={(process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? '/annual-access' : '/join') as never} />;
   }
 
   if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <Redirect href={'/hive' as never} />;

@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Stack, usePathname, router } from 'expo-router';
 import { ThemeProvider, DefaultTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable, Platform, AppState } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -776,6 +776,19 @@ function RootLayoutInner() {
     }
   }, [session, initializeUserData]);
 
+  // Recheck annual membership on return and periodically while the app is open.
+  // Data requests are still checked server-side; this also clears a stale shell.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' || !session?.user) return;
+    const user=session.user;
+    const recheck=()=>{if(!initializingRef.current) void initializeUserData(user.id,user)};
+    const appState=AppState.addEventListener('change',state=>{if(state==='active')recheck()});
+    const onVisible=()=>{if(typeof document!=='undefined' && document.visibilityState==='visible')recheck()};
+    if(typeof document!=='undefined')document.addEventListener('visibilitychange',onVisible);
+    const timer=setInterval(()=>{if(AppState.currentState==='active' && (typeof document==='undefined'||document.visibilityState==='visible'))recheck()},60000);
+    return()=>{appState.remove();if(typeof document!=='undefined')document.removeEventListener('visibilitychange',onVisible);clearInterval(timer)};
+  },[session?.user,initializeUserData]);
+
   const openHivePicker = useCallback(() => setHivePickerOpen(true), []);
 
   // Standing above the HIVEs rather than in one. Your real HIVE stays selected
@@ -982,6 +995,7 @@ function RootLayoutInner() {
                 A Stack.Screen naming a route that has no folder throws at
                 runtime, so the line went with it. */}
             <Stack.Screen name="join" />
+            <Stack.Screen name="annual-access" />
           </Stack>
         </ThemeProvider>
       </AuthContext.Provider>
