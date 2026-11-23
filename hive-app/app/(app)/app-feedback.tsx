@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import { Image } from 'expo-image';
+import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/hooks/useAuth';
@@ -105,6 +106,7 @@ export default function AppFeedbackScreen() {
   const [whereOther, setWhereOther] = useState(false);
   const [sending, setSending] = useState(false);
   const inFlightRef = useRef(false);
+  const pendingAnnualRef = useRef<{signature:string;operation:string;attachments:Attachment[]}|null>(null);
   const [result, setResult] = useState<{ ok: boolean; emailed: boolean; text: string } | null>(null);
 
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
@@ -150,7 +152,13 @@ export default function AppFeedbackScreen() {
     const uploaded: Attachment[] = [];
     let requestStarted = false;
     let incompleteUpload = false;
+    let changedAfterAttempt = false;
+    const annual = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027';
+    const signature = JSON.stringify([profile.id,communityId,kind,message.trim(),whereInApp.trim(),selectedImages.map(image=>[image.uri,image.fileName,image.fileSize]),selectedFiles.map(file=>[file.uri,file.name,file.size])]);
     try {
+      const pending = annual ? pendingAnnualRef.current : null;
+      if (pending && pending.signature !== signature) { changedAfterAttempt = true; throw new Error('An earlier feedback attempt is unresolved'); }
+      if (pending) uploaded.push(...pending.attachments);
       if (selectedImages.length + selectedFiles.length > MAX_FEEDBACK_ATTACHMENTS) {
         throw new Error('Too many attachments');
       }
@@ -158,12 +166,12 @@ export default function AppFeedbackScreen() {
       // path boards and messages use. The function checks the URLs come back
       // from that folder before it believes them.
       let failedUploads = 0;
-      if (selectedImages.length > 0) {
+      if (!pending && selectedImages.length > 0) {
         const images = await uploadMultipleImages(profile.id, selectedImages);
         uploaded.push(...images.attachments);
         failedUploads += selectedImages.length - images.attachments.length;
       }
-      if (selectedFiles.length > 0) {
+      if (!pending && selectedFiles.length > 0) {
         const files = await uploadMultipleFiles(profile.id, selectedFiles);
         uploaded.push(...files.attachments);
         failedUploads += selectedFiles.length - files.attachments.length;
@@ -177,6 +185,7 @@ export default function AppFeedbackScreen() {
         throw new Error('None of the attachments uploaded');
       }
 
+      if (annual && !pendingAnnualRef.current) pendingAnnualRef.current={signature,operation:Crypto.randomUUID(),attachments:[...uploaded]};
       requestStarted = true;
       const { data, error } = await supabase.functions.invoke('app-feedback', {
         body: {
@@ -187,7 +196,7 @@ export default function AppFeedbackScreen() {
           // Context, not a requirement. NULL is a real answer: it means the
           // person was standing at HIVE-Wide when they said it.
           community_id: communityId ?? null,
-          ...(process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? { vintage: 2027 } : {}),
+          ...(annual ? { vintage: 2027, operation_id:pendingAnnualRef.current!.operation } : {}),
           platform: Platform.OS === 'web' ? 'web' : Platform.OS,
         },
       });
@@ -196,6 +205,7 @@ export default function AppFeedbackScreen() {
       const annualReceipt = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? vintageFeedbackReceipt(data) : null;
       if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && !annualReceipt) throw new Error('Unconfirmed feedback receipt');
 
+      if (annual) pendingAnnualRef.current = null;
       setMessage('');
       setWhereInApp('');
       setWhereOther(false);
@@ -227,10 +237,12 @@ export default function AppFeedbackScreen() {
         ok: false,
         emailed: false,
         text: process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
-          ? incompleteUpload
+          ? changedAfterAttempt
+            ? 'An earlier attempt may have been saved. Restore the previous note and attachments, then retry it before sending changes.'
+            : incompleteUpload
             ? 'Some attachments did not upload. Your note and attachments are still here; please try again.'
             : requestStarted
-              ? 'We could not confirm whether your note was saved. Your words are still here; check with the HIVE team before retrying to avoid sending it twice.'
+              ? 'We could not confirm whether your note was saved. Your words are still here; retry this same note safely.'
               : 'Your note could not be prepared. Your words are still here; please try again.'
           : 'That did not send. Your words are still here — try again in a moment.',
       });
