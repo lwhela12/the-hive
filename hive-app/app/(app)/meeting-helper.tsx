@@ -1110,6 +1110,23 @@ export default function MeetingHelperScreen() {
     return()=>{active=false};
   },[communityId,session?.user.id,annualEventScope,annualEventAttempt]);
 
+  const [availabilityRefresh, setAvailabilityRefresh] = useState(0);
+  const annualHelpIds = annualEvents?.key === annualEventScope ? annualEvents.rows.map(event => event.id).sort().join(',') : '';
+  const annualHelpScope = `${annualEventScope}:${annualHelpIds}`;
+  const [annualHelpLinks,setAnnualHelpLinks] = useState<{scope:string; links:Record<string,string>; failed:boolean} | null>(null);
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
+    let active=true; setAnnualHelpLinks(null);
+    if (!communityId || !session?.user.id) return () => {active=false};
+    if (!annualHelpIds) {setAnnualHelpLinks({scope:annualHelpScope,links:{},failed:false}); return () => {active=false};}
+    void (async()=>{try {
+      const result=await supabase.from('hive_vintage_help_event_links').select('event_id,post_id').in('event_id',annualHelpIds.split(','));
+      if (result.error || !Array.isArray(result.data)) throw Error('HIVE Help links unavailable');
+      if(active)setAnnualHelpLinks({scope:annualHelpScope,links:Object.fromEntries(result.data.map(link=>[link.event_id,link.post_id])),failed:false});
+    } catch {if(active)setAnnualHelpLinks({scope:annualHelpScope,links:{},failed:true});}})();
+    return()=>{active=false};
+  },[annualHelpIds,annualHelpScope,communityId,session?.user.id,availabilityRefresh]);
+
   const birthdayScope = `${session?.user.id ?? ''}:${communityId ?? ''}`;
   const [annualBirthdays, setAnnualBirthdays] = useState<{ key:string; rows:{ day:string; name:string }[]; failed:boolean } | null>(null);
   useEffect(() => {
@@ -1131,7 +1148,6 @@ export default function MeetingHelperScreen() {
 
   type AnnualAvailability = {id:string; user_id:string; kind:'away'|'available'; start_date:string; end_date:string; note:string|null; name:string};
   const [annualAvailability, setAnnualAvailability] = useState<{key:string; rows:AnnualAvailability[]; failed:boolean} | null>(null);
-  const [availabilityRefresh, setAvailabilityRefresh] = useState(0);
   useFocusEffect(useCallback(() => { if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') setAvailabilityRefresh(value => value + 1); }, []));
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
@@ -3659,6 +3675,7 @@ export default function MeetingHelperScreen() {
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualEvents?.key === annualEventScope && annualEvents.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Events could not be loaded.</Text>}
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualBirthdays?.key === birthdayScope && annualBirthdays.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Birthdays could not be loaded.</Text>}
 
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualHelpLinks?.scope === annualHelpScope && annualHelpLinks.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>HIVE Help discussion links could not be loaded.</Text>}
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualAvailability?.key === birthdayScope && annualAvailability.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Availability could not be loaded.</Text>}
 
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && pendingAnnualEvent?.key === `hive-annual-event:2027:${communityId}:${session?.user.id}` && <View style={{padding:12,borderRadius:10,backgroundColor:'#fff3d3',gap:6}}><Text style={{color:CHARCOAL}}>Event awaiting confirmation: {pendingAnnualEvent.payload.title} · {pendingAnnualEvent.payload.event_date}</Text><Pressable accessibilityRole="button" disabled={pendingAnnualBusy} onPress={()=>void retryPendingAnnualEvent()} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:GOLD_DEEP,fontFamily:'Lato_700Bold'}}>{pendingAnnualBusy?'Checking…':'Retry earlier event'}</Text></Pressable></View>}
@@ -5822,6 +5839,8 @@ export default function MeetingHelperScreen() {
         <AnnualEventDetails
           day={annualCalendarDay?.scope===annualEventScope ? annualCalendarDay.day : null}
           events={annualEvents?.key===annualEventScope && annualCalendarDay ? annualEvents.rows.filter(event=>event.event_date<=annualCalendarDay.day && annualCalendarDay.day<=(event.end_date||event.event_date)) : []}
+          helpLinks={annualHelpLinks?.scope===annualHelpScope ? annualHelpLinks.links : {}}
+          onOpenHelp={(postId)=>{setAnnualCalendarDay(null);router.push({pathname:'/(app)/board',params:{board:'help',postId}} as never)}}
           birthdays={annualBirthdays?.key===birthdayScope && annualCalendarDay ? annualBirthdays.rows.filter(item=>item.day===annualCalendarDay.day.slice(5)).map(item=>item.name) : []}
           availability={annualAvailability?.key===birthdayScope && annualCalendarDay ? annualAvailability.rows.filter(item=>item.start_date<=annualCalendarDay.day && annualCalendarDay.day<=item.end_date) : []}
           canAdd={!!annualCalendarDay && annualCalendarDay.day>=getLocalIsoDate(new Date())}
