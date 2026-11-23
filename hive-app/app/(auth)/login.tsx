@@ -370,8 +370,8 @@ export default function LoginScreen() {
   const handleEmailCodeVerification = async (code: string) => {
     const address = usableEmail(email);
     const token = code.replace(/\D/g, '');
-    if (!address || token.length !== 8) {
-      setEmailError('Enter the eight-digit code from your email.');
+    if (!address || (token.length < 6 || token.length > 10)) {
+      setEmailError('Enter the code from your email.');
       return;
     }
 
@@ -506,24 +506,24 @@ export default function LoginScreen() {
                   color: 'rgba(246,244,229,0.72)', textAlign: 'center', marginBottom: 12,
                 }}
               >
-                If this email is connected to HIVE, enter the eight-digit code sent to {maskEmailForHint(email) ?? 'your inbox'}.
+                If this email is connected to HIVE, enter the code sent to {maskEmailForHint(email) ?? 'your inbox'}.
               </Text>
               <TextInput
                 value={emailCode}
                 onChangeText={(value) => {
-                  setEmailCode(value.replace(/\D/g, '').slice(0, 8));
+                  setEmailCode(value.replace(/\D/g, '').slice(0, 10));
                   setEmailError(null);
                 }}
                 onSubmitEditing={() => void handleEmailCodeVerification(emailCode)}
                 editable={!authBusy}
-                accessibilityLabel="Eight-digit sign-in code"
+                accessibilityLabel="Sign-in code"
                 autoComplete="one-time-code"
                 keyboardType="number-pad"
                 textContentType="oneTimeCode"
                 placeholder="12345678"
                 placeholderTextColor="rgba(51,39,26,0.35)"
                 returnKeyType="done"
-                maxLength={8}
+                maxLength={10}
                 style={{
                   width: '100%', minHeight: 50, borderRadius: 12,
                   borderWidth: 1, borderColor: 'rgba(222,193,129,0.5)',

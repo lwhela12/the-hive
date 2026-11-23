@@ -34,7 +34,7 @@ serve(async (req) => {
   try { body = await req.json(); } catch { return invalidCode(); }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const code = typeof body.code === 'string' ? body.code.trim() : '';
-  if (!emailPattern.test(email) || email.length > 254 || !/^\d{8}$/.test(code)) return invalidCode();
+  if (!emailPattern.test(email) || email.length > 254 || !/^\d{6,10}$/.test(code)) return invalidCode();
 
   const url = Deno.env.get('SUPABASE_URL') ?? '';
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
