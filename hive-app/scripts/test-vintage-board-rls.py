@@ -513,6 +513,10 @@ try:
  notice=service_check(queue)
  assert service_check(queue)==notice
  assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','sms',true)")
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','sms',false)")
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
  wrong=subprocess.run(p+['-c','set role service_role; '+queue.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')],capture_output=True,text=True)
  assert wrong.returncode!=0
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
@@ -521,7 +525,10 @@ try:
  run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='0'
  run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
- assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='0'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000089','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','New notice','New')")
+ fresh=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000089',null)")
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='1'
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
  fanout="select hive_fanout_board_notice('abcdabcd-0000-4000-8000-000000000096',null)"
  asuser(3,fanout,False)

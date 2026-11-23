@@ -7,6 +7,8 @@ create table public.hive_vintage_notification_preferences (
   activity text not null check (activity in ('meeting','task','board','event')),
   email_enabled boolean not null default false,
   sms_enabled boolean not null default false,
+  email_revision bigint not null default 0,
+  sms_revision bigint not null default 0,
   updated_at timestamptz not null default now(),
   primary key(community_id,vintage,user_id,activity),
   foreign key(community_id,user_id,vintage) references public.hive_vintage_memberships(community_id,user_id,vintage)
@@ -16,7 +18,14 @@ revoke all on public.hive_vintage_notification_preferences from public,anon,auth
 grant select,insert on public.hive_vintage_notification_preferences to authenticated;
 grant update(email_enabled,sms_enabled) on public.hive_vintage_notification_preferences to authenticated;
 create function hive_private.stamp_vintage_notification_preference() returns trigger language plpgsql set search_path='' as $$
-begin new.updated_at:=clock_timestamp(); return new; end $$;
+begin
+ if tg_op='INSERT' then
+  new.email_revision:=0;new.sms_revision:=0;
+ elsif tg_op='UPDATE' then
+  new.email_revision:=old.email_revision+case when new.email_enabled is distinct from old.email_enabled then 1 else 0 end;
+  new.sms_revision:=old.sms_revision+case when new.sms_enabled is distinct from old.sms_enabled then 1 else 0 end;
+ end if;
+ new.updated_at:=clock_timestamp(); return new; end $$;
 revoke all on function hive_private.stamp_vintage_notification_preference() from public,anon,authenticated;
 create trigger hive_vintage_notification_preference_stamp before insert or update on public.hive_vintage_notification_preferences for each row execute function hive_private.stamp_vintage_notification_preference();
 create policy hive_vintage_notification_preference_read on public.hive_vintage_notification_preferences for select to authenticated

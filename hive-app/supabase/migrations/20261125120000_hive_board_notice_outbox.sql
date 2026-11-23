@@ -3,7 +3,7 @@
 -- may enqueue or inspect a candidate; it must separately verify delivery consent.
 create table hive_private.hive_board_notice_outbox (
  id uuid primary key default gen_random_uuid(),community_id uuid not null,vintage integer not null check(vintage=2027),
- recipient uuid not null,channel text not null check(channel in ('email','sms')),
+ recipient uuid not null,channel text not null check(channel in ('email','sms')),preference_revision bigint not null,
  post_id uuid not null references public.hive_vintage_board_posts(id),reply_id uuid references public.hive_vintage_board_replies(id),
  source_kind text generated always as (case when reply_id is null then 'post' else 'reply' end) stored,
  source_id uuid generated always as (coalesce(reply_id,post_id)) stored,created_at timestamptz not null default now(),
@@ -33,8 +33,9 @@ returns uuid language plpgsql security definer set search_path='' as $$
 declare result uuid;
 begin
  if not hive_private.hive_board_notice_visible(p_community,p_recipient,p_post,p_reply,p_channel) then raise exception 'Board notice is not eligible';end if;
- insert into hive_private.hive_board_notice_outbox(community_id,vintage,recipient,channel,post_id,reply_id)
- values(p_community,2027,p_recipient,p_channel,p_post,p_reply) on conflict(community_id,vintage,recipient,channel,source_kind,source_id) do nothing;
+ insert into hive_private.hive_board_notice_outbox(community_id,vintage,recipient,channel,preference_revision,post_id,reply_id)
+ select p_community,2027,p_recipient,p_channel,case p_channel when 'email' then pref.email_revision else pref.sms_revision end,p_post,p_reply
+ from public.hive_vintage_notification_preferences pref where pref.community_id=p_community and pref.vintage=2027 and pref.user_id=p_recipient and pref.activity='board' on conflict(community_id,vintage,recipient,channel,source_kind,source_id) do nothing;
  select id into result from hive_private.hive_board_notice_outbox where community_id=p_community and vintage=2027 and recipient=p_recipient and channel=p_channel and source_kind=case when p_reply is null then 'post' else 'reply' end and source_id=coalesce(p_reply,p_post);
  return result;
 end $$;
@@ -46,7 +47,9 @@ language sql stable security definer set search_path='' as $$
  select q.community_id,q.recipient,q.channel,b.board_key,q.post_id,q.reply_id
  from hive_private.hive_board_notice_outbox q join public.hive_vintage_board_posts p on p.id=q.post_id
  join public.hive_vintage_boards b on b.id=p.board_id
- where q.id=p_id and hive_private.hive_board_notice_visible(q.community_id,q.recipient,q.post_id,q.reply_id,q.channel);
+ join public.hive_vintage_notification_preferences pref on pref.community_id=q.community_id and pref.vintage=q.vintage and pref.user_id=q.recipient and pref.activity='board'
+ where q.id=p_id and q.preference_revision=case q.channel when 'email' then pref.email_revision else pref.sms_revision end
+ and hive_private.hive_board_notice_visible(q.community_id,q.recipient,q.post_id,q.reply_id,q.channel);
 $$;
 revoke all on function public.hive_board_notice_candidate(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_board_notice_candidate(uuid) to service_role;
