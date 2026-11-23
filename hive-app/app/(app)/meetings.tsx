@@ -1,3 +1,4 @@
+import { VintageMeetings } from '../../components/vintage/VintageMeetings';
 import { VintageMeetingPackets } from '../../components/vintage/VintageMeetingPackets';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput, timeWindowError } from '../../lib/timeInput';
@@ -177,6 +178,11 @@ const parseMeetingSummaryPreview = (summary?: string): MeetingSummaryPreview => 
 };
 
 export default function MeetingsScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageMeetings />;
+  return <LegacyMeetingsScreen />;
+}
+
+function LegacyMeetingsScreen() {
   const router = useRouter();
   const { hive: linkedHiveId, meeting: linkedMeetingId } = useLocalSearchParams<{ hive?: string; meeting?: string }>();
   const { profile, communityId, session, communityRole, community, refreshProfile, memberships, switchCommunity, wholeHive } = useAuth();

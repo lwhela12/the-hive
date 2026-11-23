@@ -1,3 +1,4 @@
+import { AnnualEventDetails } from '../../components/vintage/AnnualEventDetails';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { MeetingNoteSection } from '../../components/meetings/MeetingNoteSection';
@@ -22,7 +23,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
@@ -569,6 +570,9 @@ type DeckEvent = {
   end_date: string | null;
   event_time: string | null;
   event_type: string;
+  description?: string | null;
+  location?: string | null;
+  end_time?: string | null;
 };
 
 type DeckWish = {
@@ -1062,6 +1066,89 @@ export default function MeetingHelperScreen() {
 
   // Month pager for the Meet Ups calendars — mini arrows page the two-month
   // window without leaving the slide (the big edge arrows change slides).
+  const annualEventScope = `${session?.user.id ?? ''}:${communityId ?? ''}`;
+  const [annualEvents,setAnnualEvents]=useState<{key:string;rows:DeckEvent[];failed:boolean}|null>(null);
+  const [annualEventAttempt,setAnnualEventAttempt]=useState(0);
+  const [pendingAnnualEvent,setPendingAnnualEvent]=useState<{key:string;operation:string;payload:Record<string,string>}|null>(null);
+  const [pendingAnnualBusy,setPendingAnnualBusy]=useState(false);
+  useEffect(()=>{
+    if(process.env.EXPO_PUBLIC_HIVE_VINTAGE!=='2027')return;
+    let active=true;setPendingAnnualEvent(null);
+    if(!communityId||!session?.user.id)return()=>{active=false};
+    const key=`hive-annual-event:2027:${communityId}:${session.user.id}`;
+    void AsyncStorage.getItem(key).then(raw=>{if(!active||!raw)return;const value=JSON.parse(raw);if(typeof value.operation==='string'&&typeof value.payload?.title==='string'&&typeof value.payload?.event_date==='string')setPendingAnnualEvent({key,...value})}).catch(()=>{});
+    return()=>{active=false};
+  },[communityId,session?.user.id]);
+  const retryPendingAnnualEvent=async()=>{
+    if(!pendingAnnualEvent||!communityId||!session?.user.id||pendingAnnualEvent.key!==`hive-annual-event:2027:${communityId}:${session.user.id}`||pendingAnnualBusy)return;
+    setPendingAnnualBusy(true);
+    let confirmed=false;
+    try{
+      const result=await (supabase as any).rpc('hive_create_annual_event',{p_community:communityId,p_vintage:2027,p_operation:pendingAnnualEvent.operation,p_payload:pendingAnnualEvent.payload});
+      if(result.error||typeof result.data!=='string')throw Error('unconfirmed');
+      confirmed=true;setAnnualEventAttempt(value=>value+1);
+      await AsyncStorage.removeItem(pendingAnnualEvent.key);setPendingAnnualEvent(null);
+      showAlert('On the HIVE calendar','The event is saved for this HIVE. No invitations were sent.');
+    }catch{showAlert(confirmed?'Event saved':'Event not confirmed',confirmed?'The event is saved, but this device could not clear the retry reminder. You can retry it safely.':'Please try again when connected. Your earlier event is still saved for retry.');}
+    finally{setPendingAnnualBusy(false)}
+  };
+
+  useEffect(()=>{
+    if(process.env.EXPO_PUBLIC_HIVE_VINTAGE!=='2027')return;
+    let active=true;setAnnualEvents(null);
+    if(!communityId||!session?.user.id)return()=>{active=false};
+    void (async()=>{try{
+      const links=await (supabase as any).from('hive_vintage_event_links').select('event_id').eq('community_id',communityId).eq('vintage',2027);
+      if(links.error||!Array.isArray(links.data))throw Error('events unavailable');
+      const ids=links.data.map((row:{event_id:string})=>row.event_id);
+      if(ids.length>1000)throw Error('too many events');
+      if(!ids.length){if(active)setAnnualEvents({key:annualEventScope,rows:[],failed:false});return;}
+      const result=await supabase.from('events').select('id,title,event_date,end_date,event_time,end_time,event_type,description,location').eq('community_id',communityId).in('id',ids).or('status.is.null,status.eq.scheduled');
+      if(result.error||!Array.isArray(result.data))throw Error('events unavailable');
+      if(active)setAnnualEvents({key:annualEventScope,rows:result.data as DeckEvent[],failed:false});
+    }catch{if(active)setAnnualEvents({key:annualEventScope,rows:[],failed:true})}})();
+    return()=>{active=false};
+  },[communityId,session?.user.id,annualEventScope,annualEventAttempt]);
+
+  const birthdayScope = `${session?.user.id ?? ''}:${communityId ?? ''}`;
+  const [annualBirthdays, setAnnualBirthdays] = useState<{ key:string; rows:{ day:string; name:string }[]; failed:boolean } | null>(null);
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
+    let active=true;setAnnualBirthdays(null);
+    if (!communityId || !session?.user.id) return () => { active=false; };
+    void (async()=>{try {
+      const [birthdayResult,directoryResult]=await Promise.all([
+        (supabase as any).rpc('hive_vintage_birthdays',{p_community:communityId,p_vintage:2027}),
+        (supabase as any).rpc('hive_vintage_member_directory',{p_community:communityId,p_vintage:2027}),
+      ]);
+      if(birthdayResult.error || directoryResult.error) throw Error('birthday data unavailable');
+      const names=new Map<string,string>((directoryResult.data??[]).map((row:{user_id:string;display_name:string})=>[row.user_id,row.display_name]));
+      const rows=(birthdayResult.data??[]).flatMap((row:{user_id:string;birthday_month_day:string})=>names.has(row.user_id)?[{day:row.birthday_month_day,name:names.get(row.user_id)!}]:[]);
+      if(active)setAnnualBirthdays({key:birthdayScope,rows,failed:false});
+    } catch {if(active)setAnnualBirthdays({key:birthdayScope,rows:[],failed:true});}})();
+    return()=>{active=false};
+  },[communityId,session?.user.id,birthdayScope]);
+
+  type AnnualAvailability = {id:string; user_id:string; kind:'away'|'available'; start_date:string; end_date:string; note:string|null; name:string};
+  const [annualAvailability, setAnnualAvailability] = useState<{key:string; rows:AnnualAvailability[]; failed:boolean} | null>(null);
+  const [availabilityRefresh, setAvailabilityRefresh] = useState(0);
+  useFocusEffect(useCallback(() => { if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') setAvailabilityRefresh(value => value + 1); }, []));
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
+    let active=true; setAnnualAvailability(null);
+    if (!communityId || !session?.user.id) return () => { active=false; };
+    void (async()=>{try {
+      const [entries,directory]=await Promise.all([
+        (supabase as any).from('hive_vintage_availability').select('id,user_id,kind,start_date,end_date,note').eq('community_id',communityId).eq('vintage',2027),
+        (supabase as any).rpc('hive_vintage_member_directory',{p_community:communityId,p_vintage:2027}),
+      ]);
+      if(entries.error || directory.error || !Array.isArray(entries.data) || !Array.isArray(directory.data)) throw Error('availability unavailable');
+      const names=new Map<string,string>(directory.data.map((row:{user_id:string;display_name:string})=>[row.user_id,row.display_name]));
+      if(active)setAnnualAvailability({key:birthdayScope,rows:entries.data.map((row:Omit<AnnualAvailability,'name'>)=>({...row,name:names.get(row.user_id)||'HIVE member'})),failed:false});
+    } catch {if(active)setAnnualAvailability({key:birthdayScope,rows:[],failed:true});}})();
+    return()=>{active=false};
+  },[communityId,session?.user.id,birthdayScope,availabilityRefresh]);
+
   const [monthOffset, setMonthOffset] = useState(() => {
     if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return 0;
     const now = new Date();
@@ -1070,6 +1157,7 @@ export default function MeetingHelperScreen() {
   });
 
   // Quick-add: tap a calendar day on Plan the Meet Ups to pencil in a hang.
+  const [annualCalendarDay,setAnnualCalendarDay]=useState<{scope:string;day:string}|null>(null);
   const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
   const [quickAddTitle, setQuickAddTitle] = useState('');
   const [quickAddTime, setQuickAddTime] = useState('');
@@ -1489,6 +1577,7 @@ export default function MeetingHelperScreen() {
   // use the same calendar create path and visibility rules.
   const handleQuickAddEvent = async () => {
     if (!quickAddDate || !communityId || quickAddSaving) return;
+    if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && (quickAddVisibility !== 'members' || quickAddAudience !== 'members')) { setQuickAddError('For now, 2027 events can be shared with this HIVE only.'); return; }
     if (!quickAddTitle.trim()) {
       setQuickAddError(deckSlug === 'tech' ? 'Add the event name.' : 'Give it a name — "Pool hang" works great.');
       return;
@@ -1541,7 +1630,29 @@ export default function MeetingHelperScreen() {
       newEvent.visibility = quickAddVisibility;
       (newEvent as Record<string, unknown>).invited_scope = quickAddAudience;
 
-      await createCalendarEvent(newEvent);
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+        if (!session?.user.id || !eventDate.startsWith('2027-')) { setQuickAddError('Choose a date in 2027.'); return; }
+        const payload: Record<string,string> = { title: quickAddTitle.trim(), event_date: eventDate };
+        if(normalizedTime.time)payload.event_time=normalizedTime.time;
+        if(normalizedEndTime.time)payload.end_time=normalizedEndTime.time;
+        if(description)payload.description=description;
+        if(deckSlug==='tech' && quickAddLocation.trim())payload.location=quickAddLocation.trim();
+        if(Array.from(payload.title).length>200 || Array.from(payload.description ?? '').length>4000 || Array.from(payload.location ?? '').length>500){setQuickAddError('Please shorten the event name, description, or location.');return;}
+        const pendingKey=`hive-annual-event:2027:${communityId}:${session.user.id}`;
+        const saved=await AsyncStorage.getItem(pendingKey);
+        const pending: {operation:string;payload:Record<string,string>}=saved?JSON.parse(saved):{operation:Crypto.randomUUID(),payload};
+        if(JSON.stringify(pending.payload)!==JSON.stringify(payload)){setQuickAddError(`An earlier event (${pending.payload.title}, ${pending.payload.event_date}) needs confirmation. Retry it with the same details first.`);return;}
+        if(!saved)await AsyncStorage.setItem(pendingKey,JSON.stringify(pending));
+        setPendingAnnualEvent({key:pendingKey,...pending});
+        const result=await (supabase as any).rpc('hive_create_annual_event',{p_community:communityId,p_vintage:2027,p_operation:pending.operation,p_payload:pending.payload});
+        if(result.error || typeof result.data!=='string'){setQuickAddError('Event not confirmed. Retry with the same details to avoid a duplicate.');return;}
+        setAnnualEventAttempt(value=>value+1);
+        try { await AsyncStorage.removeItem(pendingKey); }
+        catch { setQuickAddError('The event was saved, but this device could not clear the retry reminder. Retry it safely when connected.'); return; }
+        setPendingAnnualEvent(null);
+      } else {
+        await createCalendarEvent(newEvent);
+      }
 
       setQuickAddDate(null);
       setQuickAddTitle('');
@@ -1555,8 +1666,9 @@ export default function MeetingHelperScreen() {
       setQuickAddAudience('members');
       // The idea has been claimed — disarm so the next day you tap starts fresh.
       setArmedHangIdea(null);
-      await loadDeckData();
-      if (deckSlug === 'tech') showAlert('On the calendar', `${newEvent.title} is saved. Find its details and info link under Upcoming Events on Tech HIVE Home.`);
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') await loadDeckData();
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') showAlert('On the HIVE calendar', `${newEvent.title} is saved for this HIVE. No invitations were sent.`);
+      else if (deckSlug === 'tech') showAlert('On the calendar', `${newEvent.title} is saved. Find its details and info link under Upcoming Events on Tech HIVE Home.`);
     } catch (error: any) {
       setQuickAddError(userFacingError(error, 'The event did not save. Your details are still here — please try again.'));
     } finally {
@@ -2922,8 +3034,10 @@ export default function MeetingHelperScreen() {
     });
 
 
+    const scopedEvents = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+      ? (annualEvents?.key === annualEventScope ? annualEvents.rows : []) : events;
     const eventsOnDay = (dayIso: string) =>
-      events.filter((event) => event.event_date <= dayIso && dayIso <= (event.end_date || event.event_date));
+      scopedEvents.filter((event) => event.event_date <= dayIso && dayIso <= (event.end_date || event.event_date));
 
     const isAwayEvent = (event: DeckEvent) =>
       event.event_type !== 'meeting' &&
@@ -3053,6 +3167,9 @@ export default function MeetingHelperScreen() {
                   }
                   const isPast = dayIso < todayIso;
                   const dayEvents = eventsOnDay(dayIso);
+                  const birthdayNames = isVintagePreview && day.getFullYear() === 2027 && annualBirthdays?.key === birthdayScope
+                    ? annualBirthdays.rows.filter(item => item.day === dayIso.slice(5)).map(item => item.name) : [];
+                  const availability = isVintagePreview && annualAvailability?.key === birthdayScope ? annualAvailability.rows.filter(item => item.start_date <= dayIso && dayIso <= item.end_date) : [];
                   const awayEvents = dayEvents.filter(isAwayEvent);
                   const plannedEvents = dayEvents.filter((event) => !isAwayEvent(event));
                   const isMeetingDay = plannedEvents.some((event) => event.event_type === 'meeting');
@@ -3069,8 +3186,9 @@ export default function MeetingHelperScreen() {
                   return (
                     <Pressable
                       key={dayIso}
-                      disabled={isPast}
+                      disabled={isPast && !(isVintagePreview && (dayEvents.length > 0 || birthdayNames.length > 0 || availability.length > 0))}
                       onPress={() => {
+                        if(isVintagePreview && (dayEvents.length > 0 || birthdayNames.length > 0 || availability.length > 0)){setAnnualCalendarDay({scope:annualEventScope,day:dayIso});return;}
                         if (planMode === 'meeting') {
                           setMeetingSchedulerSlot(null);
                           setMeetingSchedulerDate(dayIso);
@@ -3112,6 +3230,8 @@ export default function MeetingHelperScreen() {
                       >
                         {day.getDate()}
                       </Text>
+                      {birthdayNames.length > 0 && <Text accessibilityLabel={`Birthdays: ${birthdayNames.join(', ')}`} numberOfLines={isTV ? 2 : 1} style={{fontFamily:'Lato_400Regular',fontSize:sz(12,8),lineHeight:sz(16,11),color:GOLD_DEEP,marginTop:sz(2,1)}}>🎂{isTV ? ` ${birthdayNames.join(', ')}` : ''}</Text>}
+                      {availability.length > 0 && <Text accessibilityLabel={availability.map(item => `${item.name}: ${item.kind}`).join(', ')} numberOfLines={1} style={{fontSize:sz(12,8),color:GOLD_DEEP,marginTop:sz(2,1)}}>{availability.some(item=>item.kind==='away')?'✈️':''}{availability.some(item=>item.kind==='available')?' ✓':''}{isTV ? ` ${availability.map(item=>item.name).join(', ')}` : ''}</Text>}
                       {primaryEvent ? (
                         <Text numberOfLines={isTV ? 2 : 1} style={{ fontFamily: 'Lato_400Regular', fontSize: sz(12, 8), lineHeight: sz(16, 11), color: GOLD_DEEP, marginTop: sz(2, 1) }}>
                           {eventEmoji(primaryEvent)}{isTV ? ` ${primaryEvent.title}` : ''}
@@ -3535,6 +3655,13 @@ export default function MeetingHelperScreen() {
               </View>
           </View>
         ) : null}
+
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualEvents?.key === annualEventScope && annualEvents.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Events could not be loaded.</Text>}
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualBirthdays?.key === birthdayScope && annualBirthdays.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Birthdays could not be loaded.</Text>}
+
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && annualAvailability?.key === birthdayScope && annualAvailability.failed && <Text accessibilityRole="alert" style={{color:GOLD_DEEP}}>Availability could not be loaded.</Text>}
+
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && pendingAnnualEvent?.key === `hive-annual-event:2027:${communityId}:${session?.user.id}` && <View style={{padding:12,borderRadius:10,backgroundColor:'#fff3d3',gap:6}}><Text style={{color:CHARCOAL}}>Event awaiting confirmation: {pendingAnnualEvent.payload.title} · {pendingAnnualEvent.payload.event_date}</Text><Pressable accessibilityRole="button" disabled={pendingAnnualBusy} onPress={()=>void retryPendingAnnualEvent()} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:GOLD_DEEP,fontFamily:'Lato_700Bold'}}>{pendingAnnualBusy?'Checking…':'Retry earlier event'}</Text></Pressable></View>}
 
         {/* Mini month pager — pages the calendar window, NOT the slides */}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: sz(10, 7), marginTop: sz(18, 10) }}>
@@ -5692,6 +5819,16 @@ export default function MeetingHelperScreen() {
           </View>
         </Modal>
 
+        <AnnualEventDetails
+          day={annualCalendarDay?.scope===annualEventScope ? annualCalendarDay.day : null}
+          events={annualEvents?.key===annualEventScope && annualCalendarDay ? annualEvents.rows.filter(event=>event.event_date<=annualCalendarDay.day && annualCalendarDay.day<=(event.end_date||event.event_date)) : []}
+          birthdays={annualBirthdays?.key===birthdayScope && annualCalendarDay ? annualBirthdays.rows.filter(item=>item.day===annualCalendarDay.day.slice(5)).map(item=>item.name) : []}
+          availability={annualAvailability?.key===birthdayScope && annualCalendarDay ? annualAvailability.rows.filter(item=>item.start_date<=annualCalendarDay.day && annualCalendarDay.day<=item.end_date) : []}
+          canAdd={!!annualCalendarDay && annualCalendarDay.day>=getLocalIsoDate(new Date())}
+          onClose={()=>setAnnualCalendarDay(null)}
+          onAdd={()=>{if(!annualCalendarDay)return;setQuickAddDate(annualCalendarDay.day);setQuickAddTitle('');setQuickAddTime('');setQuickAddEndTime('');setQuickAddFocus('');setQuickAddCost('');setQuickAddInfoUrl('');setQuickAddLocation('');setQuickAddError(null);setAnnualCalendarDay(null)}}
+        />
+
         {/* OG keeps its hang quick-add; Tech gets event details for outside rooms. */}
         <Modal
           visible={!!quickAddDate}
@@ -5766,13 +5903,13 @@ export default function MeetingHelperScreen() {
                     <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: GOLD_DEEP, marginBottom: 5 }}>Location (optional)</Text>
                     <TextInput value={quickAddLocation} onChangeText={setQuickAddLocation} placeholder="Venue or online" placeholderTextColor={PLACEHOLDER_INK} style={PLAIN_FIELD} />
                   </View>
-                  <EventScopeFields
+                  {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <Text style={{color:MUTED}}>Visible to this HIVE. No invitations are sent.</Text> : <EventScopeFields
                     visibility={quickAddVisibility}
                     onVisibilityChange={setQuickAddVisibility}
                     invited={quickAddAudience}
                     onInvitedChange={setQuickAddAudience}
                     allowPublic={profile?.is_owner === true}
-                  />
+                  />}
                   {quickAddError ? <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: '#b3261e' }}>{quickAddError}</Text> : null}
                   <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
                     <Pressable onPress={() => setQuickAddDate(null)} style={({ pressed }) => ({ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, opacity: pressed ? 0.7 : 1 })}>
@@ -5816,13 +5953,13 @@ export default function MeetingHelperScreen() {
                 onSubmitEditing={handleQuickAddEvent}
                 style={PLAIN_FIELD}
               />
-              <EventScopeFields
+              {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <Text style={{color:MUTED}}>Visible to this HIVE. No invitations are sent.</Text> : <EventScopeFields
                 visibility={quickAddVisibility}
                 onVisibilityChange={setQuickAddVisibility}
                 invited={quickAddAudience}
                 onInvitedChange={setQuickAddAudience}
                 allowPublic={profile?.is_owner === true}
-              />
+              />}
               {quickAddError ? (
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: '#b3261e' }}>
                   {quickAddError}

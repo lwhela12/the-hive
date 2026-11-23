@@ -52,30 +52,45 @@ function avatarPathFromUrl(url: string | null | undefined): string | null {
   return key ? decodeURIComponent(key) : null;
 }
 
+function annualAvatarPath(url: string | null | undefined): string | null {
+  if (!url?.startsWith('vintage-avatar://')) return null;
+  const path = url.slice('vintage-avatar://'.length);
+  return /^[0-9a-f-]{36}\/[^/]+$/i.test(path) ? path : null;
+}
+
 /** A link that opens, or null if it could not be signed. */
 async function signAvatarUrl(url: string | null | undefined): Promise<string | null> {
   if (!url) return null;
-  const path = avatarPathFromUrl(url);
-  // Not one of ours. Leave it alone.
-  if (!path) return url;
+  const annualPath = annualAvatarPath(url);
+  const path = annualPath ?? avatarPathFromUrl(url);
+  // Invalid annual markers must never be used as public image URLs.
+  if (!path) return url.startsWith('vintage-avatar://') ? null : url;
+  const cacheKey = annualPath ? `annual:${path}` : path;
+  const bucket = annualPath ? 'hive-2027-avatars' : BUCKET;
+  // An annual photo grant is member-specific. Never reuse another session's
+  // signed URL from the shared legacy cache after an account change.
+  if (annualPath) {
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60);
+    return error ? null : (data?.signedUrl ?? null);
+  }
 
-  const hit = cache.get(path);
+  const hit = cache.get(cacheKey);
   if (hit && hit.expiresAt - REFRESH_MARGIN_MS > Date.now()) return hit.url;
 
-  const pending = inFlight.get(path);
+  const pending = inFlight.get(cacheKey);
   if (pending) return pending;
 
   const job = (async () => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, TTL_SECONDS);
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, TTL_SECONDS);
     if (error || !data?.signedUrl) {
       console.warn('Could not sign avatar', path, error);
       return null;
     }
-    cache.set(path, { url: data.signedUrl, expiresAt: Date.now() + TTL_SECONDS * 1000 });
+    cache.set(cacheKey, { url: data.signedUrl, expiresAt: Date.now() + TTL_SECONDS * 1000 });
     return data.signedUrl;
   })().finally(() => inFlight.delete(path));
 
-  inFlight.set(path, job);
+  inFlight.set(cacheKey, job);
   return job;
 }
 
@@ -136,28 +151,18 @@ export async function warmAvatarCache(urls: (string | null | undefined)[]): Prom
  * reads as intentional rather than as something broken.
  */
 export function useSignedAvatar(url: string | null | undefined): string | null {
-  const isOurs = !!avatarPathFromUrl(url);
-  const [signed, setSigned] = useState<string | null>(isOurs ? null : (url ?? null));
-
+  const [result, setResult] = useState<{ url: string | null | undefined; value: string | null }>({ url, value: null });
+  const isManaged = !!avatarPathFromUrl(url) || !!url?.startsWith('vintage-avatar://');
   useEffect(() => {
     let cancelled = false;
-    if (!url) {
-      setSigned(null);
-      return;
-    }
-    if (!avatarPathFromUrl(url)) {
-      setSigned(url);
-      return;
-    }
-    void signAvatarUrl(url).then((next) => {
-      if (!cancelled) setSigned(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
-
-  return signed;
+    if (!url) { setResult({ url, value: null }); return; }
+    if (!isManaged) { setResult({ url, value: url }); return; }
+    setResult({ url, value: null });
+    void signAvatarUrl(url).then(value => { if (!cancelled) setResult({ url, value }); });
+    return () => { cancelled = true; };
+  }, [url, isManaged]);
+  if (result.url !== url) return isManaged ? null : (url ?? null);
+  return result.value;
 }
 
 /**
