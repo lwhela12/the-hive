@@ -307,7 +307,9 @@ export default function SettingsScreen() {
             visible and easy."* The explanatory paragraphs above and below the
             old switch are gone too — the two options now say the whole thing
             themselves. Still the one flag, `profiles.profile_scope`. */}
-        <Section title="Who can see you">
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? (
+          <Section title="Who can see you"><Panel><Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 20, color: MUTED, padding: 16 }}>Your 2027 profile starts visible to your HIVE. Sharing it with the other HIVE will be available in your 2027 profile.</Text></Panel></Section>
+        ) : <Section title="Who can see you">
           <Panel>
             <WhoCanSeeYouToggle
               wide={travelOn}
@@ -324,7 +326,7 @@ export default function SettingsScreen() {
                 : `Saved. You show up only inside ${hiveDisplayName(community?.name)} now.`}
             </SavedNote>
           )}
-        </Section>
+        </Section>}
 
         {Platform.OS === 'web' ? (
           <Section title="Writing on computer">
@@ -344,7 +346,15 @@ export default function SettingsScreen() {
           </Section>
         ) : null}
 
-        <Section title="Emails">
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? (
+          <Section title="Email and text reminders">
+            <Panel>
+              <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 20, color: MUTED, padding: 16 }}>
+                Email and text reminder settings for 2027 will be available when delivery is ready.
+              </Text>
+            </Panel>
+          </Section>
+        ) : <Section title="Emails">
           <Panel>
             {EMAIL_SETTINGS.map((setting, index) => {
               const on = emailIsOn(setting);
@@ -391,7 +401,7 @@ export default function SettingsScreen() {
               Daily answers, board activity, and wishes in your HIVE. Off by default.
             </Text>
           </Panel>
-        </Section>
+        </Section>}
 
         {/* Push permission is an iOS/Android thing — the browser has its own. */}
         {Platform.OS !== 'web' && (

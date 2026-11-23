@@ -4,7 +4,7 @@ import { taskCalendarMonth, type HiveTask } from '../../lib/hiveTaskView';
 const cell = { width:'14.2857%' as const, minHeight:44, padding:3 };
 export function TaskCalendar({ tasks, onOpenTask }: { tasks: HiveTask[]; onOpenTask: (id: string) => void }) {
   const now=new Date();
-  const [monthIndex,setMonthIndex]=useState(now.getFullYear()*12+now.getMonth());
+  const [monthIndex,setMonthIndex]=useState(() => process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? Math.max(2027*12,now.getFullYear()*12+now.getMonth()) : now.getFullYear()*12+now.getMonth());
   const year=Math.floor(monthIndex/12), month=monthIndex%12;
   const [selected,setSelected]=useState<string | null>(null);
   const cells=useMemo(()=>taskCalendarMonth(year,month),[year,month]);

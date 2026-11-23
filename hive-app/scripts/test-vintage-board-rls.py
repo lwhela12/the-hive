@@ -24,6 +24,8 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124070000_hive_help_focus_reply.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124080000_hive_vintage_admin_roles.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124090000_hive_vintage_admin_roster.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124100000_hive_annual_profile_visibility.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124110000_hive_vintage_member_directory.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -305,11 +307,30 @@ try:
  # Preview is explicit, expires, and never survives membership revocation.
  run(p+['-c',"insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000004',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000004',2027,now()-interval '1 hour',now()+interval '1 hour')"],stdout=subprocess.DEVNULL)
  assert asuser(4,"select count(*) from hive_vintage_resolve_board(2027,'legacy','help')")=='1'
+ assert asuser(4,"select count(*) from hive_vintage_member_directory('11111111-1111-4111-8111-111111111111',2027)")=='1'
+ asuser(2,"select * from hive_vintage_member_directory('11111111-1111-4111-8111-111111111111',2027)",False)
+
  assert asuser(4,"select count(*) from hive_vintage_help_event_links")=='1'
+ run(p+['-c',"insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2027,now()-interval '1 hour',now()+interval '1 hour'); update profiles set profile_scope='all_hives' where id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
+ asuser(4,"insert into hive_vintage_profiles(community_id,vintage,user_id,introduction) values ('11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','2027 introduction')")
+ assert asuser(2,"select count(*) from hive_vintage_profiles where vintage=2027")=='0'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title) values ('abcdabcd-0000-4000-8000-000000000004','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','both','A 2027 post')")
+ assert asuser(2,"select show_bee from hive_vintage_post_author('abcdabcd-0000-4000-8000-000000000004','tech')")=='t'
+ asuser(4,"update hive_vintage_profiles set share_scope='both' where vintage=2027")
+ assert asuser(2,"select show_bee from hive_vintage_post_author('abcdabcd-0000-4000-8000-000000000004','tech')")=='f'
+ assert asuser(2,"select count(*) from hive_vintage_profiles where vintage=2027")=='1'
+ assert asuser(2,"select count(*) from hive_vintage_member_directory('22222222-2222-4222-8222-222222222222',2027)")=='1'
+ asuser(2,"update hive_vintage_profiles set share_scope='hive' where vintage=2027")
+ assert asuser(2,"select count(*) from hive_vintage_profiles where vintage=2027")=='1'
+ asuser(4,"update hive_vintage_profiles set share_scope='hive' where vintage=2027")
+ assert asuser(2,"select count(*) from hive_vintage_profiles where vintage=2027")=='0'
+ print('PASS: 2027 profile sharing is independently chosen by its owner, regardless of older settings.')
  asuser(4,"select * from hive_vintage_preview_grants",False)
  run(p+['-c',"update hive_vintage_memberships set state='revoked' where user_id='00000000-0000-4000-8000-000000000004' and vintage=2027"],stdout=subprocess.DEVNULL)
  assert asuser(4,"select count(*) from hive_vintage_resolve_board(2027,'legacy','help')")=='0'
  assert asuser(4,"select count(*) from hive_vintage_help_event_links")=='0'
+ asuser(4,"select * from hive_vintage_member_directory('11111111-1111-4111-8111-111111111111',2027)",False)
+ print('PASS: directory requires active membership in the selected annual HIVE.')
  print('PASS: prelaunch grant enables only the selected active member and revocation closes it.')
  # Import uses synthetic 2026 tables; no production data is involved.
  run(p+['-c',"create table board_categories(id uuid primary key,name text,reach text); create table board_posts(id uuid primary key,category_id uuid,author_id uuid,title text,content text,created_at timestamptz,archived_at timestamptz,attachments jsonb,visibility text); create table board_replies(id uuid primary key,post_id uuid,parent_reply_id uuid,author_id uuid,content text,created_at timestamptz,attachments jsonb,share_scope text); insert into board_categories values ('11111111-aaaa-4111-8111-111111111111','HIVE Approved','all_hives'); insert into board_posts values ('22222222-aaaa-4222-8222-222222222222','11111111-aaaa-4111-8111-111111111111','00000000-0000-4000-8000-000000000001','Old recommendation','text',now(),now(),'[1]'::jsonb,'all_hives'); insert into board_replies values ('33333333-aaaa-4333-8333-333333333333','22222222-aaaa-4222-8222-222222222222',null,'00000000-0000-4000-8000-000000000002','parent',now(),'[]'::jsonb,'hive'),('44444444-aaaa-4444-8444-444444444444','22222222-aaaa-4222-8222-222222222222','33333333-aaaa-4333-8333-333333333333','00000000-0000-4000-8000-000000000002','nested',now(),'[1]'::jsonb,'hive')"],stdout=subprocess.DEVNULL)

@@ -883,7 +883,7 @@ export const SideRail = memo(function SideRail({
               content now lives. Hiding this from them would have quietly deleted
               most of OG's boards from OG's view (caught before shipping,
               2026-08-03). */}
-          <Row
+          {process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' && <Row
             label="HIVE-Wide"
             indented
             world
@@ -895,7 +895,7 @@ export const SideRail = memo(function SideRail({
               enterWholeHive();
               foldAwayOnPhone();
             }}
-          />
+          />}
           {memberships.map((m) => (
             <Row
               key={m.community_id}

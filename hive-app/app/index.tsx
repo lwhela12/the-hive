@@ -46,6 +46,8 @@ export default function Index() {
     return <Redirect href="/join" />;
   }
 
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <Redirect href={'/hive' as never} />;
+
   // Anything carrying an opening line for Clive goes to Clive, HIVE and all.
   if (clive.prefill || clive.refineWish) {
     return <Redirect href={{ pathname: '/(app)', params: clive } as never} />;

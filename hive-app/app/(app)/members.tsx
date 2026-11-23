@@ -1,3 +1,4 @@
+import { VintageMembers } from '../../components/vintage/VintageMembers';
 import { type ReactNode, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 // No `Modal` here any more: the member card became a page on 2026-08-06 so the
 // path along the bottom of the app stays visible while you read it.
@@ -2602,6 +2603,11 @@ function MemberDetailPage({
 }
 
 export default function MembersScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageMembers />;
+  return <LegacyMembersScreen />;
+}
+
+function LegacyMembersScreen() {
   const { communityId, profile, session, community, wholeHive, memberships: myHives } = useAuth();
   // Cream inside a HIVE, space at HIVE-Wide — "instead of cream it should
   // always be the world in space look, because we want to make sure you know

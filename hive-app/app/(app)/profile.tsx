@@ -1,3 +1,4 @@
+import VintageProfileRoute from './vintage-profile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, RefreshControl, TextInput, Platform, ActivityIndicator, KeyboardAvoidingView, Modal, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -264,6 +265,11 @@ type ProfileFormDraft = {
 };
 
 export default function ProfileScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageProfileRoute />;
+  return <LegacyProfileScreen />;
+}
+
+function LegacyProfileScreen() {
   // `memberships` is here for one thing: naming the HIVE a Skills Garden is
   // already planted in, when the garden in front of you is empty.
   const { profile, communityId, community, communityRole, memberships, refreshProfile } = useAuth();

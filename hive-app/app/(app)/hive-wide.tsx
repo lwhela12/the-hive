@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, Text, useWindowDimensions, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import { AppHeader } from '../../components/navigation';
 import { CloseButton } from '../../components/ui/CloseButton';
@@ -142,6 +142,11 @@ function AppNewsStrip({ entries, onOpen, onDismiss }: { entries: AppNewsEntry[];
 }
 
 export default function HiveWideScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <Redirect href={'/hive' as never} />;
+  return <LegacyHiveWideScreen />;
+}
+
+function LegacyHiveWideScreen() {
   const router = useRouter();
   const openFeedback = useOpenFeedback();
   const { profile, memberships, wholeHive, enterWholeHive, refreshProfile } = useAuth();

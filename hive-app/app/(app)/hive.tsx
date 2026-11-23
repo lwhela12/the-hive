@@ -1,3 +1,4 @@
+import { VintageHome } from '../../components/vintage/VintageHome';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput } from '../../lib/timeInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -851,6 +852,11 @@ function SectionMoveButton({ direction, disabled, onPress }: {
 }
 
 export default function HiveScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <VintageHome />;
+  return <LegacyHiveScreen />;
+}
+
+function LegacyHiveScreen() {
   const { profile, communityId, communityRole, session, refreshProfile, community, memberships, openHivePicker, wholeHive, switchCommunity, loading: authLoading } = useAuth();
   const { appNews } = useAppNews();
   const router = useRouter();

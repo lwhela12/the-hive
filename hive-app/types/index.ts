@@ -1114,7 +1114,7 @@ export interface Database {
       hive_vintage_profiles: {
         Row: import('../lib/vintageProfile').VintageProfile;
         Insert: Omit<import('../lib/vintageProfile').VintageProfile, 'updated_at'>;
-        Update: Partial<Pick<import('../lib/vintageProfile').VintageProfile, 'introduction' | 'focus' | 'help_needed' | 'ask_me_about'>>;
+        Update: Partial<Pick<import('../lib/vintageProfile').VintageProfile, 'introduction' | 'focus' | 'help_needed' | 'ask_me_about' | 'share_scope'>>;
         Relationships: [];
       };
       hive_vintage_meeting_packets: {
