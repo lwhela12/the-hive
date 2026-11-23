@@ -416,6 +416,14 @@ try:
 
  asuser(2,"select * from hive_vintage_member_directory('11111111-1111-4111-8111-111111111111',2027)",False)
 
+ # Exercise the exact direct monthly lookup used by the meeting guide under RLS.
+ monthly_lookup="select count(*) from hive_vintage_board_posts where board_id=(select id from hive_vintage_boards where vintage=2027 and board_key='help') and help_month=4 and archived_at is null"
+ assert asuser(4,monthly_lookup)=='1'
+ assert asuser(2,monthly_lookup)=='0'
+ run(p+['-c',"update hive_vintage_board_posts set archived_at=now() where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=4"],stdout=subprocess.DEVNULL)
+ assert asuser(4,monthly_lookup)=='0'
+ run(p+['-c',"update hive_vintage_board_posts set archived_at=null where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=4"],stdout=subprocess.DEVNULL)
+ print('PASS: monthly Help lookup respects annual membership and hides archived threads.')
  assert asuser(4,"select count(*) from hive_vintage_help_event_links")=='1'
  run(p+['-c',"select hive_private.link_vintage_event('55555555-aaaa-4555-8555-555555555555','11111111-1111-4111-8111-111111111111',2027)"],stdout=subprocess.DEVNULL)
  run(p+['-c',"drop policy fixture_event_read on events"],stdout=subprocess.DEVNULL)
