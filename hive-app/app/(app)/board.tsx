@@ -152,10 +152,13 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 function VintageBoardsRoute() {
   const params = useLocalSearchParams<{ communityId?: string | string[]; board?: string | string[]; postId?: string | string[]; replyId?: string | string[] }>();
   const {communityId,memberships,switchCommunity,loading}=useAuth();
+  const router=useRouter();
   const requestedCommunity=getRouteParam(params.communityId);
   const [switchFailed,setSwitchFailed]=useState(false);
   const canSwitch=!!requestedCommunity && isVintageNoticeId(requestedCommunity) && memberships.some(member=>member.community_id===requestedCommunity);
   useEffect(()=>{let active=true;setSwitchFailed(false);if(requestedCommunity && canSwitch && requestedCommunity!==communityId)void switchCommunity(requestedCommunity).catch(()=>{if(active)setSwitchFailed(true)});return()=>{active=false}},[requestedCommunity,canSwitch,communityId,switchCommunity]);
+  // The target selects the HIVE once. Keeping it in the URL would undo a later manual HIVE switch.
+  useEffect(()=>{if(requestedCommunity && canSwitch && requestedCommunity===communityId)router.setParams({communityId:undefined})},[requestedCommunity,canSwitch,communityId,router]);
   const board = getRouteParam(params.board);
   const postId = getRouteParam(params.postId);
   const replyId = getRouteParam(params.replyId);
