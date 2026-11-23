@@ -148,6 +148,8 @@ export default function AppFeedbackScreen() {
     setSending(true);
     setResult(null);
     const uploaded: Attachment[] = [];
+    let requestStarted = false;
+    let incompleteUpload = false;
     try {
       if (selectedImages.length + selectedFiles.length > MAX_FEEDBACK_ATTACHMENTS) {
         throw new Error('Too many attachments');
@@ -167,10 +169,15 @@ export default function AppFeedbackScreen() {
         failedUploads += selectedFiles.length - files.attachments.length;
       }
 
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && failedUploads > 0) {
+        incompleteUpload = true;
+        throw new Error('Some attachments did not upload');
+      }
       if (hasAttachments && uploaded.length === 0) {
         throw new Error('None of the attachments uploaded');
       }
 
+      requestStarted = true;
       const { data, error } = await supabase.functions.invoke('app-feedback', {
         body: {
           kind,
@@ -220,7 +227,11 @@ export default function AppFeedbackScreen() {
         ok: false,
         emailed: false,
         text: process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
-          ? 'We could not confirm whether your note was saved. Your words are still here; check with the HIVE team before retrying to avoid sending it twice.'
+          ? incompleteUpload
+            ? 'Some attachments did not upload. Your note and attachments are still here; please try again.'
+            : requestStarted
+              ? 'We could not confirm whether your note was saved. Your words are still here; check with the HIVE team before retrying to avoid sending it twice.'
+              : 'Your note could not be prepared. Your words are still here; please try again.'
           : 'That did not send. Your words are still here — try again in a moment.',
       });
     } finally {
