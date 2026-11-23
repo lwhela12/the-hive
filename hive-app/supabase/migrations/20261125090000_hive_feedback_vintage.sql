@@ -24,7 +24,9 @@ begin
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_operation::text,0));
  select * into receipt from hive_private.hive_feedback_operations where operation_id=p_operation;
  if found then
-  if receipt.actor_id<>p_actor or receipt.payload is distinct from p_payload then raise exception 'Operation identity mismatch'; end if;
+  -- Name and email are server-derived snapshots, not the member's report.
+  -- A profile edit must not turn a retry into a conflicting submission.
+  if receipt.actor_id<>p_actor or (receipt.payload - 'author_name' - 'author_email') is distinct from (p_payload - 'author_name' - 'author_email') then raise exception 'Operation identity mismatch'; end if;
   return query select receipt.feedback_id,false; return;
  end if;
  insert into public.app_feedback(author_id,author_name,author_email,community_id,vintage,kind,message,where_in_app,platform,attachments)

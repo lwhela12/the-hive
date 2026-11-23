@@ -397,11 +397,14 @@ try:
  assert invalid_feedback.returncode!=0
  print('PASS: feedback annual context uses current selected membership and stores a valid vintage.')
  feedback_op='77777777-0000-4000-8000-000000000099'; feedback_actor='00000000-0000-4000-8000-000000000004'
- feedback_json='{"vintage":2027,"community_id":"11111111-1111-4111-8111-111111111111","kind":"bug","message":"Fixture feedback","attachments":[]}'
+ feedback_json='{"author_name":"Original name","author_email":"old@example.test","vintage":2027,"community_id":"11111111-1111-4111-8111-111111111111","kind":"bug","message":"Fixture feedback","attachments":[]}'
  feedback_sql=f"set role service_role; select feedback_id || '|' || created from hive_save_annual_feedback('{feedback_actor}','{feedback_op}','{feedback_json}'::jsonb)"
  feedback_first=run(p+['-c',feedback_sql],capture_output=True,text=True).stdout.splitlines()[-1]
  feedback_retry=run(p+['-c',feedback_sql],capture_output=True,text=True).stdout.splitlines()[-1]
  assert feedback_first.endswith('|true') and feedback_retry==feedback_first.replace('|true','|false')
+ feedback_profile_retry=run(p+['-c',feedback_sql.replace('Original name','Updated name').replace('old@example.test','new@example.test')],capture_output=True,text=True).stdout.splitlines()[-1]
+ assert feedback_profile_retry==feedback_retry
+ assert run(p+['-c',"select author_name || '|' || author_email from app_feedback where message='Fixture feedback'"],capture_output=True,text=True).stdout.strip()=='Original name|old@example.test'
  feedback_conflict=subprocess.run(p+['-c',feedback_sql.replace('Fixture feedback','Changed feedback')],capture_output=True,text=True)
  assert feedback_conflict.returncode!=0
  asuser(4,f"select * from hive_save_annual_feedback('{feedback_actor}','{feedback_op}','{feedback_json}'::jsonb)",False)
