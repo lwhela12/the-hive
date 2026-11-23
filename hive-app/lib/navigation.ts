@@ -140,6 +140,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   // Every HIVE's next meeting is already on the Whole HIVE page itself, and the
   // meetings screen is where you CREATE one — which has no all-HIVEs meaning.
   { key: 'meetings', label: 'Meetings', emoji: '🗓️', route: '/meetings', gate: 'everyone', atWholeHive: 'hidden' },
+  ...(process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? [{ key: 'things-we-know', label: 'Things We Know', shortLabel: 'Things', emoji: '📚', route: '/things-we-know', gate: 'everyone' as const, atWholeHive: 'hidden' as const }] : []),
   { key: 'meeting-helper', label: 'Meeting Helper', emoji: '🎬', shortLabel: 'Helper', route: '/meeting-helper', gate: 'everyone', atWholeHive: 'hidden' },
   // Real money, belonging to one HIVE. It is already switched off for Tech.
   { key: 'honey-pot', label: 'Honey Pot', emoji: '🍯', route: '/honey-pot', gate: 'everyone', atWholeHive: 'hidden' },
