@@ -4,7 +4,7 @@ def run(a,**k):return subprocess.run([str(x) for x in a],check=True,**k)
 run([b/'initdb','-D',data,'-A','trust','--no-locale'],stdout=subprocess.DEVNULL);run([b/'pg_ctl','-D',data,'-l',root/'log','-o',f"-c listen_addresses='' -k {sock}",'-w','start'],stdout=subprocess.DEVNULL)
 try:
  p=[str(b/'psql'),'-X','-h',str(sock),'-d','postgres','-v','ON_ERROR_STOP=1','-At']
- sql="""create role anon;create role authenticated;create role service_role;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;create table public.communities(id uuid primary key);create table public.profiles(id uuid primary key, name text, avatar_url text, profile_scope text default 'hive');"""
+ sql="""create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;create table public.communities(id uuid primary key);create table public.profiles(id uuid primary key, name text, avatar_url text, profile_scope text default 'hive');"""
  run(p+['-c',sql],stdout=subprocess.DEVNULL)
  for f in ['20261123173005_hive_vintage_memberships.sql','20261123180000_hive_2027_shared_boards.sql','20261123200000_hive_vintage_provision.sql']:run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations' / f],stdout=subprocess.DEVNULL)
  run(p+['-c',"create table public.events(id uuid primary key,event_date date,community_id uuid,title text,description text,end_date date,event_time time,end_time time,event_type text,location text,visibility text,invited_scope text,created_by uuid,status text); alter table public.events enable row level security; grant select on public.events to authenticated; create policy fixture_event_read on public.events for select to authenticated using (true); create schema storage; create table storage.buckets(id text primary key, name text, public boolean); create table storage.objects(bucket_id text, name text); alter table storage.objects enable row level security; grant usage on schema storage to authenticated; grant select,insert on storage.objects to authenticated"],stdout=subprocess.DEVNULL)
@@ -41,6 +41,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125010000_hive_annual_membership_selection.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125020000_hive_annual_offboarding.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125030000_hive_annual_queen_bee.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125040000_hive_annual_invitations.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -408,6 +409,18 @@ try:
  asuser(4,news,False)
  run(p+['-c',"insert into hive_vintage_administrators(membership_id) select id from hive_vintage_memberships where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
 
+
+ run(p+['-c',"insert into auth.users values ('00000000-0000-4000-8000-000000000003','invitee@example.org',now()),('00000000-0000-4000-8000-000000000002','wrong@example.org',now())"],stdout=subprocess.DEVNULL)
+ invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"
+ token=asuser(4,invite)
+ assert asuser(4,invite)==token
+ asuser(2,invite,False)
+ asuser(2,f"select * from hive_accept_annual_invite('{token}')",False)
+ accepted=asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")
+ assert accepted=='11111111-1111-4111-8111-111111111111'
+ assert asuser(3,f"select community_id from hive_accept_annual_invite('{token}')")==accepted
+ assert asuser(3,"select count(*) from hive_vintage_my_memberships(2027)")=='1'
+ print('PASS: annual invitation requires verified matching email, grants only its HIVE and retries safely.')
  queen=f"select hive_set_annual_queen('11111111-1111-4111-8111-111111111111',2027,'{created}','00000000-0000-4000-8000-000000000004','abcdabcd-0000-4000-8000-000000000026',0)"
  assert asuser(4,queen)=='1'
  assert asuser(4,queen)=='1'
