@@ -46,7 +46,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
- run(p+['-c',"create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb)"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create function public.is_hive_owner() returns boolean language sql stable as $$ select auth.uid()='00000000-0000-4000-8000-000000000004'::uuid $$; create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb,status text default 'new',created_at timestamptz default now())"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125090000_hive_feedback_vintage.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125100000_hive_love_week_draw.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125110000_hive_notification_eligibility.sql'],stdout=subprocess.DEVNULL)
@@ -502,6 +502,12 @@ try:
  news=f"select hive_save_meeting_news('11111111-1111-4111-8111-111111111111',2027,'{created}','abcdabcd-0000-4000-8000-000000000015',0,'Hello HIVE')"
  asuser(4,news,False)
  run(p+['-c',"insert into hive_vintage_administrators(membership_id) select id from hive_vintage_memberships where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
+
+ assert asuser(4,"select count(*) from hive_annual_feedback_recovery('11111111-1111-4111-8111-111111111111')")=='1'
+ asuser(2,"select * from hive_annual_feedback_recovery('11111111-1111-4111-8111-111111111111')",False)
+ asuser(4,"select * from hive_annual_feedback_recovery('22222222-2222-4222-8222-222222222222')",False)
+ asuser(4,"select * from hive_annual_feedback_recovery('11111111-1111-4111-8111-111111111111',now(),null)",False)
+ print('PASS: annual feedback recovery requires both owner and selected-HIVE admin access.')
 
 
  run(p+['-c',"insert into auth.users values ('00000000-0000-4000-8000-000000000003','invitee@example.org',now()),('00000000-0000-4000-8000-000000000002','wrong@example.org',now())"],stdout=subprocess.DEVNULL)

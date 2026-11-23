@@ -38,3 +38,20 @@ begin
 end $$;
 revoke all on function public.hive_save_annual_feedback(uuid,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.hive_save_annual_feedback(uuid,uuid,jsonb) to service_role;
+
+-- A recovery view retains the existing owner-only feedback policy and adds
+-- the selected annual HIVE boundary. It does not grant attachment access or
+-- change feedback status, approval, or notifications.
+create function public.hive_annual_feedback_recovery(p_community uuid,p_before timestamptz default null,p_before_id uuid default null)
+returns table(feedback_id uuid,created_at timestamptz,author_name text,kind text,message text,where_in_app text,status text,has_attachments boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.is_hive_owner() or not public.hive_vintage_is_admin(p_community,2027) or public.hive_vintage_selected_area(2027,p_community) is null then raise exception 'HIVE owner access required'; end if;
+ if (p_before is null) <> (p_before_id is null) then raise exception 'Invalid feedback cursor'; end if;
+ return query select f.id,f.created_at,f.author_name,f.kind,f.message,f.where_in_app,f.status,jsonb_array_length(coalesce(f.attachments,'[]'::jsonb))>0
+ from public.app_feedback f
+ where f.community_id=p_community and f.vintage=2027 and (p_before is null or (f.created_at,f.id)<(p_before,p_before_id))
+ order by f.created_at desc,f.id desc limit 50;
+end $$;
+revoke all on function public.hive_annual_feedback_recovery(uuid,timestamptz,uuid) from public,anon,authenticated;
+grant execute on function public.hive_annual_feedback_recovery(uuid,timestamptz,uuid) to authenticated;
