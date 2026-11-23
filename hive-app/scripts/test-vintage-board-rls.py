@@ -43,6 +43,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125030000_hive_annual_queen_bee.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125040000_hive_annual_invitations.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125050000_hive_annual_invite_admin.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -412,6 +413,17 @@ try:
 
 
  run(p+['-c',"insert into auth.users values ('00000000-0000-4000-8000-000000000003','invitee@example.org',now()),('00000000-0000-4000-8000-000000000002','wrong@example.org',now())"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111','2025-07-17')"],stdout=subprocess.DEVNULL)
+ link="select hive_link_annual_packet('11111111-1111-4111-8111-111111111111',2027,'2025-07-17','https://drive.google.com/drive/folders/fixture')"
+ asuser(2,link,False)
+ assert asuser(4,link)=='87654321-0000-4000-8000-000000000001'
+ assert asuser(4,link)=='87654321-0000-4000-8000-000000000001'
+ assert asuser(4,"select count(*) from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,null,null) where meeting_id='87654321-0000-4000-8000-000000000001'")=='1'
+ asuser(4,link.replace('/fixture','/other'),False)
+ asuser(4,link.replace('drive.google.com/drive/folders/fixture','example.org/fixture'),False)
+ run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000002','11111111-1111-4111-8111-111111111111','2025-07-17')"],stdout=subprocess.DEVNULL)
+ asuser(4,link,False)
+ print('PASS: annual packet links require annual admin, a unique matching meeting and a Drive folder; retries cannot overwrite links.')
  invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"
  pending_invite=invite.replace('000000000028','000000000029').replace('invitee@example.org','pending@example.org')
  pending_token=asuser(4,pending_invite)
