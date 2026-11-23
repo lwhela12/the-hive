@@ -174,6 +174,7 @@ serve(async (req) => {
     where_in_app?: string | null;
     community_id?: string | null;
     vintage?: unknown;
+    operation_id?: unknown;
     platform?: string | null;
     attachments?: unknown;
   };
@@ -258,23 +259,28 @@ serve(async (req) => {
 
   // 1. Store it. If this fails, nothing else happens — there is no point
   //    announcing a report we did not keep.
-  const { data: stored, error: storeError } = await supabaseAdmin
-    .from('app_feedback')
-    .insert({
-      author_id: auth.userId,
-      author_name: authorName,
-      author_email: author?.email ?? null,
-      community_id: communityId,
-      ...(vintage !== null ? { vintage } : {}),
-      kind,
-      message,
-      where_in_app: whereInApp,
-      platform,
-      attachments,
-    })
-    .select('id, created_at')
-    .single();
-
+  let stored: {id:string}|null = null;
+  let storeError: unknown = null;
+  if (vintage === 2027 && payload.operation_id !== undefined) {
+    if (typeof payload.operation_id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.operation_id)) return errorResponse('Invalid feedback operation',400);
+    const record = {author_name:authorName,author_email:author?.email ?? null,community_id:communityId,vintage,kind,message,where_in_app:whereInApp,platform,attachments};
+    const result = await supabaseAdmin.rpc('hive_save_annual_feedback',{p_actor:auth.userId,p_operation:payload.operation_id,p_payload:record});
+    storeError = result.error;
+    const receipt = Array.isArray(result.data) ? result.data[0] : null;
+    if (!storeError && receipt && typeof receipt.feedback_id === 'string' && typeof receipt.created === 'boolean') {
+      stored = {id:receipt.feedback_id};
+      // The first request may still be sending or may have failed after saving.
+      // A retry must not send a second email without a delivery reconciliation.
+      if (!receipt.created) return jsonResponse({id:stored.id,stored:true,emailed:false});
+    }
+  } else {
+    const result = await supabaseAdmin.from('app_feedback').insert({
+      author_id:auth.userId,author_name:authorName,author_email:author?.email ?? null,
+      community_id:communityId,...(vintage !== null ? {vintage} : {}),kind,message,
+      where_in_app:whereInApp,platform,attachments,
+    }).select('id, created_at').single();
+    stored=result.data; storeError=result.error;
+  }
   if (storeError || !stored) {
     console.error('Could not store app feedback:', storeError);
     return errorResponse('Could not save that. Try again in a moment.', 500);

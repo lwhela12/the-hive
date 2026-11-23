@@ -8,5 +8,5 @@ const testExports={};vm.runInNewContext(code,{exports:testExports});
 const receipt=testExports.vintageFeedbackReceipt;
 for(const invalid of [null,{},[],{stored:true,emailed:true},{stored:false,id:'id',emailed:true},{stored:true,id:'',emailed:false},{stored:true,id:'id'}])assert.equal(receipt(invalid),null);
 assert.equal(receipt({stored:true,id:'id',emailed:true}).text,'Saved and sent for delivery to Nat.');
-assert.match(receipt({stored:true,id:'id',emailed:false}).text,/email hit a snag/);
+assert.match(receipt({stored:true,id:'id',emailed:false}).text,/Email delivery could not be confirmed/);
 console.log('PASS: feedback requires a saved receipt and does not claim email delivery.');
