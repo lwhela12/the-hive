@@ -8,6 +8,7 @@ import { VintageMemberRemoval } from './VintageMemberRemoval';
 import { VintageInvitations } from './VintageInvitations';
 import { VintageTreasurer } from './VintageTreasurer';
 import { VintageInterestReview } from './VintageInterestReview';
+import { VintageNewInterest } from './VintageNewInterest';
 
 type Offboarding = {user_id:string;external_status:string};
 type Member = { user_id: string; display_name: string; membership_state: string; role: string };
@@ -46,6 +47,7 @@ export function VintageAdminRoster() {
 
       </View>)}
       {current?.members && communityId && session?.user.id && <VintageTreasurer key={`treasurer:${selection}`} communityId={communityId} userId={session.user.id} members={current.members}/>}
+      {current?.members && communityId && session?.user.id && <VintageNewInterest key={`new-interest:${selection}`} communityId={communityId} userId={session.user.id}/>}
       {current?.members && communityId && session?.user.id && <VintageInterestReview key={`interest:${selection}`} communityId={communityId} userId={session.user.id}/>}
       {current?.members && communityId && session?.user.id && <VintageInvitations key={selection} communityId={communityId} userId={session.user.id}/>}
       <Text style={{ color: '#6c5a3b' }}>Automatic external-access removal is still being connected.</Text>
