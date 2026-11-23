@@ -242,7 +242,7 @@ export default function AppFeedbackScreen() {
             : incompleteUpload
             ? 'Some attachments did not upload. Your note and attachments are still here; please try again.'
             : requestStarted
-              ? 'We could not confirm whether your note was saved. Your words are still here; retry this same note safely.'
+              ? 'We could not confirm whether your note was saved. Your words are still here; retry this same note while this screen stays open.'
               : 'Your note could not be prepared. Your words are still here; please try again.'
           : 'That did not send. Your words are still here — try again in a moment.',
       });
