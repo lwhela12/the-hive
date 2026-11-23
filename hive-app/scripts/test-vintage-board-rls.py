@@ -33,6 +33,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124170000_hive_annual_events.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124180000_hive_annual_event_create.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124190000_hive_annual_availability.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124200000_hive_annual_board_activity.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -232,6 +233,10 @@ try:
  asuser(1,f"insert into hive_vintage_board_replies(post_id,parent_reply_id,author_id,content) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','{reply_id}','00000000-0000-4000-8000-000000000001','nested response')")
  asuser(1,f"insert into hive_vintage_board_replies(post_id,parent_reply_id,author_id,content) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','{reply_id}','00000000-0000-4000-8000-000000000001','wrong thread')",False)
  run(p+['-c',"delete from hive_vintage_board_replies where content='nested response'"],stdout=subprocess.DEVNULL)
+ assert int(asuser(1,"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2026) where post_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'"))>=2
+ assert asuser(2,"select count(*) from hive_vintage_board_activity('22222222-2222-4222-8222-222222222222',2026) where post_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'")=='0'
+ assert asuser(2,"select count(*) from hive_vintage_board_activity('11111111-1111-4111-8111-111111111111',2026)")=='0'
+ print('PASS: board activity follows the selected HIVE and includes replies without exposing other audiences.')
  print('PASS: new reply parents must belong to the same visible thread.')
  reply_file='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/00000000-0000-4000-8000-000000000001/reply.png'
  asuser(1,f"insert into storage.objects values ('hive-vintage-attachments','{reply_file}')")
