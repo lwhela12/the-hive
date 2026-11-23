@@ -78,19 +78,24 @@ returns table(result text, meeting_id uuid, community_id uuid, description text,
 language sql stable security definer set search_path='' as $$
  select case when a.id is null or a.archived_at is not null or a.meeting_id<>q.meeting_id or a.community_id<>q.community_id
    or (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
+   or (a.assigned_to is not null and not exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    then 'source_changed' else q.state end,
  q.meeting_id,q.community_id,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
+   and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    then a.description else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
+   and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    then a.assigned_to else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
+   and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    then a.due_date else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
+   and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    then coalesce(a.completed,false) else null end
  from hive_task_coordination.meeting_outbox q left join public.action_items a on a.id=q.source_action_id
  where q.source_action_id=p_source;

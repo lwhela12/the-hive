@@ -174,6 +174,10 @@ try:
  assert mismatch.returncode!=0
  run(p+['-c',"update action_items set assigned_to='00000000-0000-4000-8000-000000000002' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
+ run(p+['-c',f"delete from community_memberships where community_id='{community}' and user_id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
+ run(p+['-c',f"insert into community_memberships values ('{community}','00000000-0000-4000-8000-000000000002')"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
  run(p+['-c',"update action_items set description='Changed task' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed'
  asuser(2,"select * from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')",False)
