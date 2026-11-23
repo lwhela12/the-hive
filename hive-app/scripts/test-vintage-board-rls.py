@@ -54,6 +54,8 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125130000_hive_board_notice_fanout.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125140000_hive_board_notice_producer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125150000_hive_notice_delivery_fence.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create table public.waitlist(id uuid primary key,name text,email text,message text,created_at timestamptz,interested_in text,interest_slugs text[],status text)"],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125160000_hive_interest_review.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
  run(p+['-c',setup],stdout=subprocess.DEVNULL)
  def asuser(i,sql,ok=True):
@@ -477,6 +479,16 @@ try:
  assert asuser(4,treasurer)=='t'
  assert asuser(4,"select coalesce(hive_annual_treasurer('11111111-1111-4111-8111-111111111111',2027)::text,'none')")=='none'
  print('PASS: treasurer assignment is annual-admin scoped, conflict-aware, and replay safe.')
+ run(p+['-c',"insert into waitlist(id,name,email,created_at,interested_in,interest_slugs,status) select ('98765432-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'Fixture',i||'@example.invalid',now(),'default',array['default'],'new' from generate_series(1,25) i; insert into waitlist values ('98765432-0000-4000-8000-000000000099','Tech','tech@example.invalid',null,now(),'tech',array['tech'],'new'),('98765432-0000-4000-8000-000000000098','Done','done@example.invalid',null,now(),'default',array['default'],'joined')"],stdout=subprocess.DEVNULL)
+ interest="select * from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null)"
+ asuser(2,interest,False)
+ assert asuser(4,"select count(*) from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null)")=='20'
+ assert asuser(4,"select count(*) from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null) where email='tech@example.invalid' or email='done@example.invalid'")=='0'
+ cursor=asuser(4,"select first_recorded_at||'|'||interest_id from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null) offset 19 limit 1")
+ when,last=cursor.split('|')
+ assert asuser(4,f"select count(*) from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,'{when}','{last}')")=='5'
+ asuser(4,"select * from hive_annual_interest_page('11111111-1111-4111-8111-111111111111',2027,now(),null)",False)
+ print('PASS: existing interest review is annual-admin scoped, matches the selected HIVE and pages without classifying vintages.')
  invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"
  pending_invite=invite.replace('000000000028','000000000029').replace('invitee@example.org','pending@example.org')
  pending_token=asuser(4,pending_invite)
