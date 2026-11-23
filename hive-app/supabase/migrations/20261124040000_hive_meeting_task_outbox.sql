@@ -18,7 +18,7 @@ create table hive_task_coordination.meeting_outbox (
  meeting_id uuid not null references hive_task_coordination.meeting_pilots(meeting_id),
  community_id uuid not null references public.communities(id),
  state text not null check(state in ('queued','owner_unresolved','confirmed')),
- source_description text not null, source_owner uuid, source_due date, source_completed boolean not null, source_summary text not null,
+ source_description text not null, source_owner uuid, source_due date, source_completed boolean not null, source_summary text not null, source_actions jsonb not null,
  canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'),
  created_at timestamptz not null default clock_timestamp(),
  check ((state='confirmed')=(canonical_task_id is not null))
@@ -28,11 +28,20 @@ alter table hive_task_coordination.meeting_pilots enable row level security;
 alter table hive_task_coordination.meeting_outbox enable row level security;
 revoke all on hive_task_coordination.meeting_pilots,hive_task_coordination.meeting_outbox from public,anon,authenticated,service_role;
 
+-- A single statement captures the complete relevant action set. The candidate
+-- compares against it again, including additions and removals.
+create function hive_task_coordination.pilot_action_snapshot(p_meeting uuid,p_community uuid) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',a.id,'meeting_id',a.meeting_id,'community_id',a.community_id,'description',a.description,'assigned_to',a.assigned_to,'due_date',a.due_date,'completed',coalesce(a.completed,false)) order by a.id),'[]'::jsonb)
+ from public.action_items a where a.meeting_id=p_meeting and a.community_id=p_community and a.archived_at is null;
+$$;
+revoke all on function hive_task_coordination.pilot_action_snapshot(uuid,uuid) from public,anon,authenticated,service_role;
+
 -- Only an explicitly configured meeting's already-existing, active action
 -- items can be queued. Unassigned items are held for a decision, never guessed.
 create function hive_task_coordination.queue_meeting_items(p_meeting uuid) returns integer
 language plpgsql security definer set search_path='' as $$
-declare n integer; pilot_community uuid; summary_text text; summary_json jsonb; active_descriptions text[]; reviewed_descriptions text[];
+declare n integer; pilot_community uuid; summary_text text; summary_json jsonb; action_snapshot jsonb; active_descriptions text[]; reviewed_descriptions text[];
 begin
  select community_id into pilot_community from hive_task_coordination.meeting_pilots where meeting_id=p_meeting;
  if pilot_community is null or not exists(select 1 from public.meetings where id=p_meeting and community_id=pilot_community) then raise exception 'Pilot meeting is not configured'; end if;
@@ -40,15 +49,16 @@ begin
   select summary::text,summary::jsonb into summary_text,summary_json from public.meetings where id=p_meeting and community_id=pilot_community and processing_status='complete';
  exception when invalid_text_representation then raise exception 'Meeting summary is not reviewable'; end;
  if summary_json is null or summary_json->>'import_status' is distinct from 'applied' or jsonb_typeof(summary_json->'action_items') is distinct from 'array' then raise exception 'Meeting has not been applied'; end if;
- select coalesce(array_agg(btrim(description) order by btrim(description)),array[]::text[]) into active_descriptions
- from public.action_items where meeting_id=p_meeting and community_id=pilot_community and archived_at is null;
+ action_snapshot:=hive_task_coordination.pilot_action_snapshot(p_meeting,pilot_community);
+ select coalesce(array_agg(btrim(a.description) order by btrim(a.description)),array[]::text[]) into active_descriptions
+ from jsonb_to_recordset(action_snapshot) as a(description text);
  select coalesce(array_agg(btrim(x->>'description') order by btrim(x->>'description')),array[]::text[]) into reviewed_descriptions
  from jsonb_array_elements(summary_json->'action_items') x;
  if active_descriptions is distinct from reviewed_descriptions then raise exception 'Meeting actions do not match reviewed summary'; end if;
  if exists(select 1 from unnest(reviewed_descriptions) d group by d having count(*)>1) then raise exception 'Duplicate action descriptions require review'; end if;
  if exists (
    select 1 from jsonb_array_elements(summary_json->'action_items') x
-   join public.action_items a on a.meeting_id=p_meeting and a.community_id=pilot_community and a.archived_at is null and btrim(a.description)=btrim(x->>'description')
+   join jsonb_to_recordset(action_snapshot) as a(id uuid,description text,assigned_to uuid,due_date date) on btrim(a.description)=btrim(x->>'description')
    left join public.profiles owner on owner.id=a.assigned_to
    where coalesce(a.due_date::text,'') is distinct from coalesce(nullif(btrim(x->>'due_date'),''),'')
       or (a.assigned_to is not null and (
@@ -60,9 +70,9 @@ begin
         )
       ))
  ) then raise exception 'Meeting action date or owner requires review'; end if;
- insert into hive_task_coordination.meeting_outbox(source_action_id,meeting_id,community_id,state,source_description,source_owner,source_due,source_completed,source_summary)
- select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,coalesce(completed,false),summary_text
- from public.action_items where meeting_id=p_meeting and community_id=pilot_community and archived_at is null
+ insert into hive_task_coordination.meeting_outbox(source_action_id,meeting_id,community_id,state,source_description,source_owner,source_due,source_completed,source_summary,source_actions)
+ select id,meeting_id,community_id,case when assigned_to is null then 'owner_unresolved' else 'queued' end,description,assigned_to,due_date,completed,summary_text,action_snapshot
+ from jsonb_to_recordset(action_snapshot) as a(id uuid,meeting_id uuid,community_id uuid,description text,assigned_to uuid,due_date date,completed boolean)
  on conflict(source_action_id) do nothing;
  get diagnostics n=row_count;return n;
 end $$;
@@ -80,27 +90,32 @@ language sql stable security definer set search_path='' as $$
    or (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    or (a.assigned_to is not null and not exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    or not exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   or hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is distinct from q.source_actions
    then 'source_changed' else q.state end,
  q.meeting_id,q.community_id,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.description else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.assigned_to else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.due_date else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then coalesce(a.completed,false) else null end
  from hive_task_coordination.meeting_outbox q left join public.action_items a on a.id=q.source_action_id
  where q.source_action_id=p_source;

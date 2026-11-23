@@ -185,6 +185,11 @@ try:
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed'
  run(p+['-c',f"update meetings set processing_status='complete' where id='{pilot}'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
+ # A new, unreviewed sibling action invalidates every candidate from the snapshot.
+ run(p+['-c',f"insert into action_items(id,meeting_id,community_id,description) values ('99999999-0000-4000-8000-000000000004','{pilot}','{community}','Unreviewed action')"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
+ run(p+['-c',"delete from action_items where id='99999999-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
  run(p+['-c',"update action_items set description='Changed task' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed'
  asuser(2,"select * from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')",False)
