@@ -1068,6 +1068,14 @@ try:
  assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where reply_id='abcdabcd-0000-4000-8000-000000000095' and recipient='00000000-0000-4000-8000-000000000004'"],capture_output=True,text=True).stdout.strip()=='1'
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
  assert service_check(fanout)=='0'
+ # A fresh post while opted out must not be captured; re-enabling applies only to future activity.
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-00000000ab01','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Opted out fixture','Fixture')")
+ assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where post_id='abcdabcd-0000-4000-8000-00000000ab01' and recipient='00000000-0000-4000-8000-000000000003' and channel='email'"],capture_output=True,text=True).stdout.strip()=='0'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-00000000ab02','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Opted in fixture','Fixture')")
+ assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where post_id='abcdabcd-0000-4000-8000-00000000ab02' and recipient='00000000-0000-4000-8000-000000000003' and channel='email'"],capture_output=True,text=True).stdout.strip()=='1'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
+ print('PASS: fresh board posts respect opt-out and later opt-in at automatic capture.')
  print('PASS: trusted board fanout honors preferences and does not duplicate queued notices.')
 
  if os.environ.get('HIVE_POSTGREST_BIN') and os.environ.get('HIVE_LOVE_BROWSER')=='1':
