@@ -42,7 +42,7 @@ try:
   key=post+'/00000000-0000-4000-8000-000000000004/aaaaaaaa-eeee-4eee-8eee-eeeeeeeeeeee'
   sql("insert into storage.objects(bucket_id,name) values ('hive-vintage-attachments','"+key+"')")
   try:
-   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-file-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),post],check=True)
+   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-file-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),post,token('00000000-0000-4000-8000-000000000002')],check=True)
    count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-At','-c',"select count(*) from hive_vintage_files where object_key='"+key+"'"],capture_output=True,text=True,check=True).stdout.strip()
    assert count=='1',count
   finally:
