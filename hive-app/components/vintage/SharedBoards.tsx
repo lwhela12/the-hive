@@ -9,6 +9,7 @@ import { EditButton } from '../ui/EditButton';
 import { Avatar } from '../ui/Avatar';
 import { VintageFiles, VintageReplyFiles } from './VintageFiles';
 import { orderVintageReplies } from '../../lib/vintageReplyOrder';
+import {claimBoardWrite,clearBoardWrite} from '../../lib/vintageBoardWriteStorage';
 import { VintageLoveWeek } from './VintageLoveWeek';
 
 type PendingWrite={id:string;kind:'post'|'reply';postId:string|null;parentId:string|null;title:string;content:string;audience:VintageAudience};
@@ -55,6 +56,8 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
   const [content, setContent] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [audience, setAudience] = useState<VintageAudience>('both');
+  const draftSnapshot=useRef({compose,title,content,audience,replyTo,postId:post?.id??null});
+  draftSnapshot.current={compose,title,content,audience,replyTo,postId:post?.id??null};
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
@@ -107,16 +110,16 @@ export function SharedBoards({ vintage, area, initialBoard, initialPostId, initi
     const operation:PendingWrite=retry ?? {id:Crypto.randomUUID(),kind:post?'reply':'post',postId:post?.id??null,parentId:replyTo,title:title.trim(),content:content.trim(),audience};
     setBusy(true); setSaving(true); setError(''); setLoadFailed(false); setNotice('');
     try {
-      await AsyncStorage.setItem(writeKey,JSON.stringify(operation));setPendingWrite(operation);
+      const claim=await claimBoardWrite(writeKey,operation);setPendingWrite(claim.previous);if(!claim.claimed){setError('Retry the earlier post or reply first.');return}
       if(operation.kind==='reply') {
         if(!operation.postId)throw Error('Reply not confirmed.');
         const reply=await createVintageReply(context(key),operation.postId,operation.content,operation.parentId,operation.id);
-        await AsyncStorage.removeItem(writeKey);setPendingWrite(null);
+        if(!await clearBoardWrite(writeKey,operation))throw Error('Pending write changed');setPendingWrite(null);
         if(post?.id===operation.postId)setReplies(old=>old.some(item=>item.id===reply.id)?old:[...old,reply]);
-        setReplyTo(null);setContent('');setNotice('Reply posted.');
+        if(draftSnapshot.current.postId===operation.postId&&draftSnapshot.current.replyTo===operation.parentId&&draftSnapshot.current.content.trim()===operation.content){setReplyTo(null);setContent('')}setNotice('Reply posted.');
       } else {
         await createVintagePost(context(key),{title:operation.title,content:operation.content,audience:operation.audience},operation.id);
-        await AsyncStorage.removeItem(writeKey);setPendingWrite(null);setTitle('');setContent('');setCompose(false);setRetry(value=>value+1);setNotice('Post shared.');
+        if(!await clearBoardWrite(writeKey,operation))throw Error('Pending write changed');setPendingWrite(null);if(draftSnapshot.current.compose&&draftSnapshot.current.title.trim()===operation.title&&draftSnapshot.current.content.trim()===operation.content&&draftSnapshot.current.audience===operation.audience){setTitle('');setContent('');setCompose(false)}setRetry(value=>value+1);setNotice('Post shared.');
       }
     } catch {setError('Could not confirm the post or reply. Retry the earlier item to avoid duplicates.');}
     finally {setBusy(false);setSaving(false);}
