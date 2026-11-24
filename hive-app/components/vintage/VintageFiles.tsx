@@ -7,6 +7,14 @@ import {claimFileAttempt,clearFileAttempt} from '../../lib/vintageFileStorage';
 import { listVintageFiles, registerVintageFile, signVintageFile, uploadVintageFile, prepareVintageFile, type VintageBoardContext, type VintageFile } from '../../lib/vintageBoards';
 
 type Pending = Omit<VintageFile, 'id' | 'created_at'>;
+function validPending(value: unknown, postId:string, userId:string): value is Pending {
+ if (!value || typeof value !== 'object') return false;
+ const v=value as Record<string,unknown>, prefix=`${postId}/${userId}/`;
+ return v.post_id===postId && v.uploader_id===userId && v.reply_id===null &&
+  typeof v.object_key==='string' && v.object_key.startsWith(prefix) &&
+  v.object_key.slice(prefix.length).length>0 && !v.object_key.slice(prefix.length).includes('/') &&
+  typeof v.filename==='string' && !!v.filename.trim() && v.filename.length<=255;
+}
 export function VintageFiles({ context, postId, onBusyChange }: { context: VintageBoardContext; postId: string; onBusyChange: (busy: boolean) => void }) {
   const { session } = useAuth();
   const recoveryKey = `hive-vintage-file:${session?.user.id ?? 'none'}:${context.vintage}:${context.area}:${postId}`;
@@ -30,16 +38,14 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
       if (!active || !raw) return;
       try {
         const value = JSON.parse(raw) as Pending;
-        if (value.post_id === postId && value.uploader_id === session.user.id &&
-            typeof value.object_key === 'string' && value.object_key.startsWith(`${postId}/${session.user.id}/`) &&
-            typeof value.filename === 'string') {
-          setPending(value); setError('An uploaded file is waiting to be added.');
-        }
-      } catch { /* A corrupt recovery entry cannot authorize a write. */ }
+        if (!validPending(value,postId,session.user.id)) throw Error('Invalid recovery record');
+        setPending(value); setError('A file is waiting to be confirmed.');
+      } catch { setError('Could not read the pending file on this device. Reopen the thread to try again.'); }
     }).catch(() => { if (active) setError('Could not check for a pending file.'); }).finally(() => { if (active) setRecovering(false); });
     return () => { active = false; };
   }, [recoveryKey, postId, session?.user.id]);
   async function save(record: Pending) {
+    if (!session?.user.id || !validPending(record,postId,session.user.id)) throw Error('Invalid recovery record');
     const saved = await registerVintageFile(record);
     setFiles(old => old.some(item => item.id === saved.id) ? old : [...old, saved]);
     if (!await clearFileAttempt(recoveryKey, record.object_key)) throw Error('Another file is pending.');
@@ -58,7 +64,7 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
         // Persist the identity before uploading, including when its response is lost.
         if (!await claimFileAttempt(recoveryKey, record)) {
           const previous = await AsyncStorage.getItem(recoveryKey);
-          if (previous) { const value = JSON.parse(previous) as Pending; setPending(value); }
+          if (previous) { const value:unknown = JSON.parse(previous); if (!session?.user.id || !validPending(value,postId,session.user.id)) throw Error('Invalid recovery record'); setPending(value); }
           setError('Another file is waiting to be added. Retry it first.');
           return;
         }
