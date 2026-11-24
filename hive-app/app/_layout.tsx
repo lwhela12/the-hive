@@ -484,6 +484,7 @@ function RootLayoutInner() {
   // Guard same-user duplicate loads while still allowing account switches to win.
   const initializingRef = useRef(false);
   const initializingUserIdRef = useRef<string | null>(null);
+  const membershipLoadGenerationRef = useRef(0);
 
   // Which user's data is currently loaded — lets the auth listener tell a
   // routine token refresh apart from a real sign-in (see onAuthStateChange).
@@ -497,10 +498,11 @@ function RootLayoutInner() {
     if (initializingRef.current && initializingUserIdRef.current === userId) return;
     initializingRef.current = true;
     initializingUserIdRef.current = userId;
+    const generation = ++membershipLoadGenerationRef.current;
     // A fresh attempt takes the "could not reach the hive" screen back down —
     // signing in again counts as a retry, not only the button.
     setStartupFailure(null);
-    const isCurrentLoad = () => initializingUserIdRef.current === userId;
+    const isCurrentLoad = () => initializingUserIdRef.current === userId && membershipLoadGenerationRef.current === generation;
     try {
     // Fetch profile AND all memberships (with community data) in parallel
     // This reduces 4-5 sequential calls to just 1 parallel batch.
@@ -744,6 +746,7 @@ function RootLayoutInner() {
         setCommunityRole(null);
         initializeUserData(session.user.id, session.user);
       } else {
+        membershipLoadGenerationRef.current++;
         initializingUserIdRef.current = null;
         initializingRef.current = false;
         if (event === 'SIGNED_OUT') {
