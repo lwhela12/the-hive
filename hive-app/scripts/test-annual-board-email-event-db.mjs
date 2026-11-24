@@ -1,0 +1,21 @@
+// Run only by the disposable PostgreSQL suite; no provider or network calls.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';
+import {handleAnnualBoardEmailEvent} from '../supabase/functions/_shared/annualBoardEmailEvent.mjs';
+const require=createRequire(import.meta.url),root=process.env.HIVE_RESEND_FIXTURE_MODULE||'/Users/thenateffect/.npm/_npx/0187817f0a76000f/node_modules/resend';
+const {Resend}=require(root),{Webhook}=require(require.resolve('standardwebhooks',{paths:[root]}));
+const [psql,socket,id]=process.argv.slice(2),uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+if(!psql||!socket||!uuid.test(id??''))throw Error('Disposable fixture arguments required');
+const receipt='ffffffff-ffff-4fff-8fff-ffffffffffff',secret='whsec_'+Buffer.from('0123456789abcdef0123456789abcdef').toString('base64'),sdk=new Resend('fixture');
+const query=sql=>execFileSync(psql,['-X','-h',socket,'-d','postgres','-v','ON_ERROR_STOP=1','-At','-c',`set role service_role; ${sql}`],{encoding:'utf8'}).trim().split('\n').at(-1);
+const verify=(payload,headers)=>sdk.webhooks.verify({payload,headers,webhookSecret:secret});
+const record=async(notice,email)=>{if(!uuid.test(notice)||!uuid.test(email))throw Error('invalid');return query(`select hive_record_verified_board_email_sent('${notice}','${email}')`)};
+const body=JSON.stringify({type:'email.sent',data:{email_id:receipt,tags:{hive_notice_id:id}}});
+const signed=(text)=>{const time=new Date(),mid='msg_fixture',signature=new Webhook(secret).sign(mid,time,text);return new Request('https://fixture.invalid/',{method:'POST',headers:{'svix-id':mid,'svix-timestamp':String(Math.floor(time.getTime()/1000)),'svix-signature':signature},body:text})};
+let original=signed(body);let response=await handleAnnualBoardEmailEvent(new Request(original.url,{method:'POST',headers:original.headers,body:body+' '}),{verify,record});assert.equal(response.status,400);
+assert.equal(query(`select hive_claim_board_notice('${id}','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')`),'sending');
+response=await handleAnnualBoardEmailEvent(signed(body),{verify,record});assert.equal(response.status,200);
+response=await handleAnnualBoardEmailEvent(signed(body),{verify,record});assert.equal(response.status,200);
+assert.equal(query(`select hive_claim_board_notice('${id}','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')`),'accepted');
+console.log('PASS: signed email event recovers one uncertain local notice; forged event changes nothing.');
