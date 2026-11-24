@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { HiveTask } from '../../lib/hiveTaskView';
+import {claimTaskAttempt,clearTaskAttempt} from '../../lib/vintageTaskStorage';
 
 type Status = HiveTask['status'];
 type Command = { kind:'status'; value:Status; revision:string; operationId:string };
@@ -33,11 +34,11 @@ export function TaskDetail({task,storageScope,changeStatus,onBack,onRefresh}: {t
     const command=pending.current ?? {kind:'status' as const,value,revision:task.revision,operationId:Crypto.randomUUID()};
     setBusy(true);setMessage('');
     try {
-      await AsyncStorage.setItem(storageKey,JSON.stringify(command));
+      if(!await claimTaskAttempt(storageKey,command)){setMessage('Another update is pending on this device. Refresh to recover it.');return;}
       pending.current=command;
       const result=await changeStatus(task.taskId,command);
-      if(result.kind==='confirmed') {await AsyncStorage.removeItem(storageKey);pending.current=null;onRefresh();}
-      else if(result.kind==='conflict') {await AsyncStorage.removeItem(storageKey);pending.current=null;setMessage('This task changed. Refresh to see the latest version.');}
+      if(result.kind==='confirmed') {if(!await clearTaskAttempt(storageKey,command.operationId))throw Error('Pending update changed');pending.current=null;onRefresh();}
+      else if(result.kind==='conflict') {if(!await clearTaskAttempt(storageKey,command.operationId))throw Error('Pending update changed');pending.current=null;setMessage('This task changed. Refresh to see the latest version.');}
       else setMessage('Could not confirm the change. Retry to check it.');
     } catch {setMessage(pending.current ? 'Could not confirm the change. Retry to check it.' : 'Could not prepare the update. Please try again.');}
     finally {setBusy(false);}
