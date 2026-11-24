@@ -9,5 +9,7 @@ const js=ts.transpileModule(fs.readFileSync('lib/vintageMeetingNewsStorage.ts','
  const c={id:'c',expected:1,content:'second revised'};assert.equal((await api.claimMeetingNews('pending','draft',c)).claimed,true);assert.equal(await api.conflictMeetingNews('pending','draft',c),true);assert.equal(data.get('draft'),'second revised');
  const d={id:'d',expected:2,content:'final'};await api.claimMeetingNews('pending','draft',d);data.set('draft','another draft');assert.equal(await api.clearMeetingNews('pending','draft',d,'unsaved'),false);assert.equal(data.get('draft'),'another draft');assert.equal(data.has('pending'),true);
  fail=true;await assert.rejects(api.claimMeetingNews('pending','draft',d));fail=false;assert.equal(data.has('pending'),true);
+ data.clear();const e={id:'e',expected:0,content:'earlier update'};await api.claimMeetingNews('pending','draft',e);assert.equal(await api.conflictMeetingNews('pending','draft',e,'second tab draft'),true);assert.equal(data.get('draft'),'second tab draft');assert.equal(data.get('draft:earlier'),'earlier update');assert.equal(data.has('pending'),false);
+ const f={id:'f',expected:1,content:'earlier update'};await api.claimMeetingNews('pending','draft',f);assert.equal(await api.clearMeetingNews('pending','draft',f),true);assert.equal(data.get('draft'),'second tab draft');assert.equal(data.has('draft:earlier'),false);
  console.log('PASS: concurrent meeting-news attempts preserve the earlier retry and unsaved drafts.');
 })().catch(e=>{console.error(e);process.exitCode=1});
