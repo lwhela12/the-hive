@@ -919,9 +919,12 @@ try:
  assert service_check(f"select hive_begin_board_notice_send('{uncertain_id}','{lease}')")=='started'
  assert service_check(f"select hive_mark_board_notice_uncertain('{uncertain_id}','{lease}')")=='uncertain'
  assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{other_lease}')")=='uncertain'
+ asuser(3,"select * from hive_board_notice_recovery_queue(null,50)",False)
+ assert service_check(f"select count(*) from hive_board_notice_recovery_queue(null,50) where notice_id='{uncertain_id}'")=='1'
  event=f"select hive_record_verified_board_email_sent('{uncertain_id}','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')"
  asuser(3,event,False)
  assert service_check(event)=='accepted'
+ assert service_check(f"select count(*) from hive_board_notice_recovery_queue(null,50) where notice_id='{uncertain_id}'")=='0'
  assert service_check(event)=='accepted'
  assert service_check(event.replace('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','ffffffff-ffff-4fff-8fff-ffffffffffff'))=='receipt_conflict'
  assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{other_lease}')")=='accepted'
@@ -950,7 +953,9 @@ try:
  assert service_check(f"select count(*) from hive_board_notice_candidate('{race_id}')")=='0'
  run(p+['-c',f"update hive_private.hive_board_notice_outbox set lease_until=now()-interval '1 second' where id='{race_id}'"],stdout=subprocess.DEVNULL)
  assert service_check(f"select hive_claim_board_notice('{race_id}','{winning}')")=='sending'
+ assert service_check(f"select count(*) from hive_board_notice_recovery_queue(null,50) where notice_id='{race_id}'")=='1'
  run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-board-email-event-db.mjs',b/'psql',sock,race_id])
+ assert service_check(f"select count(*) from hive_board_notice_recovery_queue(null,50) where notice_id='{race_id}'")=='0'
  asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000085','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','End-to-end fixture','Fixture')")
  integrated_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000085',null)")
  run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-board-delivery-db.mjs',b/'psql',sock,integrated_id])

@@ -113,3 +113,19 @@ begin
 end $$;
 revoke all on function public.hive_record_verified_board_email_sent(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_record_verified_board_email_sent(uuid,uuid) to service_role;
+
+-- List only unresolved attempts for a trusted recovery process. This is not
+-- authority to resend, nor does it expose recipients, addresses or content.
+create function public.hive_board_notice_recovery_queue(p_after uuid default null,p_limit integer default 50)
+returns table(notice_id uuid,channel text,delivery_state text,created_at timestamptz,lease_until timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'Invalid page size';end if;
+ return query select q.id,q.channel,q.delivery_state,q.created_at,q.lease_until
+ from hive_private.hive_board_notice_outbox q
+ where (q.delivery_state='uncertain' or (q.delivery_state='sending' and q.lease_until<=statement_timestamp()))
+ and (p_after is null or q.id>p_after)
+ order by q.id limit p_limit;
+end $$;
+revoke all on function public.hive_board_notice_recovery_queue(uuid,integer) from public,anon,authenticated,service_role;
+grant execute on function public.hive_board_notice_recovery_queue(uuid,integer) to service_role;
