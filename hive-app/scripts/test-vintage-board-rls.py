@@ -898,6 +898,8 @@ try:
  asuser(3,f"select * from hive_claim_board_email_batch('{lease}',25)",False)
  batch=run(p+['-At','-c',f"begin; update hive_private.hive_board_notice_outbox set delivery_state='canceled' where id<>'{fresh}'; set local role service_role; select count(*) from hive_claim_board_email_batch('{lease}',25) where notice_id='{fresh}'; select count(*) from hive_claim_board_email_batch('{other_lease}',25); select hive_claim_board_notice('{fresh}','{lease}'); rollback"],capture_output=True,text=True).stdout.splitlines()
  assert [x for x in batch if x in ('0','1','acquired')]==['1','0','acquired'],batch
+ stale_first=run(p+['-At','-c',f"begin; update hive_private.hive_board_notice_outbox set delivery_state='canceled' where id not in ('{fresh}','{stale}'); update hive_private.hive_board_notice_outbox set delivery_state='queued' where id='{stale}'; set local role service_role; select count(*) from hive_claim_board_email_batch('{lease}',1) where notice_id='{fresh}'; reset role; select delivery_state from hive_private.hive_board_notice_outbox where id='{stale}'; rollback"],capture_output=True,text=True).stdout.splitlines()
+ assert [x for x in stale_first if x in ('0','1','canceled')]==['1','canceled'],stale_first
  claim=f"select hive_claim_board_notice('{fresh}','{lease}')"
  asuser(3,claim,False)
  assert service_check(claim)=='acquired'
