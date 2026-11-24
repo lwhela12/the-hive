@@ -5,6 +5,7 @@ returns table(invite_id uuid,token uuid,email text,expires_at timestamptz,previe
 language plpgsql stable security definer set search_path='' as $$
 begin
  if not public.hive_vintage_is_admin(p_community,p_vintage) then raise exception 'Annual admin required';end if;
+ if to_regprocedure('hive_private.hive_invitation_setup_ready()') is null then raise exception '2027 invitation setup incomplete';end if;
  return query select i.operation_id,case when i.accepted_at is null and i.cancelled_at is null then i.token else null::uuid end,i.email,i.expires_at,i.preview,i.accepted_at,i.cancelled_at,i.created_at,
   exists(select 1 from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_interest_submissions s on s.id=l.interest_id where l.invite_token=i.token and (s.decision<>'approved_for_invite' or s.decision_version<>l.decision_version))
  from hive_private.hive_annual_invites i where i.community_id=p_community and i.vintage=p_vintage order by i.created_at desc,i.token desc limit 200;

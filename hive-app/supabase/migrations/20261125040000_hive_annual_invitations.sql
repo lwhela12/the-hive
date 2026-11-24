@@ -30,6 +30,7 @@ returns table(community_id uuid,vintage integer,access_starts timestamptz,previe
 declare invite hive_private.hive_annual_invites%rowtype;user_email text;member public.hive_vintage_memberships%rowtype;year_start timestamptz;year_end timestamptz;
 begin
  if auth.uid() is null or p_token is null then raise exception 'Invitation unavailable';end if;
+ if to_regprocedure('hive_private.hive_invitation_setup_ready()') is null then raise exception '2027 invitation setup incomplete';end if;
  select lower(btrim(u.email)) into user_email from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null;
  if user_email is null then raise exception 'Verified email required';end if;
  select * into invite from hive_private.hive_annual_invites where token=p_token for update;
@@ -64,7 +65,9 @@ grant execute on function public.hive_accept_annual_invite(uuid) to authenticate
 -- address. Only the server's service role can call this; it reveals no token.
 create function public.hive_annual_invite_matches(p_token uuid,p_email text)
 returns boolean language sql stable security definer set search_path='' as $$
- select exists(select 1 from hive_private.hive_annual_invites i where i.token=p_token and i.email=lower(btrim(p_email)) and i.vintage=2027 and i.cancelled_at is null and i.accepted_at is null and i.expires_at>now());
+ -- The later interest-approval migration installs the real matcher. A partial
+ -- 2027 migration must not issue codes while that fence is unavailable.
+ select false;
 $$;
 revoke all on function public.hive_annual_invite_matches(uuid,text) from public,anon,authenticated;
 grant execute on function public.hive_annual_invite_matches(uuid,text) to service_role;

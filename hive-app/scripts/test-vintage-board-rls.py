@@ -43,6 +43,8 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125030000_hive_annual_queen_bee.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125040000_hive_annual_invitations.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125050000_hive_annual_invite_admin.sql'],stdout=subprocess.DEVNULL)
+ early_accept=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_accept_annual_invite('aaaaaaaa-0000-4000-8000-000000000001')"],capture_output=True,text=True)
+ assert early_accept.returncode!=0 and '2027 invitation setup incomplete' in early_accept.stderr
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
@@ -59,6 +61,10 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125170000_hive_interest_decisions.sql'],stdout=subprocess.DEVNULL)
  run(p+['-c',"create function public.hive_creed() returns text language sql stable as $$select 'fixture creed'::text$$"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125180000_hive_annual_creed_gate.sql'],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',"set role service_role; select hive_annual_invite_matches('aaaaaaaa-0000-4000-8000-000000000001','fixture@example.invalid')"],capture_output=True,text=True).stdout.splitlines()[-1]=='f'
+ incomplete=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_annual_invitation_creed('aaaaaaaa-0000-4000-8000-000000000001')"],capture_output=True,text=True)
+ assert incomplete.returncode!=0 and '2027 invitation setup incomplete' in incomplete.stderr
+ print('PASS: an interrupted annual migration fails closed before issuing codes or showing the invitation creed.')
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125190000_hive_annual_interest_intake.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125200000_hive_new_interest_decisions.sql'],stdout=subprocess.DEVNULL)
  setup="""insert into communities values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'); insert into profiles(id,name) select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, 'Member '||i from generate_series(1,4) i; insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2026,10),('22222222-2222-4222-8222-222222222222',2026,null); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000002',2026,'active','2026-01-01 08:00+00','2027-01-01 08:00+00'),('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003',2026,'revoked','2026-01-01 08:00+00','2027-01-01 08:00+00');insert into hive_vintage_board_groups values (2026,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');insert into hive_vintage_boards(id,vintage,board_key) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2026,'help');"""
@@ -642,6 +648,10 @@ try:
  assert asuser(4,interest_invite)==interest_token
  assert service_check(f"select hive_annual_invite_matches('{interest_token}','new@example.invalid')")=='t'
  assert asuser(4,f"select approval_changed from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027) where token='{interest_token}'")=='f'
+ partial=run(p+['-tAc',f"begin; drop function hive_private.hive_invitation_setup_ready(); set role service_role; select hive_annual_invite_matches('{interest_token}','new@example.invalid'); rollback"],capture_output=True,text=True).stdout.splitlines()
+ assert 'f' in partial
+ partial_list=subprocess.run(p+['-c',"begin; drop function hive_private.hive_invitation_setup_ready(); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027)"],capture_output=True,text=True)
+ assert partial_list.returncode!=0 and '2027 invitation setup incomplete' in partial_list.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_invites i on i.token=l.invite_token where l.interest_id='{annual_interest}' and i.email='new@example.invalid' and l.decision_version=1"],capture_output=True,text=True).stdout.strip()=='1'
  run(p+['-c',f"begin; update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'; rollback"],stdout=subprocess.DEVNULL)
  asuser(4,interest_invite.replace('000000000098','000000000099'),False)

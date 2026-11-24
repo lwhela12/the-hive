@@ -96,6 +96,10 @@ for each row execute function hive_private.hive_fence_interest_invitation_accept
 -- longer current. The acceptance trigger remains the transactional fence.
 create or replace function public.hive_annual_invite_matches(p_token uuid,p_email text)
 returns boolean language sql stable security definer set search_path='' as $$
- select exists(select 1 from hive_private.hive_annual_invites i where i.token=p_token and i.email=lower(btrim(p_email)) and i.vintage=2027 and i.cancelled_at is null and i.accepted_at is null and i.expires_at>now()
+ select to_regprocedure('hive_private.hive_invitation_setup_ready()') is not null and exists(select 1 from hive_private.hive_annual_invites i where i.token=p_token and i.email=lower(btrim(p_email)) and i.vintage=2027 and i.cancelled_at is null and i.accepted_at is null and i.expires_at>now()
   and not exists(select 1 from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_interest_submissions s on s.id=l.interest_id where l.invite_token=i.token and (s.decision<>'approved_for_invite' or s.decision_version<>l.decision_version)));
 $$;
+
+-- This marker is created last; partial installation remains unavailable.
+create function hive_private.hive_invitation_setup_ready() returns boolean language sql immutable set search_path='' as $$select true$$;
+revoke all on function hive_private.hive_invitation_setup_ready() from public,anon,authenticated,service_role;

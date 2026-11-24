@@ -13,6 +13,7 @@ returns table(creed_text text,creed_hash text) language plpgsql stable security 
 declare invite hive_private.hive_annual_invites%rowtype;email text;content text;prior hive_private.hive_annual_creed_acceptances%rowtype;
 begin
  if auth.uid() is null or p_token is null then raise exception 'Invitation unavailable';end if;
+ if to_regprocedure('hive_private.hive_invitation_setup_ready()') is null then raise exception '2027 invitation setup incomplete';end if;
  select lower(btrim(u.email)) into email from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null;
  select * into invite from hive_private.hive_annual_invites where token=p_token;
  if email is null or not found or invite.email<>email or invite.cancelled_at is not null or invite.vintage<>2027 or (invite.accepted_by is not null and invite.accepted_by<>auth.uid()) or (invite.accepted_by is null and invite.expires_at<=now()) then raise exception 'Invitation unavailable';end if;
