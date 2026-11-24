@@ -1,4 +1,4 @@
-import {withSupabase} from 'npm:@supabase/server@1';
+import {withSupabase} from 'npm:@supabase/server@1.9.2';
 import {createAnnualBoardRepository} from '../_shared/annualBoardRepository.mjs';
 import {createVerifiedEmailResolver} from '../_shared/annualVerifiedEmail.mjs';
 import {createResendBoardProvider} from '../_shared/annualResendBoardProvider.mjs';
