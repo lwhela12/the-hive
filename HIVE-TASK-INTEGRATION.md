@@ -385,3 +385,5 @@ Invitation local API recovery: an isolated browser created a synthetic invitatio
 ### Invitation acceptance and access refresh (local verification)
 
 An isolated browser used the real local API and a synthetic verified invitee to load the creed, require agreement, accept an invitation, and record one acceptance. A simulated profile-refresh failure now reports that acceptance succeeded instead of incorrectly reporting that the invitation failed. The disposable database regression and TypeScript check passed. This does not verify hosted authentication, a real invitation, email delivery, or actual member access.
+
+Invitation sign-in return: the repeatable isolated exported-web check opens a synthetic annual invitation while signed out, reloads the login page, and confirms the blocked synthetic Google authorization request retains the invitation URL. No provider request was delivered; real OAuth, email-code sign-in, invitation acceptance after sign-in, and hosted configuration remain unverified.
