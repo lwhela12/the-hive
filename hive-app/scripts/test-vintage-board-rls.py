@@ -633,6 +633,23 @@ try:
  assert asuser(4,"select decision||'|'||version from hive_annual_new_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null)")=='approved_for_invite|1'
  assert run(p+['-c',"select count(*) from hive_private.hive_annual_invites"],capture_output=True,text=True).stdout.strip()=='0'
  print('PASS: dated 2027 interest decisions are scoped, conflict-safe and do not issue invitations.')
+ interest_invite=f"select hive_invite_from_new_annual_interest('11111111-1111-4111-8111-111111111111',2027,'{annual_interest}',1,'abcdabcd-0000-4000-8000-000000000098',now()+interval '10 days',false)"
+ # A fixed expiration is required for an identical retry.
+ interest_invite=interest_invite.replace("now()+interval '10 days'","'2026-12-15 12:00+00'::timestamptz")
+ asuser(2,interest_invite,False)
+ asuser(4,interest_invite.replace(',1,',',2,'),False)
+ interest_token=asuser(4,interest_invite)
+ assert asuser(4,interest_invite)==interest_token
+ assert run(p+['-tAc',f"select count(*) from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_invites i on i.token=l.invite_token where l.interest_id='{annual_interest}' and i.email='new@example.invalid' and l.decision_version=1"],capture_output=True,text=True).stdout.strip()=='1'
+ run(p+['-c',f"begin; update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'; rollback"],stdout=subprocess.DEVNULL)
+ asuser(4,interest_invite.replace('000000000098','000000000099'),False)
+ changed=annual_decision.replace(',0,',',1,').replace('approved_for_invite','not_moving_forward').replace('000000000080','000000000100')
+ assert asuser(4,changed)=='2'
+ asuser(4,interest_invite,False)
+ rejected=subprocess.run(p+['-c',f"update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'"],capture_output=True,text=True)
+ assert rejected.returncode!=0 and 'Invitation approval changed' in rejected.stderr
+ assert run(p+['-tAc',f"select count(*) from hive_private.hive_annual_invites where token='{interest_token}' and accepted_at is null"],capture_output=True,text=True).stdout.strip()=='1'
+ print('PASS: approved annual interest links an invitation to the exact request, rejects stale approval and sends no message.')
  print('PASS: annual intake cutoff, private service write, deduplication and HIVE-scoped admin read.')
  invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"
  pending_invite=invite.replace('000000000028','000000000029').replace('invitee@example.org','pending@example.org')
