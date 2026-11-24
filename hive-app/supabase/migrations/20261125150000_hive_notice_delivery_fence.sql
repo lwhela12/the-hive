@@ -72,6 +72,10 @@ begin
  if not found then return 'missing';end if;
  if row_data.delivery_state='accepted' and row_data.lease_id=p_lease and row_data.provider_receipt=p_receipt then return 'accepted';end if;
  if row_data.delivery_state<>'sending' or row_data.lease_id is distinct from p_lease then return 'not_sending';end if;
+ if row_data.channel='email' then
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('hive-resend-receipt:'||p_receipt,0));
+  if exists(select 1 from hive_private.hive_board_notice_outbox q where q.id<>p_id and q.channel='email' and q.delivery_state='accepted' and q.provider_receipt=p_receipt) then return 'receipt_conflict';end if;
+ end if;
  update hive_private.hive_board_notice_outbox set delivery_state='accepted',provider_receipt=p_receipt,accepted_at=clock_timestamp() where id=p_id;return 'accepted';
 end $$;
 create function public.hive_mark_board_notice_uncertain(p_id uuid,p_lease uuid)
@@ -86,3 +90,26 @@ begin
 end $$;
 revoke all on function public.hive_claim_board_notice(uuid,uuid),public.hive_begin_board_notice_send(uuid,uuid),public.hive_finish_board_notice_send(uuid,uuid,text),public.hive_mark_board_notice_uncertain(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_claim_board_notice(uuid,uuid),public.hive_begin_board_notice_send(uuid,uuid),public.hive_finish_board_notice_send(uuid,uuid,text),public.hive_mark_board_notice_uncertain(uuid,uuid) to service_role;
+
+-- Trusted callers must verify the provider signature and correlate the
+-- signed notice tag before calling. This routine does not verify webhooks.
+create function public.hive_record_verified_board_email_sent(p_id uuid,p_receipt uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare row_data hive_private.hive_board_notice_outbox%rowtype;
+begin
+ if p_id is null or p_receipt is null then raise exception 'Notice and receipt required';end if;
+ select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
+ if not found then return 'missing';end if;
+ if row_data.channel<>'email' then return 'wrong_channel';end if;
+ if row_data.delivery_state='accepted' then
+  if row_data.provider_receipt=p_receipt::text then return 'accepted';end if;
+  return 'receipt_conflict';
+ end if;
+ if row_data.delivery_state not in ('sending','uncertain') then return 'not_sending';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('hive-resend-receipt:'||p_receipt::text,0));
+ if exists(select 1 from hive_private.hive_board_notice_outbox q where q.id<>p_id and q.channel='email' and q.delivery_state='accepted' and q.provider_receipt=p_receipt::text) then return 'receipt_conflict';end if;
+ update hive_private.hive_board_notice_outbox set delivery_state='accepted',provider_receipt=p_receipt::text,accepted_at=clock_timestamp() where id=p_id;
+ return 'accepted';
+end $$;
+revoke all on function public.hive_record_verified_board_email_sent(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_record_verified_board_email_sent(uuid,uuid) to service_role;

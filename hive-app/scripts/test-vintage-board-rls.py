@@ -919,6 +919,12 @@ try:
  assert service_check(f"select hive_begin_board_notice_send('{uncertain_id}','{lease}')")=='started'
  assert service_check(f"select hive_mark_board_notice_uncertain('{uncertain_id}','{lease}')")=='uncertain'
  assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{other_lease}')")=='uncertain'
+ event=f"select hive_record_verified_board_email_sent('{uncertain_id}','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')"
+ asuser(3,event,False)
+ assert service_check(event)=='accepted'
+ assert service_check(event)=='accepted'
+ assert service_check(event.replace('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','ffffffff-ffff-4fff-8fff-ffffffffffff'))=='receipt_conflict'
+ assert service_check(f"select hive_claim_board_notice('{uncertain_id}','{other_lease}')")=='accepted'
  asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000087','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Opt out notice','Fixture')")
  cancel_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000087',null)")
  assert service_check(f"select hive_claim_board_notice('{cancel_id}','{lease}')")=='acquired'
@@ -939,6 +945,8 @@ try:
  assert service_check(f"select hive_claim_board_notice('{race_id}','{losing}')")=='acquired'
  assert service_check(f"select hive_begin_board_notice_send('{race_id}','{winning}')")=='not_leased'
  assert service_check(f"select hive_begin_board_notice_send('{race_id}','{losing}')")=='started'
+ assert service_check(f"select hive_record_verified_board_email_sent('{race_id}','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')")=='receipt_conflict'
+ assert service_check(f"select hive_finish_board_notice_send('{race_id}','{losing}','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')")=='receipt_conflict'
  assert service_check(f"select count(*) from hive_board_notice_candidate('{race_id}')")=='0'
  run(p+['-c',f"update hive_private.hive_board_notice_outbox set lease_until=now()-interval '1 second' where id='{race_id}'"],stdout=subprocess.DEVNULL)
  assert service_check(f"select hive_claim_board_notice('{race_id}','{winning}')")=='sending'
