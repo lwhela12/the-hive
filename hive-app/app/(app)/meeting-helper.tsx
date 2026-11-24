@@ -77,7 +77,7 @@ import { parseAmericanDate } from '../../lib/dateUtils';
 import { networkingEventDescription, normalizeEventInfoUrl } from '../../lib/networkingEvent';
 import { AppHeader } from '../../components/navigation';
 import { showAlert } from '../../lib/showAlert';
-import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft} from '../../lib/vintageHelpNotesStorage';
+import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft,replaceDeferredHelpDraft} from '../../lib/vintageHelpNotesStorage';
 import { getMentionedMembers, hasBroadcastMention } from '../../lib/mentions';
 import { useMentionReach } from '../../lib/hooks/useMentionableMembers';
 import {
@@ -1753,6 +1753,11 @@ export default function MeetingHelperScreen() {
       const key = `hive-help-focus:2027:${communityId}:${profile.id}:${month}`;
       setMonthFocusSaving(monthLabel);
       try {
+        const savedDraft = deferredFocusDrafts.current[monthLabel];
+        if (deferredFocusVisible.current[monthLabel] && savedDraft && savedDraft !== focus) {
+          if (!await replaceDeferredHelpDraft(key, savedDraft, focus)) throw new Error('Saved draft changed');
+          deferredFocusDrafts.current[monthLabel] = focus;
+        }
         const pending = await claimHelpNote(key, { operation: Crypto.randomUUID(), focus });
         if (pending.focus !== focus) {
           await saveDeferredHelpDraft(key, focus);

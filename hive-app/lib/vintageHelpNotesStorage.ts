@@ -13,3 +13,6 @@ export async function saveDeferredHelpDraft(key:string,focus:string):Promise<voi
 export async function clearDeferredHelpDraft(key:string,focus:string):Promise<boolean>{
  return withDeviceStorageLock(key,async()=>{const name=`${key}:draft`,saved=await AsyncStorage.getItem(name);if(saved===null)return true;if(saved!==focus)return false;await AsyncStorage.removeItem(name);return true});
 }
+export async function replaceDeferredHelpDraft(key:string,expected:string,next:string):Promise<boolean>{
+ return withDeviceStorageLock(key,async()=>{const name=`${key}:draft`,saved=await AsyncStorage.getItem(name);if(saved!==expected)return false;await AsyncStorage.setItem(name,next);return true});
+}
