@@ -208,6 +208,10 @@ try:
  assert run(p+['-c','set role service_role; '+finish2],capture_output=True,text=True).stdout.splitlines()[-1]=='confirmed'
  altered=subprocess.run(p+['-c','set role service_role; '+finish2.replace('fixture readback','changed')],capture_output=True,text=True)
  assert altered.returncode!=0
+ pilot3='99999999-0000-4000-8000-000000000030';action3='99999999-0000-4000-8000-000000000031'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot3}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Integrated pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot3}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action3}','{pilot3}','{community}','00000000-0000-4000-8000-000000000002','Integrated pilot task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot3}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3])
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
