@@ -14,3 +14,21 @@ begin
 end $$;
 revoke all on function public.hive_set_annual_notification_preference(uuid,integer,text,text,boolean) from public,anon,authenticated;
 grant execute on function public.hive_set_annual_notification_preference(uuid,integer,text,text,boolean) to authenticated;
+
+-- This is a choice for the signed-in member, not proof of SMS enrollment or
+-- delivery. No one else's settings are changed.
+create function public.hive_enable_all_annual_preferences(p_community uuid,p_vintage integer)
+returns table(activity text,email_enabled boolean,sms_enabled boolean)
+language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or p_vintage is distinct from 2027 then raise exception 'Annual membership required';end if;
+ perform 1 from public.hive_vintage_memberships where community_id=p_community and user_id=auth.uid() and vintage=p_vintage for update;
+ if not found or public.hive_vintage_selected_area(p_vintage,p_community) is null then raise exception 'Annual membership required';end if;
+ insert into public.hive_vintage_notification_preferences as prefs(community_id,vintage,user_id,activity,email_enabled,sms_enabled)
+ select p_community,p_vintage,auth.uid(),a.activity,true,true from (values ('meeting'),('task'),('board'),('event')) a(activity)
+ on conflict on constraint hive_vintage_notification_preferences_pkey do update set email_enabled=true,sms_enabled=true;
+ return query select prefs.activity,prefs.email_enabled,prefs.sms_enabled from public.hive_vintage_notification_preferences prefs
+ where prefs.community_id=p_community and prefs.vintage=p_vintage and prefs.user_id=auth.uid();
+end $$;
+revoke all on function public.hive_enable_all_annual_preferences(uuid,integer) from public,anon,authenticated;
+grant execute on function public.hive_enable_all_annual_preferences(uuid,integer) to authenticated;
