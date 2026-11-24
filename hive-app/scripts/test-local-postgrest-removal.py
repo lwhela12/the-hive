@@ -20,7 +20,7 @@ try:
   except (OSError,urllib.error.URLError):pass
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
- subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-removal-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+ subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-removal-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000002')],check=True)
 finally:
  server.terminate()
  try:server.wait(timeout=5)
