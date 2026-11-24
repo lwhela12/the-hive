@@ -32,6 +32,7 @@ export function currentReturnTo(pathname: string | null | undefined, params?:Rec
     '/board':['communityId','board','postId','replyId'],
     '/vintage-event':['communityId','eventId'],
     '/vintage-meeting-guide':['communityId','eventId'],
+    '/meeting-helper':['communityId'],
   };
   const keys=allowed[path];if(!keys)return path;
   const query=new URLSearchParams();

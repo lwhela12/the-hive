@@ -5,3 +5,5 @@ assert.equal(native.currentReturnTo('/vintage-event',{communityId:'hive-2',event
 const web=load('web',{pathname:'/board',search:'?board=help&postId=post-1&replyId=reply-1'});assert.equal(web.currentReturnTo('/board'),'/board?board=help&postId=post-1&replyId=reply-1');
 for(const value of ['https://bad.test','//bad.test','/\\\\bad.test','/%5cbad.test','/%2fbad.test','/(auth)/login','/auth/callback'])assert.equal(native.sanitizeReturnTo(value),null,value);
 console.log('PASS: annual post, reply and event destinations survive sign-in without allowing external return paths.');
+
+assert.equal(native.currentReturnTo('/meeting-helper',{communityId:'hive-2',token:'secret'}),'/meeting-helper?communityId=hive-2');
