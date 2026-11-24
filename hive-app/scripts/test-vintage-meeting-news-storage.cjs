@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),ts=require('typescript');
+const data=new Map();let fail=false,tail=Promise.resolve();
+const storage={getItem:async k=>{if(fail)throw Error('offline');return data.get(k)??null},setItem:async(k,v)=>{if(fail)throw Error('offline');data.set(k,v)},removeItem:async k=>{if(fail)throw Error('offline');data.delete(k)}};
+const lock=(_k,fn)=>{const result=tail.then(fn);tail=result.catch(()=>{});return result},modules={'@react-native-async-storage/async-storage':storage,'./vintageFeedbackStorage':{withDeviceStorageLock:lock}};
+const js=ts.transpileModule(fs.readFileSync('lib/vintageMeetingNewsStorage.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,api={};vm.runInNewContext(js,{exports:api,require:n=>modules[n]});
+(async()=>{const a={id:'a',expected:0,content:'first'},b={id:'b',expected:0,content:'second'};
+ const results=await Promise.all([api.claimMeetingNews('pending','draft',a),api.claimMeetingNews('pending','draft',b)]);assert.equal(results[0].claimed,true);assert.equal(results[1].claimed,false);assert.equal(results[1].previous.id,'a');
+ assert.equal(await api.clearMeetingNews('pending','draft',b),false);assert.equal(await api.clearMeetingNews('pending','draft',a,'second'),true);assert.equal(data.get('draft'),'second');assert.equal(data.has('pending'),false);
+ const c={id:'c',expected:1,content:'second revised'};assert.equal((await api.claimMeetingNews('pending','draft',c)).claimed,true);assert.equal(await api.conflictMeetingNews('pending','draft',c),true);assert.equal(data.get('draft'),'second revised');
+ const d={id:'d',expected:2,content:'final'};await api.claimMeetingNews('pending','draft',d);data.set('draft','another draft');assert.equal(await api.clearMeetingNews('pending','draft',d,'unsaved'),false);assert.equal(data.get('draft'),'another draft');assert.equal(data.has('pending'),true);
+ fail=true;await assert.rejects(api.claimMeetingNews('pending','draft',d));fail=false;assert.equal(data.has('pending'),true);
+ console.log('PASS: concurrent meeting-news attempts preserve the earlier retry and unsaved drafts.');
+})().catch(e=>{console.error(e);process.exitCode=1});
