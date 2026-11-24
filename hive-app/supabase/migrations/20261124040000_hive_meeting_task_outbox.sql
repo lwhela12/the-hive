@@ -147,10 +147,12 @@ grant execute on function public.hive_meeting_task_candidate(uuid) to service_ro
 -- It records a trusted worker's readback evidence, not proof by itself.
 create table hive_task_coordination.meeting_transfer_attempts (
  source_action_id uuid primary key references hive_task_coordination.meeting_outbox(source_action_id),
- operation_id uuid not null unique, state text not null check(state in ('writing','confirmed','needs_review')),
+ operation_id uuid not null unique, state text not null check(state in ('writing','held','uncertain','confirmed','needs_review')),
  canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'), evidence text,
  started_at timestamptz not null default clock_timestamp(),finished_at timestamptz,
  check((state='writing' and canonical_task_id is null and evidence is null and finished_at is null) or
+       (state='held' and canonical_task_id is null and evidence is not null and finished_at is not null) or
+       (state='uncertain' and evidence is not null and finished_at is not null) or
        (state in ('confirmed','needs_review') and canonical_task_id is not null and evidence is not null and finished_at is not null))
 );
 create unique index hive_meeting_transfer_task_once on hive_task_coordination.meeting_transfer_attempts(canonical_task_id) where canonical_task_id is not null;
@@ -169,6 +171,25 @@ begin
  if candidate is distinct from 'queued' then return coalesce(candidate,'missing');end if;
  insert into hive_task_coordination.meeting_transfer_attempts(source_action_id,operation_id,state) values(p_source,p_operation,'writing');
  return 'started';
+end $$;
+
+-- A trusted coordinator records whether it stopped before calling the writer
+-- or may have issued a write. Neither state permits an automatic new attempt.
+create function public.hive_hold_pilot_transfer(p_source uuid,p_operation uuid,p_state text,p_reason text,p_task_id text default null)
+returns text language plpgsql security definer set search_path='' as $$
+declare attempt hive_task_coordination.meeting_transfer_attempts%rowtype;
+begin
+ if p_source is null or p_operation is null or p_state is null or p_state not in ('held','uncertain') or length(btrim(coalesce(p_reason,''))) not between 1 and 2000 or (p_task_id is not null and p_task_id !~ '^[a-f0-9]{48}$') or (p_state='held' and p_task_id is not null) then raise exception 'Invalid transfer hold';end if;
+ perform 1 from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
+ if not found then return 'missing';end if;
+ select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source for update;
+ if not found or attempt.operation_id<>p_operation then return 'review_required';end if;
+ if attempt.state<>'writing' then
+  if attempt.state=p_state and attempt.evidence=p_reason and attempt.canonical_task_id is not distinct from p_task_id then return attempt.state;end if;
+  return 'review_required';
+ end if;
+ update hive_task_coordination.meeting_transfer_attempts set state=p_state,evidence=p_reason,canonical_task_id=p_task_id,finished_at=clock_timestamp() where source_action_id=p_source;
+ return p_state;
 end $$;
 
 create function public.hive_finish_pilot_transfer(p_source uuid,p_operation uuid,p_task_id text,p_evidence text)
@@ -192,3 +213,5 @@ begin
 end $$;
 revoke all on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_finish_pilot_transfer(uuid,uuid,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_finish_pilot_transfer(uuid,uuid,text,text) to service_role;
+revoke all on function public.hive_hold_pilot_transfer(uuid,uuid,text,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.hive_hold_pilot_transfer(uuid,uuid,text,text,text) to service_role;

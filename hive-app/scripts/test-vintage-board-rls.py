@@ -211,7 +211,11 @@ try:
  pilot3='99999999-0000-4000-8000-000000000030';action3='99999999-0000-4000-8000-000000000031'
  run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot3}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Integrated pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot3}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action3}','{pilot3}','{community}','00000000-0000-4000-8000-000000000002','Integrated pilot task')'''],stdout=subprocess.DEVNULL)
  assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot3}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
- run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3])
+ pilot4='99999999-0000-4000-8000-000000000040';action4='99999999-0000-4000-8000-000000000041'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot4}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Uncertain pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot4}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action4}','{pilot4}','{community}','00000000-0000-4000-8000-000000000002','Uncertain pilot task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3,action4])
+ assert run(p+['-tAc',f"select state||'|'||canonical_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action4}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'9'*48
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'

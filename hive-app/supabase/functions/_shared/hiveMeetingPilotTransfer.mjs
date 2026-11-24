@@ -15,18 +15,20 @@ export async function transferReviewedMeetingAction({sourceId,operationId,reposi
  if(!usable(initial))return {status:initial?.result==='queued'?'invalid_candidate':initial?.result??'unavailable'};
  const started=await repository.begin(sourceId,operationId);
  if(started!=='started')return {status:started};
- const before=await repository.candidate(sourceId);
- if(!usable(before)||!same(initial,before))return {status:'review_required'};
+ const hold=async(state,reason,taskId=null)=>{try{const result=await repository.hold(sourceId,operationId,state,reason,taskId);return {status:result===state?state:'reconcile'}}catch{return {status:'reconcile'}}};
+ let before;try{before=await repository.candidate(sourceId)}catch{return hold('held','Source could not be rechecked before writing')}
+ if(!usable(before)||!same(initial,before))return hold('held','Source changed before writing');
  // A caller must invoke this callback immediately before its real write.
  let authorized=false;const authorizeWrite=async()=>{const latest=await repository.candidate(sourceId);authorized=usable(latest)&&same(initial,latest);return authorized};
  let created;
- try{created=await writer.create({sourceId,operationId,action:initial,authorizeWrite})}catch{return {status:'reconcile'}}
- if(!authorized||!TASK.test(created?.taskId??''))return {status:'reconcile'};
+ try{created=await writer.create({sourceId,operationId,action:initial,authorizeWrite})}catch{return hold('uncertain','Writer response was not confirmed')}
+ const returnedId=TASK.test(created?.taskId??'')?created.taskId:null;
+ if(!authorized||!returnedId)return hold('uncertain','Writer authorization or task identity was not confirmed',returnedId);
  let readback;
- try{readback=await writer.read(created.taskId)}catch{return {status:'reconcile'}}
- if(!readback||readback.taskId!==created.taskId||readback.sourceId!==sourceId||readback.operationId!==operationId||!same(initial,readback.action??{}))return {status:'reconcile'};
+ try{readback=await writer.read(created.taskId)}catch{return hold('uncertain','Task readback was unavailable',returnedId)}
+ if(!readback||readback.taskId!==created.taskId||readback.sourceId!==sourceId||readback.operationId!==operationId||!same(initial,readback.action??{}))return hold('uncertain','Task readback did not match',returnedId);
  // The database rechecks the source at finish. A trusted provider supplies a
  // durable readback reference; this module cannot itself verify its truth.
- if(typeof readback.evidence!=='string'||!readback.evidence.trim()||readback.evidence.length>2000)return {status:'reconcile'};
+ if(typeof readback.evidence!=='string'||!readback.evidence.trim()||readback.evidence.length>2000)return hold('uncertain','Task readback evidence was unavailable',returnedId);
  try{return {status:await repository.finish(sourceId,operationId,created.taskId,readback.evidence)}}catch{return {status:'reconcile'}}
 }
