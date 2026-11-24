@@ -77,7 +77,7 @@ import { parseAmericanDate } from '../../lib/dateUtils';
 import { networkingEventDescription, normalizeEventInfoUrl } from '../../lib/networkingEvent';
 import { AppHeader } from '../../components/navigation';
 import { showAlert } from '../../lib/showAlert';
-import {claimHelpNote,clearHelpNote} from '../../lib/vintageHelpNotesStorage';
+import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft} from '../../lib/vintageHelpNotesStorage';
 import { getMentionedMembers, hasBroadcastMention } from '../../lib/mentions';
 import { useMentionReach } from '../../lib/hooks/useMentionableMembers';
 import {
@@ -1039,11 +1039,12 @@ export default function MeetingHelperScreen() {
     if (!communityId || !profile?.id) return () => { active = false; };
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const keys = months.map((_, index) => `hive-help-focus:2027:${communityId}:${profile.id}:${index + 1}`);
-    void AsyncStorage.multiGet(keys).then(entries => {
+    void AsyncStorage.multiGet([...keys,...keys.map(key=>`${key}:draft`)]).then(entries => {
       if (!active) return;
       const restored: Record<string, string> = {};
-      entries.forEach(([, value], index) => {
-        if (!value) return;
+      entries.slice(12).forEach(([, value], index) => { if (value) deferredFocusDrafts.current[months[index]] = value; });
+      entries.slice(0,12).forEach(([, value], index) => {
+        if (!value) { if (deferredFocusDrafts.current[months[index]]) restored[months[index]] = deferredFocusDrafts.current[months[index]]; return; }
         try {
           const pending = JSON.parse(value);
           if (typeof pending.focus === 'string' && typeof pending.operation === 'string') restored[months[index]] = pending.focus;
@@ -1752,6 +1753,7 @@ export default function MeetingHelperScreen() {
       try {
         const pending = await claimHelpNote(key, { operation: Crypto.randomUUID(), focus });
         if (pending.focus !== focus) {
+          await saveDeferredHelpDraft(key, focus);
           deferredFocusDrafts.current[monthLabel] = focus;
           setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: pending.focus }));
           showAlert('Finish the earlier post', 'The earlier focus is back in the box. Retry it first; your new focus will return afterward.');
@@ -1764,8 +1766,11 @@ export default function MeetingHelperScreen() {
         if (error) throw error;
         if (!await clearHelpNote(key, pending)) throw new Error('Pending note changed');
         const deferred = deferredFocusDrafts.current[monthLabel] ?? '';
-        delete deferredFocusDrafts.current[monthLabel];
-        setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred }));
+        if (deferred === pending.focus) {
+          if (!await clearDeferredHelpDraft(key, deferred)) throw new Error('Saved draft changed');
+          delete deferredFocusDrafts.current[monthLabel];
+        }
+        setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred === pending.focus ? '' : deferred }));
         showAlert('Shared with HIVE Help', `Your note is in the ${monthLabel} discussion.`);
       } catch (error) {
         console.warn('Could not confirm HIVE Help focus:', error);
