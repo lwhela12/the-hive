@@ -12,6 +12,7 @@ returns uuid language plpgsql security definer set search_path='' as $$
 declare existing hive_private.hive_annual_invites%rowtype;normalized text:=lower(btrim(p_email));new_token uuid;
 begin
  if auth.uid() is null or p_vintage is distinct from 2027 or p_operation is null or p_email is null or normalized !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or length(normalized)>254 or p_expires is null or p_preview is null then raise exception 'Invalid invitation';end if;
+ if to_regprocedure('hive_private.hive_invitation_setup_ready()') is null then raise exception '2027 invitation setup incomplete';end if;
  perform 1 from public.hive_vintage_memberships where community_id=p_community and vintage=p_vintage and user_id=auth.uid() for update;
  if not found then raise exception 'Annual admin required';end if;
  perform 1 from public.hive_vintage_administrators g join public.hive_vintage_memberships m on m.id=g.membership_id where m.community_id=p_community and m.vintage=p_vintage and m.user_id=auth.uid() for key share of g;

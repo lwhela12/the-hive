@@ -45,6 +45,8 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125050000_hive_annual_invite_admin.sql'],stdout=subprocess.DEVNULL)
  early_accept=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_accept_annual_invite('aaaaaaaa-0000-4000-8000-000000000001')"],capture_output=True,text=True)
  assert early_accept.returncode!=0 and '2027 invitation setup incomplete' in early_accept.stderr
+ early_create=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'aaaaaaaa-0000-4000-8000-000000000001','fixture@example.invalid',now()+interval '1 day',false)"],capture_output=True,text=True)
+ assert early_create.returncode!=0 and '2027 invitation setup incomplete' in early_create.stderr
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
@@ -778,6 +780,8 @@ try:
  assert 'f' in partial
  partial_list=subprocess.run(p+['-c',"begin; drop function hive_private.hive_invitation_setup_ready(); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027)"],capture_output=True,text=True)
  assert partial_list.returncode!=0 and '2027 invitation setup incomplete' in partial_list.stderr
+ partial_create=subprocess.run(p+['-c',"begin; drop function hive_private.hive_invitation_setup_ready(); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000099','partial@example.invalid',now()+interval '1 day',false)"],capture_output=True,text=True)
+ assert partial_create.returncode!=0 and '2027 invitation setup incomplete' in partial_create.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_invites i on i.token=l.invite_token where l.interest_id='{annual_interest}' and i.email='new@example.invalid' and l.decision_version=1"],capture_output=True,text=True).stdout.strip()=='1'
  invitee_setup="insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000005','New member'); insert into auth.users values ('00000000-0000-4000-8000-000000000005','new@example.invalid',now());"
  invitee_identity="set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',false);"

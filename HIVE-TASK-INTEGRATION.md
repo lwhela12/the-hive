@@ -375,3 +375,5 @@ Annual access return: the 2027 app now carries a validated destination into its 
 Annual access reload fixture: the isolated screen test now confirms the safe board path is written to the annual-access URL, survives a reload, and is used after a simulated successful membership recheck. The fixture substitutes router and membership state; the real signed-in navigation and hosted membership change remain unverified.
 
 Annual access loop guard: the local screen now checks the normalized return pathname, so a path that resolves back to annual access falls back to HIVE rather than looping. An isolated component check and TypeScript passed; hosted and real signed-in behavior remain unverified.
+
+Invitation partial-install guard: the undeployed invitation-creation function now refuses to create a link until the final invitation setup marker exists, matching the existing acceptance and listing fences. The disposable database regression verifies both early installation and a simulated authorized admin with the marker absent, then passes the full installed flow. The migration remains local; no real invitation, database change or message was made.
