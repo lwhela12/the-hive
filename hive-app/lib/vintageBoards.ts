@@ -121,9 +121,14 @@ export async function listVintageFiles(context: VintageBoardContext, postId: str
   if (error) throw error;
   return data ?? [];
 }
-export async function uploadVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile): Promise<{ post_id: string; reply_id: null; uploader_id: string; object_key: string; filename: string }> {
+export async function prepareVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile): Promise<Omit<VintageFile, 'id' | 'created_at'>> {
   const [post, uploader_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
-  const object_key = `${post.id}/${uploader_id}/${Crypto.randomUUID()}`;
+  return {post_id:post.id, reply_id:null, uploader_id, object_key:`${post.id}/${uploader_id}/${Crypto.randomUUID()}`, filename:file.name.slice(0,255)||'File'};
+}
+export async function uploadVintageFile(context: VintageBoardContext, postId: string, file: SelectedFile, record: Omit<VintageFile, 'id' | 'created_at'>): Promise<Omit<VintageFile, 'id' | 'created_at'>> {
+  const [post, uploader_id] = await Promise.all([requirePost(context, postId), currentUserId()]);
+  if(record.post_id!==post.id || record.uploader_id!==uploader_id || record.reply_id!==null || !record.object_key.startsWith(`${post.id}/${uploader_id}/`)) throw new Error('File request does not match this thread.');
+  const object_key = record.object_key;
   let body: Blob | FormData;
   if (Platform.OS === 'web') {
     if (file.file) body = file.file;
@@ -135,7 +140,7 @@ export async function uploadVintageFile(context: VintageBoardContext, postId: st
   }
   const { error } = await supabase.storage.from(VINTAGE_BUCKET).upload(object_key, body, { upsert: false, contentType: file.mimeType || 'application/octet-stream' });
   if (error) throw error;
-  return { post_id: post.id, reply_id: null, uploader_id, object_key, filename: file.name.slice(0, 255) || 'File' };
+  return record;
 }
 export async function registerVintageFile(record: Omit<VintageFile, 'id' | 'created_at'>): Promise<VintageFile> {
   const existing = await supabase.from('hive_vintage_files').select('*').eq('object_key', record.object_key).maybeSingle();

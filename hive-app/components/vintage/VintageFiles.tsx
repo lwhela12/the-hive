@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { pickMultipleFiles } from '../../lib/filePicker';
-import { listVintageFiles, registerVintageFile, signVintageFile, uploadVintageFile, type VintageBoardContext, type VintageFile } from '../../lib/vintageBoards';
+import { listVintageFiles, registerVintageFile, signVintageFile, uploadVintageFile, prepareVintageFile, type VintageBoardContext, type VintageFile } from '../../lib/vintageBoards';
 
 type Pending = Omit<VintageFile, 'id' | 'created_at'>;
 export function VintageFiles({ context, postId, onBusyChange }: { context: VintageBoardContext; postId: string; onBusyChange: (busy: boolean) => void }) {
@@ -53,12 +53,14 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
       else {
         const [file] = await pickMultipleFiles(1);
         if (!file) return;
-        const record = await uploadVintageFile(context, postId, file);
-        uploaded = record; setPending(record);
+        const record = await prepareVintageFile(context, postId, file);
+        // Persist the identity before uploading, including when its response is lost.
         await AsyncStorage.setItem(recoveryKey, JSON.stringify(record));
+        uploaded = record; setPending(record);
+        await uploadVintageFile(context, postId, file, record);
         await save(record);
       }
-    } catch { setError(uploaded ? 'File uploaded, but could not be added to the thread. Retry to finish.' : 'Could not upload this file. Please try again.'); }
+    } catch { setError(uploaded ? 'The file could not be confirmed. Retry adding it; if it never uploaded, start over.' : 'Could not upload this file. Please try again.'); }
     finally { setBusy(false); onBusyChange(false); }
   }
   async function open(file: VintageFile) {
@@ -72,6 +74,7 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
     <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Files</Text>
     {files.map(file => <Pressable key={file.id} accessibilityRole="button" disabled={busy} onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{!pending && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Reload files</Text></Pressable>}</>}
+    {!!pending && !!error && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void AsyncStorage.removeItem(recoveryKey).then(() => { setPending(null); setError(''); setNotice('Choose the file again to start over.'); }).catch(() => setError('Could not clear the unfinished file on this device.')); }} style={{minHeight:44,justifyContent:'center'}}><Text>Start over with a file</Text></Pressable>}
     {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
     <Pressable accessibilityRole="button" disabled={busy || recovering} accessibilityState={{ disabled: busy || recovering }} onPress={() => void add()} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{busy ? 'Working…' : recovering ? 'Checking files…' : pending ? 'Retry adding file' : 'Add file'}</Text></Pressable>
     {busy && <ActivityIndicator accessibilityLabel="Working" />}
