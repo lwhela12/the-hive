@@ -21,7 +21,7 @@ begin
  insert into hive_private.hive_help_focus_receipts(operation_id,post_id,author_id,focus) values(p_operation,target,auth.uid(),focus_text)
  on conflict(operation_id) do nothing returning operation_id into inserted;
  if inserted is not null then
-  insert into public.hive_vintage_board_replies(id,post_id,author_id,content) values(p_operation,target,auth.uid(),'Meeting focus: ' || focus_text);
+  insert into public.hive_vintage_board_replies(id,post_id,author_id,content) values(p_operation,target,auth.uid(),case when p_vintage=2027 and area='legacy' then 'Legacy focus: ' when p_vintage=2027 and area='tech' then 'Tech adaptation: ' else 'Meeting focus: ' end || focus_text);
  else
   select * into receipt from hive_private.hive_help_focus_receipts where operation_id=p_operation;
   if receipt.post_id is distinct from target or receipt.author_id is distinct from auth.uid() or receipt.focus is distinct from focus_text then raise exception 'Operation identity mismatch'; end if;

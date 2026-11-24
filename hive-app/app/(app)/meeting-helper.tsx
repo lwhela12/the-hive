@@ -1767,7 +1767,7 @@ export default function MeetingHelperScreen() {
         const deferred = deferredFocusDrafts.current[monthLabel] ?? '';
         delete deferredFocusDrafts.current[monthLabel];
         setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred }));
-        showAlert('Shared with HIVE Help', `The focus is in the ${monthLabel} discussion.`);
+        showAlert('Shared with HIVE Help', `Your note is in the ${monthLabel} discussion.`);
       } catch (error) {
         console.warn('Could not confirm HIVE Help focus:', error);
         showAlert('Post not confirmed', 'Please retry the same focus. We will check the original submission so it does not create a duplicate.');
@@ -3136,7 +3136,7 @@ export default function MeetingHelperScreen() {
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: sz(8, 5), justifyContent: 'center', marginBottom: sz(8, 5) }}>
                 <Text style={{ fontFamily: 'Lato_400Regular', fontStyle: 'italic', fontSize: sz(18, 11), color: GOLD_DEEP }}>
-                  Help Focus:
+                  {isVintagePreview ? 'HIVE Help note:' : 'Help Focus:'}
                 </Text>
                 {/* A month's focus is a phrase somebody says out loud in the
                     room — "pick up trash on your walk" — so it takes the

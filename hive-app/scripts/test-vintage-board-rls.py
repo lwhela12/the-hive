@@ -643,6 +643,16 @@ try:
 
  assert asuser(3,"select count(*) from hive_vintage_my_memberships(2027)")=='1'
  print('PASS: annual invitation requires verified matching email, grants only its HIVE and retries safely.')
+ legacy_focus="select hive_vintage_help_focus(2027,'11111111-1111-4111-8111-111111111111',3,'abcdabcd-0000-4000-8000-000000000021','Legacy choice')"
+ asuser(4,legacy_focus)
+ assert run(p+['-c',"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000021'"],capture_output=True,text=True).stdout.strip()=='Legacy focus: Legacy choice'
+ run(p+['-c',"insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000005','Fixture Tech'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000005',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000005',2027,now()-interval '1 hour',now()+interval '1 hour')"],stdout=subprocess.DEVNULL)
+ tech_focus="select hive_vintage_help_focus(2027,'22222222-2222-4222-8222-222222222222',3,'abcdabcd-0000-4000-8000-000000000022','Local activity')"
+ asuser(5,tech_focus)
+ assert run(p+['-c',"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000022'"],capture_output=True,text=True).stdout.strip()=='Tech adaptation: Local activity'
+ assert asuser(5,tech_focus)==asuser(5,tech_focus)
+ run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='22222222-2222-4222-8222-222222222222' and user_id='00000000-0000-4000-8000-000000000005' and vintage=2027"],stdout=subprocess.DEVNULL)
+ print('PASS: 2027 shared Help distinguishes Legacy focus from Tech adaptation and retries safely.')
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
  asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000096','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Fixture notice','Test')")
  assert run(p+['-c',"select count(*) from hive_private.hive_board_notice_outbox where post_id='abcdabcd-0000-4000-8000-000000000096' and recipient='00000000-0000-4000-8000-000000000003'"],capture_output=True,text=True).stdout.strip()=='1'
