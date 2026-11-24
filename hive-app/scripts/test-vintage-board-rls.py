@@ -895,6 +895,9 @@ try:
  fresh=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000089',null)")
  assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='1'
  lease='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';other_lease='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+ asuser(3,f"select * from hive_claim_board_email_batch('{lease}',25)",False)
+ batch=run(p+['-At','-c',f"begin; update hive_private.hive_board_notice_outbox set delivery_state='canceled' where id<>'{fresh}'; set local role service_role; select count(*) from hive_claim_board_email_batch('{lease}',25) where notice_id='{fresh}'; select count(*) from hive_claim_board_email_batch('{other_lease}',25); select hive_claim_board_notice('{fresh}','{lease}'); rollback"],capture_output=True,text=True).stdout.splitlines()
+ assert [x for x in batch if x in ('0','1','acquired')]==['1','0','acquired'],batch
  claim=f"select hive_claim_board_notice('{fresh}','{lease}')"
  asuser(3,claim,False)
  assert service_check(claim)=='acquired'

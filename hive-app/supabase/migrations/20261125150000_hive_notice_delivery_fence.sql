@@ -129,3 +129,25 @@ begin
 end $$;
 revoke all on function public.hive_board_notice_recovery_queue(uuid,integer) from public,anon,authenticated,service_role;
 grant execute on function public.hive_board_notice_recovery_queue(uuid,integer) to service_role;
+
+-- A future email worker may claim a bounded batch; actual sending still must
+-- use the individual candidate and begin checks immediately before dispatch.
+create function public.hive_claim_board_email_batch(p_lease uuid,p_limit integer default 25)
+returns table(notice_id uuid)
+language plpgsql security definer set search_path='' as $$
+declare candidate_id uuid;
+begin
+ if p_lease is null or p_limit is null or p_limit<1 or p_limit>100 then raise exception 'Invalid batch';end if;
+ if not exists(select 1 from hive_private.hive_board_notice_delivery_policy where singleton) then return;end if;
+ for candidate_id in
+  select q.id from hive_private.hive_board_notice_outbox q
+  where q.channel='email' and (q.delivery_state='queued' or (q.delivery_state='leased' and q.lease_until<=statement_timestamp()))
+  order by q.created_at,q.id limit p_limit for update skip locked
+ loop
+  if public.hive_claim_board_notice(candidate_id,p_lease)='acquired' then
+   notice_id:=candidate_id;return next;
+  end if;
+ end loop;
+end $$;
+revoke all on function public.hive_claim_board_email_batch(uuid,integer) from public,anon,authenticated,service_role;
+grant execute on function public.hive_claim_board_email_batch(uuid,integer) to service_role;
