@@ -1,0 +1,32 @@
+import base64,hashlib,hmac,json,os,pathlib,socket,subprocess,sys,tempfile,time,urllib.error,urllib.request
+
+postgrest,psql,dbsocket=sys.argv[1:]
+root=pathlib.Path(tempfile.mkdtemp(prefix='hive-postgrest-'))
+with socket.socket() as sock:
+ sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+secret='fixture-secret-only-not-used-in-production-2027'
+config=root/'config';config.write_text("db-uri = \"postgresql:///postgres?host="+dbsocket+"\"\ndb-schemas = \"public\"\ndb-anon-role = \"anon\"\njwt-secret = \""+secret+"\"\nserver-host = \"127.0.0.1\"\nserver-port = "+str(port)+"\n")
+server=subprocess.Popen([postgrest,str(config)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+def token(sub):
+ def enc(x):return base64.urlsafe_b64encode(json.dumps(x,separators=(',',':')).encode()).rstrip(b'=')
+ header=enc({'alg':'HS256','typ':'JWT'});payload=enc({'role':'authenticated','sub':sub,'exp':int(time.time())+300});sig=base64.urlsafe_b64encode(hmac.new(secret.encode(),header+b'.'+payload,hashlib.sha256).digest()).rstrip(b'=');return b'.'.join((header,payload,sig)).decode()
+try:
+ deadline=time.monotonic()+12
+ while True:
+  if server.poll() is not None:raise RuntimeError('Local PostgREST stopped: '+server.stdout.read())
+  try:
+   urllib.request.urlopen(f'http://127.0.0.1:{port}/',timeout=2);break
+  except urllib.error.HTTPError:break
+  except (OSError,urllib.error.URLError):pass
+  if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
+  time.sleep(.1)
+ try:
+  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-love-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+  count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_private.hive_love_week_draws where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"],check=True,capture_output=True,text=True).stdout.strip()
+  assert count=='1',count
+ finally:
+  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_love_week_assignments where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027; delete from hive_private.hive_love_week_draws where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"],check=True,stdout=subprocess.DEVNULL)
+finally:
+ server.terminate()
+ try:server.wait(timeout=5)
+ except subprocess.TimeoutExpired:server.kill();server.wait()

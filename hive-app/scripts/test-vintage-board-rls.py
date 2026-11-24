@@ -1068,6 +1068,8 @@ try:
  assert service_check(fanout)=='0'
  print('PASS: trusted board fanout honors preferences and does not duplicate queued notices.')
 
+ if os.environ.get('HIVE_POSTGREST_BIN') and os.environ.get('HIVE_LOVE_BROWSER')=='1':
+  run(['python3',pathlib.Path(__file__).resolve().parent/'test-local-postgrest-love.py',os.environ['HIVE_POSTGREST_BIN'],b/'psql',sock])
  draw="select hive_start_love_week_draw('11111111-1111-4111-8111-111111111111',2027,array['00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004']::uuid[],'abcdabcd-0000-4000-8000-000000000091')"
  asuser(3,draw,False)
  asuser(2,draw,False)
