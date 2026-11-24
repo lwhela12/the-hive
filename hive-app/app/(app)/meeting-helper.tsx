@@ -79,6 +79,7 @@ import { networkingEventDescription, normalizeEventInfoUrl } from '../../lib/net
 import { AppHeader } from '../../components/navigation';
 import { showAlert } from '../../lib/showAlert';
 import { AnnualCalendar } from '../../components/vintage/AnnualCalendar';
+import { useVintageLinkedCommunity } from '../../lib/useVintageLinkedCommunity';
 import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft,replaceDeferredHelpDraft} from '../../lib/vintageHelpNotesStorage';
 import { getMentionedMembers, hasBroadcastMention } from '../../lib/mentions';
 import { useMentionReach } from '../../lib/hooks/useMentionableMembers';
@@ -654,7 +655,10 @@ export default function MeetingHelperScreen() {
 }
 function AnnualCalendarScreen() {
   const {communityId,session}=useAuth();
-  if (!communityId || !session?.user.id) return <ActivityIndicator accessibilityLabel="Loading calendar" />;
+  const params=useLocalSearchParams<{communityId?:string|string[]}>();
+  const linked=useVintageLinkedCommunity(params.communityId);
+  if (linked==='unavailable') return <Text>This HIVE is not available to your account.</Text>;
+  if (linked==='loading' || !communityId || !session?.user.id) return <ActivityIndicator accessibilityLabel="Loading calendar" />;
   return <SafeAreaView style={{flex:1,backgroundColor:PAPER}} edges={['top']}><AnnualCalendar key={`${communityId}:${session.user.id}`} communityId={communityId} userId={session.user.id}/></SafeAreaView>;
 }
 function LegacyMeetingHelperScreen() {
