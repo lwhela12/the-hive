@@ -305,3 +305,5 @@ Annual meeting-update HTTP check: the local PostgREST fixture now also writes an
 # Local meeting-update screen integration proof
 
 The isolated headless browser now loads the actual meeting-update component, saves a synthetic member's update through the Supabase JavaScript client and local PostgREST into disposable PostgreSQL, and reloads it. The local JWT and row-level security tests also cover retry, conflict, other-HIVE denial, and revoked access. The optional browser fixture runs with `HIVE_POSTGREST_BIN` and `HIVE_POSTGREST_BROWSER=1` in the local RLS suite. This does not verify hosted Supabase Auth, a deployed experience, or live DNA synchronization.
+
+Two-tab conflict integration: two isolated browser tabs loaded the real update screen against that same local API and database. A stale save produced the real version conflict; refresh showed the latest saved update while preserving the other draft, and the resolved draft saved and survived reload. The full disposable RLS suite passed. This is not a hosted or native-device test, and its browser storage is a local test adapter.
