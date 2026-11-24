@@ -4,6 +4,7 @@ import {useRouter} from 'expo-router';
 import {loadAnnualCalendar,type AnnualCalendarData} from '../../lib/annualCalendarData';
 import {taskCalendarMonth} from '../../lib/hiveTaskView';
 import {AnnualEventDetails} from './AnnualEventDetails';
+import {AnnualEventComposer} from './AnnualEventComposer';
 
 /** Annual-only calendar; never loads the legacy meeting deck. */
 export function AnnualCalendar({communityId,userId}:{communityId:string;userId:string}){
@@ -11,6 +12,7 @@ export function AnnualCalendar({communityId,userId}:{communityId:string;userId:s
  const [attempt,setAttempt]=useState(0),[result,setResult]=useState<{scope:string;data:AnnualCalendarData|null}|null>(null);
  const [month,setMonth]=useState(()=>{const now=new Date();return Math.min(2027*12+11,Math.max(2027*12,now.getFullYear()*12+now.getMonth()))});
  const [selected,setSelected]=useState<{scope:string;day:string}|null>(null);
+ const [adding,setAdding]=useState<{scope:string;day:string}|null>(null);
  useEffect(()=>{let active=true;setResult(null);loadAnnualCalendar(communityId,userId).then(data=>{if(active)setResult({scope,data})}).catch(()=>{if(active)setResult({scope,data:null})});return()=>{active=false}},[communityId,userId,scope,attempt]);
  const data=result?.scope===scope?result.data:null,loading=!result||result.scope!==scope;
  const year=Math.floor(month/12),monthNumber=month%12,cells=useMemo(()=>taskCalendarMonth(year,monthNumber),[year,monthNumber]);
@@ -20,6 +22,7 @@ export function AnnualCalendar({communityId,userId}:{communityId:string;userId:s
  const isBusy=(day:string)=>!!data&&(data.events.some(e=>e.event_date<=day&&day<=(e.end_date||e.event_date))||data.birthdays.some(b=>b.day===day.slice(5))||data.availability.some(a=>a.start_date<=day&&day<=a.end_date));
  return <ScrollView contentContainerStyle={{padding:20,gap:12,maxWidth:800,width:'100%',alignSelf:'center'}}><Text accessibilityRole="header" style={{fontSize:24,fontWeight:'700'}}>HIVE calendar</Text>
  {loading?<ActivityIndicator accessibilityLabel="Loading calendar"/>:!data?<><Text accessibilityRole="alert">Could not load the HIVE calendar.</Text><Pressable accessibilityRole="button" onPress={()=>setAttempt(n=>n+1)} style={{minHeight:44,justifyContent:'center'}}><Text>Try again</Text></Pressable></>:<><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={()=>{setMonth(n=>Math.max(2027*12,n-1));setSelected(null)}} style={{minWidth:44,minHeight:44,justifyContent:'center'}}><Text>‹</Text></Pressable><Text accessibilityRole="header" style={{fontWeight:'700'}}>{heading}</Text><Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={()=>{setMonth(n=>Math.min(2027*12+11,n+1));setSelected(null)}} style={{minWidth:44,minHeight:44,justifyContent:'center'}}><Text>›</Text></Pressable></View><View style={{flexDirection:'row'}}>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><Text key={d} style={{width:'14.2857%',textAlign:'center'}}>{d}</Text>)}</View><View style={{flexDirection:'row',flexWrap:'wrap'}}>{cells.map(cell=>cell.day?<Pressable key={cell.key} accessibilityRole="button" accessibilityLabel={`${cell.day}${isBusy(cell.day)?', has activity':''}`} onPress={()=>setSelected({scope,day:cell.day!})} style={{width:'14.2857%',minHeight:44,alignItems:'center',justifyContent:'center'}}><Text>{Number(cell.day.slice(-2))}</Text>{isBusy(cell.day)&&<Text>•</Text>}</Pressable>:<View key={cell.key} style={{width:'14.2857%',minHeight:44}} />)}</View>
- <AnnualEventDetails day={selectedDay} events={visibleEvents} birthdays={selectedDay?data.birthdays.filter(b=>b.day===selectedDay.slice(5)).map(b=>b.name):[]} availability={selectedDay?data.availability.filter(a=>a.start_date<=selectedDay&&selectedDay<=a.end_date):[]} helpLinks={data.helpLinks} onOpenHelp={postId=>{setSelected(null);router.push({pathname:'/(app)/board',params:{communityId,board:'help',postId}} as never)}} canAdd={false} onClose={()=>setSelected(null)} onAdd={()=>{}}/>
+ <AnnualEventDetails day={selectedDay} events={visibleEvents} birthdays={selectedDay?data.birthdays.filter(b=>b.day===selectedDay.slice(5)).map(b=>b.name):[]} availability={selectedDay?data.availability.filter(a=>a.start_date<=selectedDay&&selectedDay<=a.end_date):[]} helpLinks={data.helpLinks} onOpenHelp={postId=>{setSelected(null);router.push({pathname:'/(app)/board',params:{communityId,board:'help',postId}} as never)}} canAdd={true} onClose={()=>setSelected(null)} onAdd={()=>{if(selectedDay){setAdding({scope,day:selectedDay});setSelected(null)}}}/>
+ {adding?.scope===scope&&<AnnualEventComposer key={`${scope}:${adding.day}`} communityId={communityId} userId={userId} day={adding.day} onClose={()=>setAdding(null)} onSaved={()=>setAttempt(n=>n+1)}/>}
  </>}</ScrollView>;
 }
