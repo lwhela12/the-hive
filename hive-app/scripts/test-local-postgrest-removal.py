@@ -21,6 +21,12 @@ try:
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
  try:
+  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-interest-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+  review=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select decision||'|'||version from hive_private.hive_interest_decisions where interest_id='98765432-0000-4000-8000-000000000024'"],check=True,capture_output=True,text=True).stdout.strip()
+  assert review=='approved_for_invite|1',review
+ finally:
+  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_interest_decision_receipts where interest_id='98765432-0000-4000-8000-000000000024'; delete from hive_private.hive_interest_decisions where interest_id='98765432-0000-4000-8000-000000000024'"],check=True,stdout=subprocess.DEVNULL)
+ try:
   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-invite-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
   count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_private.hive_annual_invites where email='browser-fixture@example.invalid' and cancelled_at is not null"],check=True,capture_output=True,text=True).stdout.strip()
   assert count=='1',count
