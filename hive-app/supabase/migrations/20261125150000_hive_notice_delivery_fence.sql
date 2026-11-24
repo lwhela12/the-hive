@@ -7,6 +7,14 @@ alter table hive_private.hive_board_notice_outbox add column lease_until timesta
 alter table hive_private.hive_board_notice_outbox add column provider_receipt text;
 alter table hive_private.hive_board_notice_outbox add column accepted_at timestamptz;
 
+-- No default delivery age is assumed. A future trusted configuration step
+-- must choose an age before any queued board notice can be sent.
+create table hive_private.hive_board_notice_delivery_policy (
+ singleton boolean primary key default true check(singleton),
+ max_age_seconds integer not null check(max_age_seconds between 1 and 31536000)
+);
+revoke all on hive_private.hive_board_notice_delivery_policy from public,anon,authenticated,service_role;
+
 -- A candidate disappears once sending has begun. A worker must claim before
 -- beginning delivery; an accepted or ambiguous request is never sendable again.
 create or replace function public.hive_board_notice_candidate(p_id uuid)
@@ -16,7 +24,9 @@ language sql stable security definer set search_path='' as $$
  from hive_private.hive_board_notice_outbox q join public.hive_vintage_board_posts p on p.id=q.post_id
  join public.hive_vintage_boards b on b.id=p.board_id
  join public.hive_vintage_notification_preferences pref on pref.community_id=q.community_id and pref.vintage=q.vintage and pref.user_id=q.recipient and pref.activity='board'
+ join hive_private.hive_board_notice_delivery_policy policy on policy.singleton
  where q.id=p_id and q.delivery_state in ('queued','leased')
+ and q.created_at<=statement_timestamp() and q.created_at>statement_timestamp()-make_interval(secs=>policy.max_age_seconds)
  and q.preference_revision=case q.channel when 'email' then pref.email_revision else pref.sms_revision end
  and hive_private.hive_board_notice_visible(q.community_id,q.recipient,q.post_id,q.reply_id,q.channel);
 $$;
@@ -29,6 +39,7 @@ begin
  select * into row_data from hive_private.hive_board_notice_outbox where id=p_id for update;
  if not found then return 'missing';end if;
  if row_data.delivery_state in ('sending','accepted','uncertain','canceled') then return row_data.delivery_state;end if;
+ if not exists(select 1 from hive_private.hive_board_notice_delivery_policy where singleton) then return 'policy_unconfigured';end if;
  if not exists(select 1 from public.hive_board_notice_candidate(p_id)) then
   update hive_private.hive_board_notice_outbox set delivery_state='canceled',lease_id=null,lease_until=null where id=p_id;return 'canceled';
  end if;
@@ -46,6 +57,7 @@ begin
  if not found then return 'missing';end if;
  if row_data.delivery_state='sending' and row_data.lease_id=p_lease then return 'already_started';end if;
  if row_data.delivery_state<>'leased' or row_data.lease_id is distinct from p_lease or row_data.lease_until<=clock_timestamp() then return 'not_leased';end if;
+ if not exists(select 1 from hive_private.hive_board_notice_delivery_policy where singleton) then return 'policy_unconfigured';end if;
  if not exists(select 1 from public.hive_board_notice_candidate(p_id)) then
   update hive_private.hive_board_notice_outbox set delivery_state='canceled',lease_id=null,lease_until=null where id=p_id;return 'canceled';
  end if;

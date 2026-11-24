@@ -736,7 +736,17 @@ try:
  asuser(3,queue,False)
  notice=service_check(queue)
  assert service_check(queue)==notice
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='0'
+ assert service_check(f"select hive_claim_board_notice('{notice}','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')")=='policy_unconfigured'
+ assert run(p+['-tAc',f"select delivery_state from hive_private.hive_board_notice_outbox where id='{notice}'"],capture_output=True,text=True).stdout.strip()=='queued'
+ run(p+['-c',"insert into hive_private.hive_board_notice_delivery_policy(max_age_seconds) values (86400)"],stdout=subprocess.DEVNULL)
+ asuser(3,'select * from hive_private.hive_board_notice_delivery_policy',False)
  assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
+ asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000097','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','Old notice','Test')")
+ stale=service_check(queue.replace('000000000096','000000000097'))
+ run(p+['-c',f"update hive_private.hive_board_notice_outbox set created_at=now()-interval '2 days' where id='{stale}'"],stdout=subprocess.DEVNULL)
+ assert service_check(f"select count(*) from hive_board_notice_candidate('{stale}')")=='0'
+ assert service_check(f"select hive_claim_board_notice('{stale}','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')")=='canceled'
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','sms',true)")
  assert service_check(f"select count(*) from hive_board_notice_candidate('{notice}')")=='1'
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','sms',false)")
@@ -760,6 +770,10 @@ try:
  assert service_check(claim)=='acquired'
  assert service_check(claim.replace(lease,other_lease))=='held'
  begin=f"select hive_begin_board_notice_send('{fresh}','{lease}')"
+ run(p+['-c',"delete from hive_private.hive_board_notice_delivery_policy"],stdout=subprocess.DEVNULL)
+ assert service_check(begin)=='policy_unconfigured'
+ assert run(p+['-tAc',f"select delivery_state from hive_private.hive_board_notice_outbox where id='{fresh}'"],capture_output=True,text=True).stdout.strip()=='leased'
+ run(p+['-c',"insert into hive_private.hive_board_notice_delivery_policy(max_age_seconds) values (86400)"],stdout=subprocess.DEVNULL)
  assert service_check(begin)=='started'
  assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='0'
  assert service_check(begin)=='already_started'
