@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {deliverAnnualBoardNotice} from '../supabase/functions/_shared/annualBoardDelivery.mjs';
+import {createResendBoardProvider} from '../supabase/functions/_shared/annualResendBoardProvider.mjs';
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const candidate={recipient:id,community_id:id,post_id:id,reply_id:lease,board_key:'help',channel:'email'};
 function fixture(){let state='queued',sends=[],contacts=0;return {
@@ -18,5 +19,7 @@ f=fixture();result=await deliverAnnualBoardNotice({...options(f),repository:{...
 f=fixture();result=await deliverAnnualBoardNotice({...options(f),repository:{...f.repository,begin:async()=> 'canceled'}});assert.equal(result.status,'canceled');assert.equal(f.sends.length,0);
 f=fixture();result=await deliverAnnualBoardNotice({...options(f),repository:{...f.repository,candidate:async()=>({...candidate,channel:'sms'})},resolveContact:async()=>({address:'+15550000000',verified:true,smsConsent:false})});assert.equal(result.status,'contact_unavailable');assert.equal(f.sends.length,0);
 f=fixture();result=await deliverAnnualBoardNotice({...options(f),repository:{...f.repository,finish:async()=>{throw Error('database unavailable')}}});assert.equal(result.status,'receipt_unconfirmed');assert.equal(f.sends.length,1);assert.equal(f.state,'sending');
+
+f=fixture();let providerCalls=0;const resend=createResendBoardProvider({apiKey:'fixture',from:'HIVE <hive@example.invalid>',origin:'https://hive.example.invalid',fetcher:async(_url,options)=>{providerCalls++;assert.equal(options.headers['Idempotency-Key'],`hive-board/${id}`);return {ok:true,json:async()=>({id:'fixture-receipt'})}}});result=await deliverAnnualBoardNotice({...options(f),provider:resend});assert.equal(result.status,'accepted');assert.equal(providerCalls,1);assert.equal((await deliverAnnualBoardNotice({...options(f),provider:resend})).status,'accepted');assert.equal(providerCalls,1);
 
 console.log('PASS: simulated board notification validates link and contact, honors the fence and holds uncertain sends; no network was used.');
