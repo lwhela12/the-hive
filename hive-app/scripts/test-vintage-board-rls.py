@@ -732,6 +732,15 @@ try:
  unfinished_link=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2025-07-16','87654321-0000-4000-8000-000000000001','https://drive.google.com/drive/folders/fixture')"],capture_output=True,text=True)
  assert unfinished_link.returncode!=0 and 'Packet matching is not ready' in unfinished_link.stderr
  run(p+['-c',"alter function hive_private.hive_packet_source_date_ready_temporarily_missing() rename to hive_packet_source_date_ready"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"insert into meetings(id,community_id,date,archived_at) values ('87654321-0000-4000-8000-000000000004','11111111-1111-4111-8111-111111111111','2024-06-10',now())"],stdout=subprocess.DEVNULL)
+ archived_find="select count(*) from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2024-06-10') where meeting_id='87654321-0000-4000-8000-000000000004'"
+ assert asuser(4,archived_find)=='1'
+ asuser(2,archived_find,False)
+ archived_link="select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2024-06-10','87654321-0000-4000-8000-000000000004','https://drive.google.com/drive/folders/archivedfixture')"
+ asuser(2,archived_link,False)
+ assert asuser(4,archived_link)=='87654321-0000-4000-8000-000000000004'
+ assert asuser(4,"select count(*) from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,null,null) where meeting_id='87654321-0000-4000-8000-000000000004'")=='1'
+ print('PASS: annual admins can match archived same-HIVE meetings; another HIVE is denied.')
  find="select meeting_date||':'||meeting_id from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2025-07-16')"
  assert asuser(4,find.replace("meeting_date||':'||meeting_id","count(*)").replace("2025-07-16')","2025-07-16') where meeting_id='87654321-0000-4000-8000-000000000001'"))=='1'
  asuser(2,find,False)

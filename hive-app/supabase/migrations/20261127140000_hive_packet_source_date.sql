@@ -23,7 +23,7 @@ begin
  if p_vintage is distinct from 2027 or auth.uid() is null or p_date is null or p_meeting is null or p_url is null or length(p_url)>2000 or p_url !~ '^https://drive[.]google[.]com/drive/folders/[A-Za-z0-9_-]+$' then raise exception 'Invalid meeting packet';end if;
  perform 1 from public.hive_vintage_memberships where community_id=p_community and vintage=p_vintage and user_id=auth.uid() for update;
  if not found or not public.hive_vintage_is_admin(p_community,p_vintage) or public.hive_vintage_selected_area(p_vintage,p_community) is null then raise exception 'Annual admin required';end if;
- perform 1 from public.meetings where id=p_meeting and community_id=p_community and archived_at is null and date between p_date-1 and p_date+1 for share;
+ perform 1 from public.meetings where id=p_meeting and community_id=p_community and date between p_date-1 and p_date+1 for share;
  if not found then raise exception 'Meeting needs review';end if;
  insert into public.hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url,source_date) values(p_community,p_vintage,p_meeting,p_url,p_date) on conflict do nothing;
  select packet_url,source_date into existing_url,existing_date from public.hive_vintage_meeting_packets where community_id=p_community and vintage=p_vintage and meeting_id=p_meeting for update;
