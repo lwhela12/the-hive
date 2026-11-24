@@ -508,6 +508,7 @@ try:
  asuser(4,"select * from hive_annual_feedback_recovery('22222222-2222-4222-8222-222222222222')",False)
  asuser(4,"select * from hive_annual_feedback_recovery('11111111-1111-4111-8111-111111111111',now(),null)",False)
  print('PASS: annual feedback recovery requires both owner and selected-HIVE admin access.')
+ run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-feedback-db.cjs',b/'psql',sock])
  mark_feedback=f"select hive_mark_annual_feedback_read('11111111-1111-4111-8111-111111111111','{feedback_first.split(chr(124))[0]}')"
  asuser(2,mark_feedback,False)
  assert asuser(4,mark_feedback)=='read'
