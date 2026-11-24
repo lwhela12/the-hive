@@ -663,6 +663,17 @@ export const SideRail = memo(function SideRail({
             : null),
         }}
       >
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <>
+          <View style={{alignItems:big?'flex-end':'center',paddingHorizontal:big?14:0,marginBottom:8}}>
+            <Pressable onPress={()=>changeSize(NEXT_SIZE[size])} accessibilityRole="button" accessibilityLabel={SIZE_STEP[size]} {...(Platform.OS==='web'?({title:SIZE_STEP[size]} as object):null)} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.16)'}}>
+              <Ionicons name={small?'chevron-forward':'chevron-back'} size={16} color="#fff"/>
+            </Pressable>
+          </View>
+          <View accessible accessibilityLabel="The HIVE" style={{alignItems:'center',justifyContent:'center',marginBottom:12,gap:4}}>
+            <Image source={hiveSeal(null)} style={{width:40,height:40}} contentFit="contain" accessibilityIgnoresInvertColors/>
+            {!small&&<Text style={{fontFamily:'Lato_700Bold',fontSize:big?16:10,color:'#fff',textAlign:'center'}}>The HIVE</Text>}
+          </View>
+        </> : <>
         {/* The name sits at the very top with the size button beside it, rather
             than underneath a button that pushed it down the page (Nat 2026-08-03). */}
         <View
@@ -718,6 +729,8 @@ export const SideRail = memo(function SideRail({
             <Ionicons name={small ? 'chevron-forward' : 'chevron-back'} size={16} color="#fff" />
           </Pressable>
         </View>
+
+        </>}
 
         {/* Who you are signed in as.
             Nat, 2026-08-04: "what if right here, on this side bar, we had a
@@ -956,11 +969,11 @@ export const SideRail = memo(function SideRail({
               list, so it is one slip away from every other row in the rail — and
               on a phone, where the big drawer is a full-height overlay, it is a
               slip away with a thumb rather than a cursor. */}
-          <Row
+          {process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' && <Row
             emoji="👋"
             label="Log out"
             onPress={() => setConfirmingLogOut(true)}
-          />
+          />}
 
           {/* Admin is in the rail from EVERYWHERE now (Nat 2026-08-04): "i said
               i only wanted admin from the HIVE-Wide, but i changed my mind, i
@@ -988,11 +1001,16 @@ export const SideRail = memo(function SideRail({
             </>
           ) : null}
         </BounceScrollView>
+        {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && <View style={{borderTopWidth:1,borderTopColor:'rgba(255,255,255,0.10)',paddingTop:4}}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Log out" onPress={()=>setConfirmingLogOut(true)} style={{minHeight:44,flexDirection:medium?'column':'row',alignItems:'center',justifyContent:big?'flex-start':'center',gap:medium?2:10,paddingHorizontal:big?16:0}}>
+            <Ionicons name="log-out-outline" size={20} color="#fff"/>{!small&&<Text style={{color:'#fff',fontSize:medium?10:14}}>Log out</Text>}
+          </Pressable>
+        </View>}
 
         <ConfirmDialog
           visible={confirmingLogOut}
           title="Log out of the HIVE?"
-          body="You’ll need to sign in again with Google to get back in."
+          body={process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? "You’ll need to sign in again to get back in." : "You’ll need to sign in again with Google to get back in."}
           confirmLabel="Log out"
           cancelLabel="Stay"
           onConfirm={() => {
