@@ -31,6 +31,8 @@ export async function deliverAnnualBoardNotice({id,lease,origin,repository,resol
  // provider call safe against a concurrent revocation, or not enable sending.
  let current;try{current=await resolveContact(candidate.recipient,candidate.channel)}catch{current=null}
  if(!usableContact(current,candidate.channel)||current.address!==contact.address){await repository.uncertain(id,lease);return {status:'contact_changed'};}
+ let eligible;try{eligible=await repository.recheck(id,lease)}catch{eligible='unavailable'}
+ if(eligible!=='eligible'){await repository.uncertain(id,lease).catch(()=>{});return {status:'withheld'};}
  let receipt;
  try{receipt=await provider.send({channel:candidate.channel,address:current.address,url,idempotencyKey:id})}catch{await repository.uncertain(id,lease);return {status:'uncertain'};}
  if(typeof receipt!=='string'||!receipt.trim()||receipt.length>300){await repository.uncertain(id,lease);return {status:'uncertain'};}

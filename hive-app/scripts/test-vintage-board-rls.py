@@ -909,6 +909,13 @@ try:
  assert run(p+['-tAc',f"select delivery_state from hive_private.hive_board_notice_outbox where id='{fresh}'"],capture_output=True,text=True).stdout.strip()=='leased'
  run(p+['-c',"insert into hive_private.hive_board_notice_delivery_policy(max_age_seconds) values (86400)"],stdout=subprocess.DEVNULL)
  assert service_check(begin)=='started'
+ recheck=f"select hive_recheck_board_notice_send('{fresh}','{lease}')"
+ asuser(3,recheck,False)
+ assert service_check(recheck)=='eligible'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',false)")
+ assert service_check(recheck)=='not_eligible'
+ asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
+ assert service_check(recheck)=='not_eligible'
  assert service_check(f"select count(*) from hive_board_notice_candidate('{fresh}')")=='0'
  assert service_check(begin)=='already_started'
  assert service_check(claim.replace(lease,other_lease))=='sending'

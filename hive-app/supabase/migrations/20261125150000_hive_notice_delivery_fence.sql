@@ -63,6 +63,22 @@ begin
  end if;
  update hive_private.hive_board_notice_outbox set delivery_state='sending' where id=p_id;return 'started';
 end $$;
+-- Recheck after contact lookup and immediately before provider dispatch.
+-- A true result cannot make the later external call atomic with opt-out.
+create function public.hive_recheck_board_notice_send(p_id uuid,p_lease uuid)
+returns text language sql stable security definer set search_path='' as $$
+ select case when exists(
+  select 1 from hive_private.hive_board_notice_outbox q
+  join public.hive_vintage_notification_preferences pref on pref.community_id=q.community_id and pref.vintage=q.vintage and pref.user_id=q.recipient and pref.activity='board'
+  join hive_private.hive_board_notice_delivery_policy policy on policy.singleton
+  where q.id=p_id and q.delivery_state='sending' and q.lease_id=p_lease and q.lease_until>statement_timestamp()
+   and q.created_at<=statement_timestamp() and q.created_at>statement_timestamp()-make_interval(secs=>policy.max_age_seconds)
+   and q.preference_revision=case q.channel when 'email' then pref.email_revision else pref.sms_revision end
+   and hive_private.hive_board_notice_visible(q.community_id,q.recipient,q.post_id,q.reply_id,q.channel)
+ ) then 'eligible' else 'not_eligible' end;
+$$;
+revoke all on function public.hive_recheck_board_notice_send(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_recheck_board_notice_send(uuid,uuid) to service_role;
 create function public.hive_finish_board_notice_send(p_id uuid,p_lease uuid,p_receipt text)
 returns text language plpgsql security definer set search_path='' as $$
 declare row_data hive_private.hive_board_notice_outbox%rowtype;

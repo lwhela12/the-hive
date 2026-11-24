@@ -7,6 +7,7 @@ export function createAnnualBoardRepository(client){
   claim:(id,lease)=>state('hive_claim_board_notice',{p_id:id,p_lease:lease}),
   candidate:async id=>{const rows=await call('hive_board_notice_candidate',{p_id:id});if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid notice candidate');return rows[0]??null},
   begin:(id,lease)=>state('hive_begin_board_notice_send',{p_id:id,p_lease:lease}),
+  recheck:(id,lease)=>state('hive_recheck_board_notice_send',{p_id:id,p_lease:lease}),
   finish:(id,lease,receipt)=>state('hive_finish_board_notice_send',{p_id:id,p_lease:lease,p_receipt:receipt}),
   uncertain:(id,lease)=>state('hive_mark_board_notice_uncertain',{p_id:id,p_lease:lease}),
  };
