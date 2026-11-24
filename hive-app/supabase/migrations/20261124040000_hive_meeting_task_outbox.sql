@@ -81,6 +81,21 @@ create function public.hive_queue_pilot_meeting(p_meeting uuid) returns integer 
 revoke all on function public.hive_queue_pilot_meeting(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_queue_pilot_meeting(uuid) to service_role;
 
+-- Re-evaluate the exact reviewed owner label: names and explicit aliases can
+-- change after the action was queued. Never infer a replacement person.
+create function hive_task_coordination.pilot_owner_still_matches(p_meeting uuid,p_community uuid,p_summary text,p_description text,p_owner uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select p_owner is null or exists(
+  select 1 from public.profiles owner join public.community_memberships m on m.user_id=owner.id and m.community_id=p_community
+  join lateral jsonb_array_elements(p_summary::jsonb->'action_items') item on btrim(item->>'description')=btrim(p_description)
+  where owner.id=p_owner and (
+   (lower(btrim(owner.name))=lower(btrim(coalesce(item->>'assigned_to_name',''))) and
+    (select count(*) from public.community_memberships m2 join public.profiles p2 on p2.id=m2.user_id where m2.community_id=p_community and lower(btrim(p2.name))=lower(btrim(owner.name)))=1)
+   or exists(select 1 from hive_task_coordination.meeting_owner_aliases alias where alias.meeting_id=p_meeting and alias.label=lower(btrim(coalesce(item->>'assigned_to_name',''))) and alias.user_id=p_owner)
+  ));
+$$;
+revoke all on function hive_task_coordination.pilot_owner_still_matches(uuid,uuid,text,text,uuid) from public,anon,authenticated,service_role;
+
 -- A trusted worker gets current details only if the queued source is unchanged.
 -- An archived, moved or edited item is returned as source_changed for review.
 create function public.hive_meeting_task_candidate(p_source uuid)
@@ -89,6 +104,7 @@ language sql stable security definer set search_path='' as $$
  select case when a.id is null or a.archived_at is not null or a.meeting_id<>q.meeting_id or a.community_id<>q.community_id
    or (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    or (a.assigned_to is not null and not exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
+   or not hive_task_coordination.pilot_owner_still_matches(q.meeting_id,q.community_id,q.source_summary,q.source_description,q.source_owner)
    or not exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
    or hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is distinct from q.source_actions
    then 'source_changed' else q.state end,
@@ -97,24 +113,28 @@ language sql stable security definer set search_path='' as $$
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_owner_still_matches(q.meeting_id,q.community_id,q.source_summary,q.source_description,q.source_owner)
    and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.description else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_owner_still_matches(q.meeting_id,q.community_id,q.source_summary,q.source_description,q.source_owner)
    and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.assigned_to else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_owner_still_matches(q.meeting_id,q.community_id,q.source_summary,q.source_description,q.source_owner)
    and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then a.due_date else null end,
  case when a.id is not null and a.archived_at is null and a.meeting_id=q.meeting_id and a.community_id=q.community_id
    and (a.description,a.assigned_to,a.due_date,coalesce(a.completed,false)) is not distinct from (q.source_description,q.source_owner,q.source_due,q.source_completed)
    and (a.assigned_to is null or exists(select 1 from public.community_memberships m where m.community_id=q.community_id and m.user_id=a.assigned_to))
    and exists(select 1 from public.meetings meeting where meeting.id=q.meeting_id and meeting.community_id=q.community_id and meeting.processing_status='complete' and meeting.summary::text=q.source_summary)
+   and hive_task_coordination.pilot_owner_still_matches(q.meeting_id,q.community_id,q.source_summary,q.source_description,q.source_owner)
    and hive_task_coordination.pilot_action_snapshot(q.meeting_id,q.community_id) is not distinct from q.source_actions
    then coalesce(a.completed,false) else null end
  from hive_task_coordination.meeting_outbox q left join public.action_items a on a.id=q.source_action_id
