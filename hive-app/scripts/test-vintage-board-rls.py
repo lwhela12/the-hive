@@ -50,6 +50,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127120000_hive_annual_packet_history.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127130000_hive_packet_explicit_match.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127140000_hive_packet_source_date.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
  run(p+['-c',"create function public.is_hive_owner() returns boolean language sql stable as $$ select auth.uid()='00000000-0000-4000-8000-000000000004'::uuid $$; create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb,status text default 'new',created_at timestamptz default now())"],stdout=subprocess.DEVNULL)
@@ -341,17 +342,17 @@ try:
  assert run(p+['-c',f"select description from action_items where meeting_id='{pilot}' and archived_at is null"],capture_output=True,text=True).stdout.strip()=='Replacement'
  assert run(p+['-c',f"select count(*) from hive_task_coordination.reviewed_action_batches where operation_id='{failed_batch}'"],capture_output=True,text=True).stdout.strip()=='0'
  print('PASS: reviewed action replacement is atomic and retry returns the original receipt.')
- run(p+['-c',f"insert into hive_vintage_meeting_packets values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],stdout=subprocess.DEVNULL)
+ run(p+['-c',f"insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],stdout=subprocess.DEVNULL)
  assert asuser(2,"select count(*) from hive_vintage_meeting_packets")=='1'
  assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='1'
  assert asuser(1,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='0'
  assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,current_date,null)")=='0'
  assert asuser(1,"select count(*) from hive_vintage_meeting_packets")=='0'
- wrong=subprocess.run(p+['-c',f"insert into hive_vintage_meeting_packets values ('11111111-1111-4111-8111-111111111111',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],capture_output=True,text=True)
+ wrong=subprocess.run(p+['-c',f"insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('11111111-1111-4111-8111-111111111111',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')"],capture_output=True,text=True)
  assert wrong.returncode!=0
- asuser(2,f"insert into hive_vintage_meeting_packets values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')",False)
+ asuser(2,f"insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('{community}',2026,'{pilot}','https://drive.google.com/drive/folders/fixture')",False)
  print('PASS: meeting packet links remain HIVE-scoped and cannot be created by members.')
- run(p+['-c',f"insert into meetings(id,community_id) select ('88888888-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'{community}' from generate_series(1,25) i;insert into hive_vintage_meeting_packets select '{community}',2026,id,'https://drive.google.com/drive/folders/fixture' from meetings where id::text like '88888888-%'"],stdout=subprocess.DEVNULL)
+ run(p+['-c',f"insert into meetings(id,community_id) select ('88888888-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'{community}' from generate_series(1,25) i;insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) select '{community}',2026,id,'https://drive.google.com/drive/folders/fixture' from meetings where id::text like '88888888-%'"],stdout=subprocess.DEVNULL)
  assert asuser(2,f"select count(*) from hive_vintage_packet_page('{community}',2026,null,null)")=='20'
  cursor=asuser(2,f"select meeting_date||'|'||meeting_id from hive_vintage_packet_page('{community}',2026,null,null) offset 19 limit 1")
  day,last_id=cursor.split('|')
@@ -710,11 +711,11 @@ try:
  assert asuser(4,link)=='87654321-0000-4000-8000-000000000001'
  assert asuser(4,link)=='87654321-0000-4000-8000-000000000001'
  assert asuser(4,"select count(*) from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,null,null) where meeting_id='87654321-0000-4000-8000-000000000001'")=='1'
- run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000003','11111111-1111-4111-8111-111111111111','2026-07-17'); insert into hive_vintage_meeting_packets values ('11111111-1111-4111-8111-111111111111',2026,'87654321-0000-4000-8000-000000000003','https://drive.google.com/drive/folders/history')"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000003','11111111-1111-4111-8111-111111111111','2026-07-17'); insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('11111111-1111-4111-8111-111111111111',2026,'87654321-0000-4000-8000-000000000003','https://drive.google.com/drive/folders/history')"],stdout=subprocess.DEVNULL)
  history="select count(*) from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,null,null) where meeting_id='87654321-0000-4000-8000-000000000003'"
  assert asuser(4,history)=='1'
  assert asuser(2,history)=='0'
- run(p+['-c',"insert into hive_vintage_meeting_packets values ('11111111-1111-4111-8111-111111111111',2027,'87654321-0000-4000-8000-000000000003','https://drive.google.com/drive/folders/current')"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('11111111-1111-4111-8111-111111111111',2027,'87654321-0000-4000-8000-000000000003','https://drive.google.com/drive/folders/current')"],stdout=subprocess.DEVNULL)
  assert asuser(4,history)=='1'
  assert asuser(4,history.replace('count(*)','packet_url'))=='https://drive.google.com/drive/folders/current'
  print('PASS: 2027 members can list same-HIVE historical packets once; another HIVE is denied.')
@@ -727,6 +728,12 @@ try:
  asuser(2,find,False)
  explicit="select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2025-07-16','87654321-0000-4000-8000-000000000001','https://drive.google.com/drive/folders/fixture')"
  assert asuser(4,explicit)=='87654321-0000-4000-8000-000000000001'
+ assert asuser(4,"select meeting_date from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,null,null) where meeting_id='87654321-0000-4000-8000-000000000001'")=='2025-07-16'
+ asuser(4,explicit.replace('2025-07-16','2025-07-17'),False)
+ run(p+['-c',"insert into hive_vintage_meeting_packets(community_id,vintage,meeting_id,packet_url) values ('11111111-1111-4111-8111-111111111111',2026,'87654321-0000-4000-8000-000000000002','https://drive.google.com/drive/folders/old')"],stdout=subprocess.DEVNULL)
+ newer="select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2025-07-18','87654321-0000-4000-8000-000000000002','https://drive.google.com/drive/folders/new')"
+ asuser(4,newer)
+ assert asuser(4,"select count(*) from hive_vintage_packet_page('11111111-1111-4111-8111-111111111111',2027,'2025-07-18','87654321-0000-4000-8000-000000000002') where meeting_id='87654321-0000-4000-8000-000000000002'")=='0'
  asuser(2,explicit,False)
  asuser(4,explicit.replace('2025-07-16','2025-07-14'),False)
  asuser(4,explicit.replace('/fixture','/different'),False)
