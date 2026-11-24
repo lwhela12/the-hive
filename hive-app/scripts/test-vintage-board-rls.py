@@ -1043,7 +1043,9 @@ try:
  run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-board-email-event-db.mjs',b/'psql',sock,race_id])
  assert service_check(f"select count(*) from hive_board_notice_recovery_queue(null,50) where notice_id='{race_id}'")=='0'
  asuser(4,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('abcdabcd-0000-4000-8000-000000000085','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000-0000-4000-8000-000000000004','legacy','End-to-end fixture','Fixture')")
- integrated_id=service_check("select hive_queue_board_notice('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000003','email','abcdabcd-0000-4000-8000-000000000085',null)")
+ captured=run(p+['-c',"select id from hive_private.hive_board_notice_outbox where community_id='11111111-1111-4111-8111-111111111111' and recipient='00000000-0000-4000-8000-000000000003' and channel='email' and post_id='abcdabcd-0000-4000-8000-000000000085'"],capture_output=True,text=True).stdout.strip().splitlines()
+ assert len(captured)==1,captured
+ integrated_id=captured[0]
  run(['node',pathlib.Path(__file__).resolve().parent/'test-annual-board-delivery-db.mjs',b/'psql',sock,integrated_id])
  print('PASS: notice delivery fencing prevents competing or ambiguous automatic retries; no message was sent.')
  print('PASS: queued board notices deduplicate and recheck audience, preference and annual membership; no delivery is enabled.')
