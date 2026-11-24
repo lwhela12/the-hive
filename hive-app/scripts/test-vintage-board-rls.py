@@ -50,6 +50,8 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127120000_hive_annual_packet_history.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127130000_hive_packet_explicit_match.sql'],stdout=subprocess.DEVNULL)
+ incomplete_packet=subprocess.run(p+['-c',"set role authenticated; select * from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2026-06-10')"],capture_output=True,text=True)
+ assert incomplete_packet.returncode!=0 and 'Packet matching is not ready' in incomplete_packet.stderr
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127140000_hive_packet_source_date.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
@@ -723,6 +725,12 @@ try:
  asuser(4,link.replace('drive.google.com/drive/folders/fixture','example.org/fixture'),False)
  run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000002','11111111-1111-4111-8111-111111111111','2025-07-17')"],stdout=subprocess.DEVNULL)
  asuser(4,link,False)
+ run(p+['-c',"alter function hive_private.hive_packet_source_date_ready() rename to hive_packet_source_date_ready_temporarily_missing"],stdout=subprocess.DEVNULL)
+ unfinished=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2025-07-16')"],capture_output=True,text=True)
+ assert unfinished.returncode!=0 and 'Packet matching is not ready' in unfinished.stderr
+ unfinished_link=subprocess.run(p+['-c',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2025-07-16','87654321-0000-4000-8000-000000000001','https://drive.google.com/drive/folders/fixture')"],capture_output=True,text=True)
+ assert unfinished_link.returncode!=0 and 'Packet matching is not ready' in unfinished_link.stderr
+ run(p+['-c',"alter function hive_private.hive_packet_source_date_ready_temporarily_missing() rename to hive_packet_source_date_ready"],stdout=subprocess.DEVNULL)
  find="select meeting_date||':'||meeting_id from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2025-07-16')"
  assert asuser(4,find.replace("meeting_date||':'||meeting_id","count(*)").replace("2025-07-16')","2025-07-16') where meeting_id='87654321-0000-4000-8000-000000000001'"))=='1'
  asuser(2,find,False)

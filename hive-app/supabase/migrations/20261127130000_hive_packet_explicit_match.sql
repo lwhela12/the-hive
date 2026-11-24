@@ -4,6 +4,7 @@ create function public.hive_find_annual_packet_meetings(p_community uuid,p_vinta
 returns table(meeting_id uuid,meeting_date date)
 language plpgsql stable security definer set search_path='' as $$
 begin
+ if to_regprocedure('hive_private.hive_packet_source_date_ready()') is null then raise exception 'Packet matching is not ready';end if;
  if p_vintage is distinct from 2027 or p_date is null or not public.hive_vintage_is_admin(p_community,p_vintage) or public.hive_vintage_selected_area(p_vintage,p_community) is null then raise exception 'Annual admin required';end if;
  return query select m.id,m.date from public.meetings m where m.community_id=p_community and m.archived_at is null and m.date between p_date-1 and p_date+1 order by m.date,m.id limit 20;
 end $$;
@@ -14,6 +15,7 @@ create function public.hive_link_annual_packet_match(p_community uuid,p_vintage 
 returns uuid language plpgsql security definer set search_path='' as $$
 declare existing text;
 begin
+ if to_regprocedure('hive_private.hive_packet_source_date_ready()') is null then raise exception 'Packet matching is not ready';end if;
  if p_vintage is distinct from 2027 or auth.uid() is null or p_date is null or p_meeting is null or p_url is null or length(p_url)>2000 or p_url !~ '^https://drive[.]google[.]com/drive/folders/[A-Za-z0-9_-]+$' then raise exception 'Invalid meeting packet';end if;
  perform 1 from public.hive_vintage_memberships where community_id=p_community and vintage=p_vintage and user_id=auth.uid() for update;
  if not found or not public.hive_vintage_is_admin(p_community,p_vintage) or public.hive_vintage_selected_area(p_vintage,p_community) is null then raise exception 'Annual admin required';end if;

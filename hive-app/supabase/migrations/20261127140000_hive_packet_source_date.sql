@@ -19,6 +19,7 @@ create or replace function public.hive_link_annual_packet_match(p_community uuid
 returns uuid language plpgsql security definer set search_path='' as $$
 declare existing_url text;existing_date date;
 begin
+ if to_regprocedure('hive_private.hive_packet_source_date_ready()') is null then raise exception 'Packet matching is not ready';end if;
  if p_vintage is distinct from 2027 or auth.uid() is null or p_date is null or p_meeting is null or p_url is null or length(p_url)>2000 or p_url !~ '^https://drive[.]google[.]com/drive/folders/[A-Za-z0-9_-]+$' then raise exception 'Invalid meeting packet';end if;
  perform 1 from public.hive_vintage_memberships where community_id=p_community and vintage=p_vintage and user_id=auth.uid() for update;
  if not found or not public.hive_vintage_is_admin(p_community,p_vintage) or public.hive_vintage_selected_area(p_vintage,p_community) is null then raise exception 'Annual admin required';end if;
@@ -30,3 +31,7 @@ begin
  if existing_date is null then update public.hive_vintage_meeting_packets set source_date=p_date where community_id=p_community and vintage=p_vintage and meeting_id=p_meeting;end if;
  return p_meeting;
 end $$;
+
+-- Install marker last so an interrupted migration never enables the match path.
+create function hive_private.hive_packet_source_date_ready() returns boolean language sql immutable set search_path='' as $$ select true $$;
+revoke all on function hive_private.hive_packet_source_date_ready() from public,anon,authenticated;
