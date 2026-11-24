@@ -214,7 +214,11 @@ try:
  pilot4='99999999-0000-4000-8000-000000000040';action4='99999999-0000-4000-8000-000000000041'
  run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot4}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Uncertain pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot4}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action4}','{pilot4}','{community}','00000000-0000-4000-8000-000000000002','Uncertain pilot task')'''],stdout=subprocess.DEVNULL)
  assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
- run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3,action4])
+ pilot6='99999999-0000-4000-8000-000000000090';action6='99999999-0000-4000-8000-000000000091'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot6}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Changing pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot6}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action6}','{pilot6}','{community}','00000000-0000-4000-8000-000000000002','Changing pilot task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot6}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3,action4,action6])
+ assert run(p+['-tAc',f"select state||'|'||canonical_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action6}'"],capture_output=True,text=True).stdout.strip()=='needs_review|'+'7'*48
  assert run(p+['-tAc',f"select state||'|'||observed_task_id||'|'||coalesce(canonical_task_id,'unverified') from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action4}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'e'*48+'|unverified'
  report=f"select transfer_state||'|'||task_reference from hive_pilot_transfer_report('{pilot4}',null)"
  asuser(2,report,False)
