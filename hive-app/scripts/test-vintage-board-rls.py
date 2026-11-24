@@ -651,6 +651,11 @@ try:
  asuser(5,tech_focus)
  assert run(p+['-c',"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000022'"],capture_output=True,text=True).stdout.strip()=='Tech adaptation: Local activity'
  assert asuser(5,tech_focus)==asuser(5,tech_focus)
+ assert asuser(4,"select count(*) from hive_vintage_help_notes('11111111-1111-4111-8111-111111111111',3)")=='2'
+ assert asuser(5,"select count(*) from hive_vintage_help_notes('22222222-2222-4222-8222-222222222222',3)")=='2'
+ asuser(3,"select * from hive_vintage_help_notes('22222222-2222-4222-8222-222222222222',3)",False)
+ asuser(5,"update hive_vintage_board_replies set content='Edited local activity' where id='abcdabcd-0000-4000-8000-000000000022'")
+ assert asuser(4,"select content from hive_vintage_help_notes('11111111-1111-4111-8111-111111111111',3) where area='tech'")=='Edited local activity'
  run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='22222222-2222-4222-8222-222222222222' and user_id='00000000-0000-4000-8000-000000000005' and vintage=2027"],stdout=subprocess.DEVNULL)
  print('PASS: 2027 shared Help distinguishes Legacy focus from Tech adaptation and retries safely.')
  asuser(3,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
