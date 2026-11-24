@@ -5,7 +5,7 @@ type Availability={id:string;name:string;kind:'away'|'available';start_date:stri
 export type AnnualCalendarData={events:AnnualEventDetail[];helpLinks:Record<string,string>;birthdays:Birthday[];availability:Availability[]};
 // Exact counts detect a server-imposed page cap and membership/data changes
 // during pagination. A stable unique ordering prevents page overlap.
-async function readAll<T>(query:()=>any,order:string):Promise<T[]>{
+export async function readAll<T>(query:()=>any,order:string):Promise<T[]>{
  const rows:T[]=[];let expected:number|null=null;
  while(true){const result=await query().order(order,{ascending:true}).range(rows.length,rows.length+99);
   if(result.error||!Array.isArray(result.data)||!Number.isInteger(result.count)||result.count<0||result.count>10000)throw Error('Calendar unavailable');
