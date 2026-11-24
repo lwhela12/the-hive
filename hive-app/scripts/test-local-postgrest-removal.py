@@ -20,6 +20,14 @@ try:
   except (OSError,urllib.error.URLError):pass
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
+ original_role=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select membership_id from hive_private.hive_annual_treasurers where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"],check=True,capture_output=True,text=True).stdout.strip()
+ try:
+  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-treasurer-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+  role=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select m.user_id from hive_private.hive_annual_treasurers t join hive_vintage_memberships m on m.id=t.membership_id where t.community_id='11111111-1111-4111-8111-111111111111' and t.vintage=2027"],check=True,capture_output=True,text=True).stdout.strip()
+  assert role=='00000000-0000-4000-8000-000000000009',role
+ finally:
+  restore="update hive_private.hive_annual_treasurers set membership_id='"+original_role+"' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027" if original_role else "delete from hive_private.hive_annual_treasurers where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"
+  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',restore+"; delete from hive_private.hive_annual_treasurer_receipts where member='00000000-0000-4000-8000-000000000009'"],check=True,stdout=subprocess.DEVNULL)
  try:
   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-interest-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
   review=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select decision||'|'||version from hive_private.hive_interest_decisions where interest_id='98765432-0000-4000-8000-000000000024'"],check=True,capture_output=True,text=True).stdout.strip()
