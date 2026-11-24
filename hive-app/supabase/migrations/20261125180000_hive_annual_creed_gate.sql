@@ -16,6 +16,7 @@ begin
  select lower(btrim(u.email)) into email from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null;
  select * into invite from hive_private.hive_annual_invites where token=p_token;
  if email is null or not found or invite.email<>email or invite.cancelled_at is not null or invite.vintage<>2027 or (invite.accepted_by is not null and invite.accepted_by<>auth.uid()) or (invite.accepted_by is null and invite.expires_at<=now()) then raise exception 'Invitation unavailable';end if;
+ if invite.accepted_at is null and exists(select 1 from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_interest_submissions s on s.id=l.interest_id where l.invite_token=p_token and (s.decision<>'approved_for_invite' or s.decision_version<>l.decision_version)) then raise exception 'Invitation unavailable';end if;
  select * into prior from hive_private.hive_annual_creed_acceptances where invite_token=p_token and user_id=auth.uid();
  if found then return query select prior.creed_text,prior.creed_hash;return;end if;
  content:=public.hive_creed();

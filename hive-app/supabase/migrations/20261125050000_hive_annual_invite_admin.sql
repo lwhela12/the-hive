@@ -1,11 +1,12 @@
 -- Pending invitations remain visible only to admins of their own HIVE.
 create unique index hive_annual_one_pending_email on hive_private.hive_annual_invites(community_id,vintage,email) where accepted_at is null and cancelled_at is null;
 create function public.hive_annual_invitation_list(p_community uuid,p_vintage integer)
-returns table(invite_id uuid,token uuid,email text,expires_at timestamptz,preview boolean,accepted_at timestamptz,cancelled_at timestamptz,created_at timestamptz)
+returns table(invite_id uuid,token uuid,email text,expires_at timestamptz,preview boolean,accepted_at timestamptz,cancelled_at timestamptz,created_at timestamptz,approval_changed boolean)
 language plpgsql stable security definer set search_path='' as $$
 begin
  if not public.hive_vintage_is_admin(p_community,p_vintage) then raise exception 'Annual admin required';end if;
- return query select i.operation_id,case when i.accepted_at is null and i.cancelled_at is null then i.token else null::uuid end,i.email,i.expires_at,i.preview,i.accepted_at,i.cancelled_at,i.created_at
+ return query select i.operation_id,case when i.accepted_at is null and i.cancelled_at is null then i.token else null::uuid end,i.email,i.expires_at,i.preview,i.accepted_at,i.cancelled_at,i.created_at,
+  exists(select 1 from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_interest_submissions s on s.id=l.interest_id where l.invite_token=i.token and (s.decision<>'approved_for_invite' or s.decision_version<>l.decision_version))
  from hive_private.hive_annual_invites i where i.community_id=p_community and i.vintage=p_vintage order by i.created_at desc,i.token desc limit 200;
 end $$;
 revoke all on function public.hive_annual_invitation_list(uuid,integer) from public,anon,authenticated;

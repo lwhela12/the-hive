@@ -640,12 +640,16 @@ try:
  asuser(4,interest_invite.replace(',1,',',2,'),False)
  interest_token=asuser(4,interest_invite)
  assert asuser(4,interest_invite)==interest_token
+ assert service_check(f"select hive_annual_invite_matches('{interest_token}','new@example.invalid')")=='t'
+ assert asuser(4,f"select approval_changed from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027) where token='{interest_token}'")=='f'
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_invites i on i.token=l.invite_token where l.interest_id='{annual_interest}' and i.email='new@example.invalid' and l.decision_version=1"],capture_output=True,text=True).stdout.strip()=='1'
  run(p+['-c',f"begin; update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'; rollback"],stdout=subprocess.DEVNULL)
  asuser(4,interest_invite.replace('000000000098','000000000099'),False)
  changed=annual_decision.replace(',0,',',1,').replace('approved_for_invite','not_moving_forward').replace('000000000080','000000000100')
  assert asuser(4,changed)=='2'
  asuser(4,interest_invite,False)
+ assert service_check(f"select hive_annual_invite_matches('{interest_token}','new@example.invalid')")=='f'
+ assert asuser(4,f"select approval_changed from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027) where token='{interest_token}'")=='t'
  rejected=subprocess.run(p+['-c',f"update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'"],capture_output=True,text=True)
  assert rejected.returncode!=0 and 'Invitation approval changed' in rejected.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_annual_invites where token='{interest_token}' and accepted_at is null"],capture_output=True,text=True).stdout.strip()=='1'
