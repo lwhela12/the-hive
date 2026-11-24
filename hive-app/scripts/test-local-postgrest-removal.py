@@ -37,8 +37,18 @@ try:
    subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-preferences-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000088')],check=True)
    count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_vintage_notification_preferences where user_id='00000000-0000-4000-8000-000000000088' and ((activity='board' and not email_enabled and sms_enabled) or (activity<>'board' and email_enabled and sms_enabled))"],check=True,capture_output=True,text=True).stdout.strip()
    assert count=='4',count
+   def asfixture(user,statement):
+    return subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-tAc',"set role authenticated; select set_config('request.jwt.claim.sub','"+user+"',false); "+statement],check=True,capture_output=True,text=True).stdout.strip().splitlines()[-1]
+   author='00000000-0000-4000-8000-000000000004';member='00000000-0000-4000-8000-000000000088'
+   off='abcdabcd-0000-4000-8000-00000000cc01';on='abcdabcd-0000-4000-8000-00000000cc02'
+   def addpost(post):asfixture(author,"insert into hive_vintage_board_posts(id,board_id,author_id,audience,title,content) values ('"+post+"','dddddddd-dddd-4ddd-8ddd-dddddddddddd','"+author+"','legacy','Preference fixture','Fixture')")
+   def queued(post):return subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_private.hive_board_notice_outbox where post_id='"+post+"' and recipient='"+member+"' and channel='email'"],check=True,capture_output=True,text=True).stdout.strip()
+   addpost(off);assert queued(off)=='0'
+   asfixture(member,"select * from hive_set_annual_notification_preference('11111111-1111-4111-8111-111111111111',2027,'board','email',true)")
+   addpost(on);assert queued(on)=='1'
+   print('PASS: settings-screen opt-out prevents automatic email capture until re-enabled.')
   finally:
-   subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"update hive_vintage_memberships set state='revoked' where user_id='00000000-0000-4000-8000-000000000088'; delete from hive_vintage_preview_grants where user_id='00000000-0000-4000-8000-000000000088'"],check=True,stdout=subprocess.DEVNULL)
+   subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_board_notice_outbox where post_id in ('abcdabcd-0000-4000-8000-00000000cc01','abcdabcd-0000-4000-8000-00000000cc02'); delete from hive_vintage_board_posts where id in ('abcdabcd-0000-4000-8000-00000000cc01','abcdabcd-0000-4000-8000-00000000cc02'); update hive_vintage_memberships set state='revoked' where user_id='00000000-0000-4000-8000-000000000088'; delete from hive_vintage_preview_grants where user_id='00000000-0000-4000-8000-000000000088'"],check=True,stdout=subprocess.DEVNULL)
  original_role=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select membership_id from hive_private.hive_annual_treasurers where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"],check=True,capture_output=True,text=True).stdout.strip()
  try:
   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-treasurer-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
