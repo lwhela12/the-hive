@@ -184,6 +184,16 @@ export default function LoginScreen() {
   const [rememberedEmail, setRememberedEmail] = useState<string | null>(null);
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const safeReturnTo = sanitizeReturnTo(returnTo);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027' || !safeReturnTo || typeof window === 'undefined') return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (url.pathname !== '/login' || url.searchParams.get('returnTo') === safeReturnTo) return;
+      url.searchParams.set('returnTo', safeReturnTo);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [safeReturnTo]);
   const authBusy = loading || emailLoading;
 
   const accountHint = rememberedEmail ? maskEmailForHint(rememberedEmail) : null;
