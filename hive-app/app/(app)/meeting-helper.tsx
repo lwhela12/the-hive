@@ -12,6 +12,7 @@ import { pacificCalendarDate } from '../../lib/endOfMonthPeriod';
 import { ideaRanking, tallyIdeaRankings } from '../../lib/ideaRanking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Linking,
   type ScrollView,
   Modal,
@@ -77,6 +78,7 @@ import { parseAmericanDate } from '../../lib/dateUtils';
 import { networkingEventDescription, normalizeEventInfoUrl } from '../../lib/networkingEvent';
 import { AppHeader } from '../../components/navigation';
 import { showAlert } from '../../lib/showAlert';
+import { AnnualCalendar } from '../../components/vintage/AnnualCalendar';
 import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft,replaceDeferredHelpDraft} from '../../lib/vintageHelpNotesStorage';
 import { getMentionedMembers, hasBroadcastMention } from '../../lib/mentions';
 import { useMentionReach } from '../../lib/hooks/useMentionableMembers';
@@ -647,6 +649,15 @@ function formatBalance(balance: number) {
 }
 
 export default function MeetingHelperScreen() {
+  if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return <AnnualCalendarScreen />;
+  return <LegacyMeetingHelperScreen />;
+}
+function AnnualCalendarScreen() {
+  const {communityId,session}=useAuth();
+  if (!communityId || !session?.user.id) return <ActivityIndicator accessibilityLabel="Loading calendar" />;
+  return <SafeAreaView style={{flex:1,backgroundColor:PAPER}} edges={['top']}><AnnualCalendar key={`${communityId}:${session.user.id}`} communityId={communityId} userId={session.user.id}/></SafeAreaView>;
+}
+function LegacyMeetingHelperScreen() {
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
   // These live as sibling tab screens, so router.back() can't be trusted to
