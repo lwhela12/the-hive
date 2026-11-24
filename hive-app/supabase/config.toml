@@ -259,3 +259,8 @@ verify_jwt = false
 # disabled by default and verifies the provider signature before any write.
 [functions.annual-board-email-event]
 verify_jwt = false
+
+# The worker uses Supabase's secret-key auth wrapper and remains disabled
+# until its separate worker, provider and event settings are configured.
+[functions.annual-board-email-worker]
+verify_jwt = false
