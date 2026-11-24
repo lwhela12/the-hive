@@ -34,6 +34,10 @@ try:
  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-reference-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
  count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_vintage_references where title='Synthetic local reference'"],check=True,capture_output=True,text=True).stdout.strip()
  assert count=='1',count
+ subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"insert into meetings(id,community_id,date) values ('abcdabcd-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111','2026-06-11')"],check=True,stdout=subprocess.DEVNULL)
+ subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-packet-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+ count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_vintage_meeting_packets where meeting_id='abcdabcd-0000-4000-8000-000000000001' and source_date='2026-06-10'"],check=True,capture_output=True,text=True).stdout.strip()
+ assert count=='1',count
  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-removal-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000002')],check=True)
 finally:
  server.terminate()
