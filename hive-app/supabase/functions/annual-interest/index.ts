@@ -25,7 +25,9 @@ serve(async(req)=>{
  try{
   const admin=createClient(url,serviceKey,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
   const result=await admin.rpc('hive_submit_2027_interest',{p_area:area,p_email:email,p_name:name,p_message:message});
-  if(result.error||!['received','closed'].includes(result.data))throw Error('unavailable');
+  if(result.error||!['received','closed','busy','unavailable'].includes(result.data))throw Error('unavailable');
+  if(result.data==='unavailable')return errorResponse('2027 interest is not available yet.',503);
+  if(result.data==='busy')return errorResponse('The form is busy. Please try again later.',429);
   return jsonResponse({status:result.data});
  }catch{return errorResponse('Could not save your request. Please try again.',503)}
 });

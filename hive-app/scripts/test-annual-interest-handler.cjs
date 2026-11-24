@@ -11,9 +11,11 @@ const modules={
  '../_shared/cors.ts':{handleCors:()=>null,jsonResponse:json,errorResponse:(message,status=400)=>json({error:message},status)},
 };
 const ctx={exports:{},require:name=>{if(!modules[name])throw Error(name);return modules[name]},Deno:{env:{get:key=>env[key]}},Response,Request,AbortSignal,console,fetch:async(url,options)=>{verifyCalls++;assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');const body=JSON.parse(options.body);assert.equal(body.secret,'fixture-secret');return {ok:true,json:async()=>verification}}};vm.runInNewContext(js,ctx);
-async function send(payload){writes=[];verifyCalls=0;dbResult={data:'received',error:null};const res=await handler(new Request('https://hive.example.invalid/interest',{method:'POST',body:JSON.stringify(payload)}));return {status:res.status,body:await res.json(),writes,verifyCalls}}
+async function send(payload,status='received'){writes=[];verifyCalls=0;dbResult={data:status,error:null};const res=await handler(new Request('https://hive.example.invalid/interest',{method:'POST',body:JSON.stringify(payload)}));return {status:res.status,body:await res.json(),writes,verifyCalls}}
 (async()=>{const input={area:'legacy',email:'Test@Example.invalid',name:'Fixture',message:'Hello',turnstileToken:'fixture-token'};verification={success:true,hostname:'hive.example.invalid',action:'hive-2027-interest'};
  let r=await send(input);assert.equal(r.status,200);assert.equal(r.body.status,'received');assert.equal(r.writes.length,1);assert.equal(r.writes[0].p_email,'test@example.invalid');
+ r=await send(input,'busy');assert.equal(r.status,429);assert.match(r.body.error,/try again later/i);
+ r=await send(input,'unavailable');assert.equal(r.status,503);
  env.HIVE_2027_INTEREST_ENABLED='false';r=await send(input);assert.equal(r.status,503);assert.equal(r.verifyCalls,0);assert.equal(r.writes.length,0);env.HIVE_2027_INTEREST_ENABLED='true';
  for(const bad of [{success:false},{success:true,hostname:'elsewhere.invalid',action:'hive-2027-interest'},{success:true,hostname:'hive.example.invalid',action:'other'},null]){verification=bad;r=await send(input);assert.equal(r.status,403);assert.equal(r.writes.length,0)}
  verification={success:true,hostname:'hive.example.invalid',action:'hive-2027-interest'};r=await send({...input,email:'a@b@example.invalid'});assert.equal(r.status,400);assert.equal(r.verifyCalls,0);assert.equal(r.writes.length,0);

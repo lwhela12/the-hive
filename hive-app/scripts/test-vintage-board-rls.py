@@ -745,6 +745,9 @@ try:
  assert run(p+['-c',"select hive_private.hive_2027_interest_open('tech','2028-01-01 08:00:00+00')"],capture_output=True,text=True).stdout.strip()=='f'
  submit="select hive_submit_2027_interest('legacy','New@Example.invalid','Fixture','Original')"
  asuser(4,submit,False)
+ assert service_check(submit)=='unavailable'
+ run(p+['-c',"insert into hive_private.hive_interest_intake_limits values ('legacy',3600,100),('tech',3600,100)"],stdout=subprocess.DEVNULL)
+ asuser(4,'select * from hive_private.hive_interest_intake_limits',False)
  assert service_check(submit)=='received'
  assert service_check(submit.replace('Original','Overwrite'))=='received'
  assert asuser(4,"select count(*) from hive_annual_new_interest_page('11111111-1111-4111-8111-111111111111',2027,null,null)")=='1'
@@ -791,6 +794,14 @@ try:
  rejected=subprocess.run(p+['-c',f"update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'"],capture_output=True,text=True)
  assert rejected.returncode!=0 and 'Invitation approval changed' in rejected.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_annual_invites where token='{interest_token}' and accepted_at is null"],capture_output=True,text=True).stdout.strip()=='1'
+ run(p+['-c',"update hive_private.hive_interest_intake_limits set max_submissions=2 where area='legacy'"],stdout=subprocess.DEVNULL)
+ intake_workers=[subprocess.Popen(p+['-tAc',f"set role service_role; select hive_submit_2027_interest('legacy','race{index}@example.invalid','Fixture','Concurrent')"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for index in range(2)]
+ intake_results=[]
+ for worker in intake_workers:
+  output,error=worker.communicate(timeout=15);assert worker.returncode==0,(output,error);intake_results.append(output.splitlines()[-1])
+ assert sorted(intake_results)==['busy','received'],intake_results
+ assert service_check(submit)=='busy'
+ print('PASS: missing intake limit fails closed and simultaneous requests respect the configured shared limit.')
  print('PASS: approved annual interest links an invitation to the exact request, rejects stale approval and sends no message.')
  print('PASS: annual intake cutoff, private service write, deduplication and HIVE-scoped admin read.')
  invite="select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'abcdabcd-0000-4000-8000-000000000028','invitee@example.org','2026-12-15 12:00+00',true)"

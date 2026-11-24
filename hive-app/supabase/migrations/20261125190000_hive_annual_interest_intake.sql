@@ -8,6 +8,15 @@ create table hive_private.hive_annual_interest_submissions (
  unique(community_id,vintage,email)
 );
 revoke all on hive_private.hive_annual_interest_submissions from public,anon,authenticated,service_role;
+create index hive_annual_interest_rate_window on hive_private.hive_annual_interest_submissions(community_id,vintage,submitted_at);
+-- No production limit is guessed. A trusted operator must configure both
+-- fields for each HIVE before its public intake can accept requests.
+create table hive_private.hive_interest_intake_limits (
+ area text primary key check(area in ('legacy','tech')),
+ window_seconds integer not null check(window_seconds between 60 and 86400),
+ max_submissions integer not null check(max_submissions between 1 and 10000)
+);
+revoke all on hive_private.hive_interest_intake_limits from public,anon,authenticated,service_role;
 create function hive_private.hive_2027_interest_open(p_area text,p_now timestamptz)
 returns boolean language sql stable set search_path='' as $$
  select case p_area
@@ -18,12 +27,16 @@ $$;
 revoke all on function hive_private.hive_2027_interest_open(text,timestamptz) from public,anon,authenticated,service_role;
 create function public.hive_submit_2027_interest(p_area text,p_email text,p_name text,p_message text)
 returns text language plpgsql security definer set search_path='' as $$
-declare address text:=lower(btrim(p_email));target uuid;
+declare address text:=lower(btrim(p_email));target uuid;policy hive_private.hive_interest_intake_limits%rowtype;
 begin
  if p_area not in ('legacy','tech') or p_area is null or p_email is null or length(address)>254 or address !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or length(coalesce(p_name,''))>120 or length(coalesce(p_message,''))>4000 then raise exception 'Invalid submission';end if;
  if not hive_private.hive_2027_interest_open(p_area,clock_timestamp()) then return 'closed';end if;
  select case p_area when 'legacy' then legacy_community_id else tech_community_id end into target from public.hive_vintage_board_groups where vintage=2027;
  if target is null then raise exception 'Intake unavailable';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('hive-interest:'||p_area,0));
+ select * into policy from hive_private.hive_interest_intake_limits where area=p_area for share;
+ if not found then return 'unavailable';end if;
+ if (select count(*) from hive_private.hive_annual_interest_submissions i where i.community_id=target and i.vintage=2027 and i.submitted_at>clock_timestamp()-make_interval(secs=>policy.window_seconds))>=policy.max_submissions then return 'busy';end if;
  -- Repeats never overwrite earlier details or reveal whether an email exists.
  insert into hive_private.hive_annual_interest_submissions(community_id,vintage,email,name,message)
  values(target,2027,address,nullif(btrim(p_name),''),nullif(btrim(p_message),'')) on conflict(community_id,vintage,email) do nothing;
