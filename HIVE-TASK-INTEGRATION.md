@@ -381,3 +381,7 @@ Invitation partial-install guard: the undeployed invitation-creation function no
 Invitation retry coordination: the local admin screen now claims and clears pending create/cancel operations under the device lock, checks cancellation receipts, and preserves a different invitation draft while retrying an earlier request. An isolated two-tab browser fixture with simulated service responses verifies one pending request and the second draft; storage tests and TypeScript passed. Real invitation creation, hosted service, and native cross-process behavior remain unverified; no real invitation or message was sent.
 
 Invitation local API recovery: an isolated browser created a synthetic invitation through local PostgREST and disposable PostgreSQL, deliberately lost the confirmation, reloaded, and retried. The database contained exactly one invitation for the synthetic address before cleanup; the full local regression passed. This did not send email or test real Auth, provider delivery or hosted configuration.
+
+### Invitation acceptance and access refresh (local verification)
+
+An isolated browser used the real local API and a synthetic verified invitee to load the creed, require agreement, accept an invitation, and record one acceptance. A simulated profile-refresh failure now reports that acceptance succeeded instead of incorrectly reporting that the invitation failed. The disposable database regression and TypeScript check passed. This does not verify hosted authentication, a real invitation, email delivery, or actual member access.

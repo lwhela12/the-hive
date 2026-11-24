@@ -26,6 +26,11 @@ try:
   assert count=='1',count
  finally:
   subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_annual_invites where email='browser-fixture@example.invalid'"],check=True,stdout=subprocess.DEVNULL)
+ subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000010','accept-fixture@example.invalid',now()); insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000010','Acceptance Fixture')"],check=True,stdout=subprocess.DEVNULL)
+ invite=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select hive_create_annual_invite('11111111-1111-4111-8111-111111111111',2027,'eeeeeeee-0000-4000-8000-000000000010','accept-fixture@example.invalid',now()+interval '7 days',true)"],check=True,capture_output=True,text=True).stdout.strip().splitlines()[-1]
+ subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-accept-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000010'),invite],check=True)
+ accepted=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_private.hive_annual_creed_acceptances where user_id='00000000-0000-4000-8000-000000000010'"],check=True,capture_output=True,text=True).stdout.strip()
+ assert accepted=='1',accepted
  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-removal-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000002')],check=True)
 finally:
  server.terminate()
