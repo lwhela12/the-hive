@@ -283,7 +283,12 @@ export default function AppLayout() {
           : '/(auth)/login'
       );
     } else if (!communityId) {
-      router.replace((process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? '/annual-access' : '/join') as never);
+      if (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') {
+        const returnTo = currentReturnTo(pathname, returnParams);
+        router.replace((returnTo && returnTo !== '/annual-access'
+          ? { pathname: '/annual-access', params: { returnTo } }
+          : '/annual-access') as never);
+      } else router.replace('/join' as never);
     }
   }, [loading, session, communityId, pathname]);
 
