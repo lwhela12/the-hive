@@ -900,6 +900,19 @@ try:
  assert [x for x in batch if x in ('0','1','acquired')]==['1','0','acquired'],batch
  stale_first=run(p+['-At','-c',f"begin; update hive_private.hive_board_notice_outbox set delivery_state='canceled' where id not in ('{fresh}','{stale}'); update hive_private.hive_board_notice_outbox set delivery_state='queued' where id='{stale}'; set local role service_role; select count(*) from hive_claim_board_email_batch('{lease}',1) where notice_id='{fresh}'; reset role; select delivery_state from hive_private.hive_board_notice_outbox where id='{stale}'; rollback"],capture_output=True,text=True).stdout.splitlines()
  assert [x for x in stale_first if x in ('0','1','canceled')]==['1','canceled'],stale_first
+ first_batch=subprocess.Popen(p+['-c',f"set application_name='hive_batch_fixture'; begin; update hive_private.hive_board_notice_outbox set delivery_state='canceled' where id<>'{fresh}'; set local role service_role; select count(*) from hive_claim_board_email_batch('{lease}',1) where notice_id='{fresh}'; select pg_sleep(3); rollback"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ try:
+  deadline=time.monotonic()+5
+  while time.monotonic()<deadline:
+   if run(p+['-c',"select count(*) from pg_stat_activity where application_name='hive_batch_fixture' and wait_event='PgSleep'"],capture_output=True,text=True).stdout.strip()=='1':break
+   if first_batch.poll() is not None:raise AssertionError('first batch stopped before lock was observed')
+   time.sleep(.05)
+  else:raise AssertionError('first batch lock was not observed')
+  assert service_check(f"select count(*) from hive_claim_board_email_batch('{other_lease}',1)")=='0'
+  first_output,first_error=first_batch.communicate(timeout=6)
+  assert first_batch.returncode==0 and '1' in first_output.splitlines(),(first_output,first_error)
+ finally:
+  if first_batch.poll() is None:first_batch.terminate();first_batch.wait(timeout=5)
  claim=f"select hive_claim_board_notice('{fresh}','{lease}')"
  asuser(3,claim,False)
  assert service_check(claim)=='acquired'
