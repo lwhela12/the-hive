@@ -77,6 +77,7 @@ import { parseAmericanDate } from '../../lib/dateUtils';
 import { networkingEventDescription, normalizeEventInfoUrl } from '../../lib/networkingEvent';
 import { AppHeader } from '../../components/navigation';
 import { showAlert } from '../../lib/showAlert';
+import {claimHelpNote,clearHelpNote} from '../../lib/vintageHelpNotesStorage';
 import { getMentionedMembers, hasBroadcastMention } from '../../lib/mentions';
 import { useMentionReach } from '../../lib/hooks/useMentionableMembers';
 import {
@@ -1749,21 +1750,19 @@ export default function MeetingHelperScreen() {
       const key = `hive-help-focus:2027:${communityId}:${profile.id}:${month}`;
       setMonthFocusSaving(monthLabel);
       try {
-        const saved = await AsyncStorage.getItem(key);
-        const pending: { operation: string; focus: string } = saved ? JSON.parse(saved) : { operation: Crypto.randomUUID(), focus };
+        const pending = await claimHelpNote(key, { operation: Crypto.randomUUID(), focus });
         if (pending.focus !== focus) {
           deferredFocusDrafts.current[monthLabel] = focus;
           setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: pending.focus }));
           showAlert('Finish the earlier post', 'The earlier focus is back in the box. Retry it first; your new focus will return afterward.');
           return;
         }
-        if (!saved) await AsyncStorage.setItem(key, JSON.stringify(pending));
         const { error } = await (supabase as any).rpc('hive_vintage_help_focus', {
           p_vintage: 2027, p_community: communityId, p_month: month,
           p_operation: pending.operation, p_focus: pending.focus,
         });
         if (error) throw error;
-        await AsyncStorage.removeItem(key);
+        if (!await clearHelpNote(key, pending)) throw new Error('Pending note changed');
         const deferred = deferredFocusDrafts.current[monthLabel] ?? '';
         delete deferredFocusDrafts.current[monthLabel];
         setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred }));
