@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),ts=require('typescript');const data=new Map();let fail=false,tail=Promise.resolve();
+const storage={getItem:async k=>{if(fail)throw Error('offline');return data.get(k)??null},setItem:async(k,v)=>{if(fail)throw Error('offline');data.set(k,v)},removeItem:async k=>{if(fail)throw Error('offline');data.delete(k)}};
+const lock=(_k,fn)=>{const result=tail.then(fn);tail=result.catch(()=>{});return result},modules={'@react-native-async-storage/async-storage':storage,'./vintageFeedbackStorage':{withDeviceStorageLock:lock}};
+const js=ts.transpileModule(fs.readFileSync('lib/vintageMeetingUpdateStorage.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,api={};vm.runInNewContext(js,{exports:api,require:n=>modules[n]});
+(async()=>{const fields=progress=>({progress,obstacles:'',priorities:'',help:''}),a={id:'a',expected:0,fields:fields('earlier')},b={id:'b',expected:0,fields:fields('later')};
+ const results=await Promise.all([api.claimMeetingUpdate('pending','draft',a),api.claimMeetingUpdate('pending','draft',b)]);assert.equal(results[0].claimed,true);assert.equal(results[1].claimed,false);assert.equal(results[1].previous.id,'a');
+ assert.equal(await api.conflictMeetingUpdate('pending','draft',a,b.fields),true);assert.equal(JSON.parse(data.get('draft')).progress,'later');assert.equal(JSON.parse(data.get('draft:earlier')).progress,'earlier');assert.equal(data.has('pending'),false);
+ const retry={id:'c',expected:1,fields:fields('earlier')};await api.claimMeetingUpdate('pending','draft',retry);assert.equal(await api.clearMeetingUpdate('pending','draft',retry),true);assert.equal(JSON.parse(data.get('draft')).progress,'later');assert.equal(data.has('draft:earlier'),false);
+ data.set('pending','{broken');await assert.rejects(api.claimMeetingUpdate('pending','draft',b));assert.equal(data.get('pending'),'{broken');fail=true;await assert.rejects(api.claimMeetingUpdate('pending','draft',b));
+ console.log('PASS: competing meeting-update attempts preserve both drafts and fail closed on storage errors.');
+})().catch(e=>{console.error(e);process.exitCode=1});
