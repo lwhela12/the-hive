@@ -189,6 +189,49 @@ end $$;
 revoke all on function hive_task_coordination.track_pilot_meeting_change() from public,anon,authenticated,service_role;
 create trigger hive_track_pilot_meeting_change after update of summary,processing_status on public.meetings for each row execute function hive_task_coordination.track_pilot_meeting_change();
 
+create function hive_task_coordination.track_pilot_alias_change()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op<>'INSERT' then perform hive_task_coordination.touch_transfer_epoch(old.meeting_id);end if;
+ if tg_op='INSERT' or (tg_op='UPDATE' and new.meeting_id is distinct from old.meeting_id) then perform hive_task_coordination.touch_transfer_epoch(new.meeting_id);end if;
+ return null;
+end $$;
+revoke all on function hive_task_coordination.track_pilot_alias_change() from public,anon,authenticated,service_role;
+create trigger hive_track_pilot_alias_change after insert or update or delete on hive_task_coordination.meeting_owner_aliases for each row execute function hive_task_coordination.track_pilot_alias_change();
+
+create function hive_task_coordination.touch_community_transfer_epochs(p_community uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare meeting uuid;
+begin
+ for meeting in select p.meeting_id from hive_task_coordination.meeting_pilots p join hive_task_coordination.meeting_transfer_epochs e on e.meeting_id=p.meeting_id where p.community_id=p_community order by p.meeting_id loop
+  perform hive_task_coordination.touch_transfer_epoch(meeting);
+ end loop;
+end $$;
+revoke all on function hive_task_coordination.touch_community_transfer_epochs(uuid) from public,anon,authenticated,service_role;
+create function hive_task_coordination.track_pilot_membership_change()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op='UPDATE' and (old.community_id,old.user_id) is not distinct from (new.community_id,new.user_id) then return null;end if;
+ if tg_op<>'INSERT' then perform hive_task_coordination.touch_community_transfer_epochs(old.community_id);end if;
+ if tg_op='INSERT' or (tg_op='UPDATE' and new.community_id is distinct from old.community_id) then perform hive_task_coordination.touch_community_transfer_epochs(new.community_id);end if;
+ return null;
+end $$;
+revoke all on function hive_task_coordination.track_pilot_membership_change() from public,anon,authenticated,service_role;
+create trigger hive_track_pilot_membership_change after insert or update or delete on public.community_memberships for each row execute function hive_task_coordination.track_pilot_membership_change();
+
+create function hive_task_coordination.track_pilot_profile_change()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare community uuid;
+begin
+ if old.name is not distinct from new.name then return null;end if;
+ for community in select distinct m.community_id from public.community_memberships m where m.user_id=new.id order by m.community_id loop
+  perform hive_task_coordination.touch_community_transfer_epochs(community);
+ end loop;
+ return null;
+end $$;
+revoke all on function hive_task_coordination.track_pilot_profile_change() from public,anon,authenticated,service_role;
+create trigger hive_track_pilot_profile_change after update of name on public.profiles for each row execute function hive_task_coordination.track_pilot_profile_change();
+
 create function public.hive_begin_pilot_transfer(p_source uuid,p_operation uuid)
 returns text language plpgsql security definer set search_path='' as $$
 declare item hive_task_coordination.meeting_outbox%rowtype;attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;current_epoch bigint;

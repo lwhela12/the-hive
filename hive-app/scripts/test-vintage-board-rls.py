@@ -265,10 +265,16 @@ try:
  assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='2'
  run(p+['-c',f"update meetings set summary=summary||' ' where id='{aba_pilot}';update meetings set summary=left(summary,length(summary)-1) where id='{aba_pilot}'"],stdout=subprocess.DEVNULL)
  assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='4'
+ run(p+['-c',f"insert into hive_task_coordination.meeting_owner_aliases values ('{aba_pilot}','temporary alias','00000000-0000-4000-8000-000000000002');delete from hive_task_coordination.meeting_owner_aliases where meeting_id='{aba_pilot}' and label='temporary alias'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='6'
+ run(p+['-c',f"delete from community_memberships where community_id='{community}' and user_id='00000000-0000-4000-8000-000000000002';insert into community_memberships values ('{community}','00000000-0000-4000-8000-000000000002')"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='8'
+ run(p+['-c',"update profiles set name='Temporary name' where id='00000000-0000-4000-8000-000000000002';update profiles set name='Member 2' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='10'
  assert run(p+['-tAc',f"set role service_role; select result from hive_meeting_task_candidate('{aba_action}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
  assert run(p+['-tAc',f"set role service_role; select hive_finish_pilot_transfer('{aba_action}','{aba_op}','{'6'*48}','fixture readback')"],capture_output=True,text=True).stdout.splitlines()[-1]=='needs_review'
  run(p+['-c',f"update action_items set description='After transfer' where id='{aba_action}'; update action_items set description='Original task' where id='{aba_action}'"],stdout=subprocess.DEVNULL)
- assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='4'
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='10'
  print('PASS: a pilot action changed and restored during transfer is held for review.')
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
