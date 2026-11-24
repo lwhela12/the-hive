@@ -23,7 +23,10 @@ try{
  assert.equal(sends,0);assert.equal(checkCount,0);
  assert.equal(fixtureAdmin(`select delivery_state from hive_private.hive_board_notice_outbox where id='${id}'`),'queued');
 }finally{fixtureAdmin('insert into hive_private.hive_board_notice_delivery_policy(max_age_seconds) values (86400)')}
-assert.equal((await deliverAnnualBoardNotice(options)).status,'accepted');
+let finishCalls=0;
+const lostFinishResponse={...repo,finish:async(...args)=>{const result=await repo.finish(...args);if(++finishCalls===1)throw Error('fixture: response lost after commit');return result}};
+assert.equal((await deliverAnnualBoardNotice({...options,repository:lostFinishResponse})).status,'accepted');
+assert.equal(finishCalls,2);
 assert.equal(checkCount,2);assert.equal(sends,1);
 assert.equal((await deliverAnnualBoardNotice(options)).status,'accepted');assert.equal(sends,1);
 assert.equal(query(`select count(*) from hive_board_notice_candidate('${id}')`),'0');

@@ -34,5 +34,10 @@ export async function deliverAnnualBoardNotice({id,lease,origin,repository,resol
  let receipt;
  try{receipt=await provider.send({channel:candidate.channel,address:current.address,url,idempotencyKey:id})}catch{await repository.uncertain(id,lease);return {status:'uncertain'};}
  if(typeof receipt!=='string'||!receipt.trim()||receipt.length>300){await repository.uncertain(id,lease);return {status:'uncertain'};}
- try{const result=await repository.finish(id,lease,receipt);return {status:result==='accepted'?'accepted':'receipt_unconfirmed'}}catch{return {status:'receipt_unconfirmed'}}
+ // Finishing is idempotent for the same lease and receipt. If its response is
+ // lost, retry that receipt once; never repeat the provider call here.
+ for(let attempt=0;attempt<2;attempt++){
+  try{const result=await repository.finish(id,lease,receipt);return {status:result==='accepted'?'accepted':'receipt_unconfirmed'}}catch{/* Retry the same receipt only. */}
+ }
+ return {status:'receipt_unconfirmed'};
 }
