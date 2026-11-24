@@ -48,7 +48,22 @@ begin
  return query select exists(select 1 from hive_private.hive_love_week_draws d where d.community_id=p_community and d.vintage=p_vintage),
   (select coalesce(nullif(btrim(p.name),''),'HIVE member') from hive_private.hive_love_week_assignments a join public.profiles p on p.id=a.recipient
    join public.hive_vintage_memberships m on m.community_id=a.community_id and m.vintage=a.vintage and m.user_id=a.recipient and m.state='active'
-   where a.community_id=p_community and a.vintage=p_vintage and a.participant=auth.uid());
+   where a.community_id=p_community and a.vintage=p_vintage and a.participant=auth.uid()
+    and ((m.starts_at<=statement_timestamp() and statement_timestamp()<m.ends_at) or (statement_timestamp()<m.starts_at and exists(select 1 from public.hive_vintage_preview_grants g where g.community_id=m.community_id and g.vintage=m.vintage and g.user_id=m.user_id and g.starts_at<=statement_timestamp() and statement_timestamp()<g.expires_at))));
 end $$;
 revoke all on function public.hive_my_love_week_assignment(uuid,integer) from public,anon,authenticated;
 grant execute on function public.hive_my_love_week_assignment(uuid,integer) to authenticated;
+
+-- A changed roster needs human review. Return no participants or pairings.
+create function public.hive_love_week_draw_needs_review(p_community uuid,p_vintage integer)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+begin
+ if p_vintage is distinct from 2027 or not public.hive_vintage_is_admin(p_community,p_vintage) or public.hive_vintage_selected_area(p_vintage,p_community) is distinct from 'legacy' then raise exception 'Legacy admin required';end if;
+ return exists(select 1 from hive_private.hive_love_week_draws d cross join lateral unnest(d.participants) participant(user_id)
+  where d.community_id=p_community and d.vintage=p_vintage and not exists(
+   select 1 from public.hive_vintage_memberships m where m.community_id=d.community_id and m.vintage=d.vintage and m.user_id=participant.user_id and m.state='active'
+   and ((m.starts_at<=statement_timestamp() and statement_timestamp()<m.ends_at) or (statement_timestamp()<m.starts_at and exists(select 1 from public.hive_vintage_preview_grants g where g.community_id=m.community_id and g.vintage=m.vintage and g.user_id=m.user_id and g.starts_at<=statement_timestamp() and statement_timestamp()<g.expires_at)))
+  ));
+end $$;
+revoke all on function public.hive_love_week_draw_needs_review(uuid,integer) from public,anon,authenticated;
+grant execute on function public.hive_love_week_draw_needs_review(uuid,integer) to authenticated;

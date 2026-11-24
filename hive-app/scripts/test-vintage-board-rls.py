@@ -792,6 +792,15 @@ try:
  asuser(4,draw.replace('000000000091','000000000092'),False)
  assert asuser(3,"select started||'|'||recipient_name from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)")=='true|Member 4'
  assert asuser(4,"select started||'|'||recipient_name from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)")=='true|Member 3'
+ draw_review="select hive_love_week_draw_needs_review('11111111-1111-4111-8111-111111111111',2027)"
+ assert asuser(4,draw_review)=='f'
+ asuser(3,draw_review,False)
+ run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ assert asuser(4,draw_review)=='t'
+ assert asuser(4,"select started||'|'||coalesce(recipient_name,'unavailable') from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)")=='true|unavailable'
+ assert asuser(4,draw)=='t'
+ run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ assert asuser(4,draw_review)=='f'
  asuser(3,'select * from hive_private.hive_love_week_assignments',False)
  asuser(2,"select * from hive_my_love_week_assignment('11111111-1111-4111-8111-111111111111',2027)",False)
  print('PASS: Love Week draw is private, Legacy-only, non-self and retry-safe.')
