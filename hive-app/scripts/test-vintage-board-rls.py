@@ -404,6 +404,12 @@ try:
  assert feedback_first.endswith('|true') and feedback_retry==feedback_first.replace('|true','|false')
  feedback_profile_retry=run(p+['-c',feedback_sql.replace('Original name','Updated name').replace('old@example.test','new@example.test')],capture_output=True,text=True).stdout.splitlines()[-1]
  assert feedback_profile_retry==feedback_retry
+ feedback_id=feedback_first.split('|')[0]
+ assert run(p+['-c',f"set role service_role; select hive_annual_feedback_attachment_owner('11111111-1111-4111-8111-111111111111','{feedback_id}')"],capture_output=True,text=True).stdout.splitlines()[-1]==feedback_actor
+ asuser(4,f"select hive_annual_feedback_attachment_owner('11111111-1111-4111-8111-111111111111','{feedback_id}')",False)
+ run(p+['-c',f"update app_feedback set author_id=null where id='{feedback_id}'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_annual_feedback_attachment_owner('11111111-1111-4111-8111-111111111111','{feedback_id}')"],capture_output=True,text=True).stdout.splitlines()[-1]==feedback_actor
+ run(p+['-c',f"update app_feedback set author_id='{feedback_actor}' where id='{feedback_id}'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"select author_name || '|' || author_email from app_feedback where message='Fixture feedback'"],capture_output=True,text=True).stdout.strip()=='Original name|old@example.test'
  feedback_conflict=subprocess.run(p+['-c',feedback_sql.replace('Fixture feedback','Changed feedback')],capture_output=True,text=True)
  assert feedback_conflict.returncode!=0

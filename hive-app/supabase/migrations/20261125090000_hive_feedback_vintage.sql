@@ -69,3 +69,14 @@ begin
 end $$;
 revoke all on function public.hive_mark_annual_feedback_read(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hive_mark_annual_feedback_read(uuid,uuid) to authenticated;
+
+-- Preserve the original upload identity for annual reports whose profile is
+-- later removed. Only the trusted attachment handler can request this value;
+-- its caller still verifies owner and selected annual-HIVE access first.
+create function public.hive_annual_feedback_attachment_owner(p_community uuid,p_feedback uuid)
+returns uuid language sql stable security definer set search_path='' as $$
+ select coalesce((select o.actor_id from hive_private.hive_feedback_operations o where o.feedback_id=f.id limit 1),f.author_id)
+ from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027;
+$$;
+revoke all on function public.hive_annual_feedback_attachment_owner(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_annual_feedback_attachment_owner(uuid,uuid) to service_role;

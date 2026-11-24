@@ -20,9 +20,11 @@ serve(async req=>{
   if(owner.data!==true||admin.data!==true||!['legacy','tech'].includes(area.data))return errorResponse('Feedback unavailable',403);
   const db=createClient(url,service,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
   const row=await db.from('app_feedback').select('author_id,attachments').eq('id',body.feedback_id).eq('community_id',body.community_id).eq('vintage',2027).maybeSingle();
-  if(row.error)return errorResponse('Feedback unavailable',503);if(!row.data||typeof row.data.author_id!=='string')return errorResponse('Feedback unavailable',404);
+  if(row.error)return errorResponse('Feedback unavailable',503);if(!row.data)return errorResponse('Feedback unavailable',404);
+  const original=await db.rpc('hive_annual_feedback_attachment_owner',{p_community:body.community_id,p_feedback:body.feedback_id});
+  if(original.error)return errorResponse('Feedback unavailable',503);if(typeof original.data!=='string')return errorResponse('Feedback unavailable',404);
   const raw=validateFeedbackAttachmentList(row.data.attachments);const links=[];
-  for(const attachment of raw){const item=attachment as {url?:unknown;filename?:unknown};const path=feedbackAttachmentStoragePath(item?.url,row.data.author_id,url);if(!path)throw Error('Invalid attachment');
+  for(const attachment of raw){const item=attachment as {url?:unknown;filename?:unknown};const path=feedbackAttachmentStoragePath(item?.url,original.data,url);if(!path)throw Error('Invalid attachment');
    const signed=await db.storage.from('attachments').createSignedUrl(path,60);if(signed.error||typeof signed.data?.signedUrl!=='string')throw Error('Attachment unavailable');
    links.push({filename:typeof item.filename==='string'?item.filename.replace(/[\r\n]/g,' ').slice(0,200):'Attachment',url:signed.data.signedUrl});
   }
