@@ -470,12 +470,19 @@ try:
  run(p+['-c',"insert into hive_vintage_config values ('11111111-1111-4111-8111-111111111111',2027,10),('22222222-2222-4222-8222-222222222222',2027,null); insert into hive_vintage_board_groups values (2027,'11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'); insert into hive_vintage_boards(id,vintage,board_key) values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd',2027,'help')"],stdout=subprocess.DEVNULL)
  seed="select hive_private.seed_2027_help('00000000-0000-4000-8000-000000000001')"
  assert run(p+['-c',seed],capture_output=True,text=True).stdout.strip()=='12'
+ expected_help={1:'January: Meet the group',2:'February: Love Week',3:'March: Support women',4:'April: Native planting and pollinators',5:'May: Care for caregivers',6:'June: LGBTQIA+ community support',7:'July: Post-fireworks cleanup',8:'August: School supplies',9:'September: Collect meal containers',10:'October: Collect nonperishable food',11:'November: Thanksgiving meals',12:'December: Beanies and essentials satchels'}
+ for month,title in expected_help.items():
+  query="select title from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month="+str(month)
+  assert run(p+['-c',query],capture_output=True,text=True).stdout.strip()==title,(month,title)
+ for month in (3,4,5):
+  query="select content like 'Proposed focus.%' from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month="+str(month)
+  assert run(p+['-c',query],capture_output=True,text=True).stdout.strip()=='t',month
  assert run(p+['-c',seed],capture_output=True,text=True).stdout.strip()=='0'
  assert run(p+['-c',"select count(*) from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and content like 'Proposed focus.%'"],capture_output=True,text=True).stdout.strip()=='3'
  asuser(1,seed,False)
  asuser(1,"insert into hive_vintage_board_posts(board_id,author_id,audience,title,help_month) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','00000000-0000-4000-8000-000000000001','both','fake month',1)",False)
  assert run(p+['-c',"select count(*) from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month is not null and content like '%Share ideas, links, updates, and photos%'"],capture_output=True,text=True).stdout.strip()=='12'
- print('PASS: twelve annual threads seed once; proposals stay labeled and members cannot seed or claim annual slots.')
+ print('PASS: all twelve agreed monthly topics seed once, the three proposed topics remain labeled, and members cannot claim annual slots.')
  # Carry only Approved posts and replies, exactly once, without membership.
  run(p+['-c',"insert into hive_vintage_boards(id,vintage,board_key) values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',2026,'approved'),('ffffffff-ffff-4fff-8fff-ffffffffffff',2027,'approved'); insert into hive_vintage_board_posts(id,board_id,author_id,audience,title) values ('12345678-0000-4000-8000-000000000001','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','00000000-0000-4000-8000-000000000001','both','Recommended'); insert into hive_vintage_board_replies(post_id,author_id,content) values ('12345678-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','Helpful')"],stdout=subprocess.DEVNULL)
  run(p+['-c',"update hive_vintage_board_posts set archived_at=now(), attachments='[1]'::jsonb where id='12345678-0000-4000-8000-000000000001'; insert into hive_vintage_board_replies(post_id,parent_reply_id,author_id,content,attachments) select post_id,id,author_id,'nested','[1]'::jsonb from hive_vintage_board_replies where post_id='12345678-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
