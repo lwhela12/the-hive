@@ -40,9 +40,10 @@ try:
  if os.environ.get('HIVE_CALENDAR_DATA')=='1':
   if os.environ.get('HIVE_CALENDAR_LOW_CAP')=='1':
    sql("insert into events(id,event_date,community_id,title) select ('cccccccc-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'2027-04-01','11111111-1111-4111-8111-111111111111','Pagination fixture' from generate_series(1,4) n; insert into hive_vintage_event_links(event_id,community_id,vintage) select id,community_id,2027 from events where title='Pagination fixture'")
+   sql("insert into hive_vintage_availability(id,community_id,vintage,user_id,kind,start_date,end_date,note) select ('eeeeeeee-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'11111111-1111-4111-8111-111111111111',2027,'00000000-0000-4000-8000-000000000004','away','2027-04-01','2027-04-02','Paging availability fixture' from generate_series(1,4) n")
   try:subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-annual-calendar-data.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000002')],check=True)
   finally:
-   if os.environ.get('HIVE_CALENDAR_LOW_CAP')=='1':sql("delete from hive_vintage_event_links where event_id in (select id from events where title='Pagination fixture'); delete from events where title='Pagination fixture'")
+   if os.environ.get('HIVE_CALENDAR_LOW_CAP')=='1':sql("delete from hive_vintage_availability where note='Paging availability fixture'; delete from hive_vintage_event_links where event_id in (select id from events where title='Pagination fixture'); delete from events where title='Pagination fixture'")
  if os.environ.get('HIVE_FILE_BROWSER')=='1':
   post=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-At','-c',"select id from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=4"],capture_output=True,text=True,check=True).stdout.strip()
   assert post
