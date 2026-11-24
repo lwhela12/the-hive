@@ -30,8 +30,8 @@ export function currentReturnTo(pathname: string | null | undefined, params?:Rec
   if (!path || !params) return path;
   const allowed:Record<string,string[]>={
     '/board':['communityId','board','postId','replyId'],
-    '/vintage-event':['eventId'],
-    '/vintage-meeting-guide':['eventId'],
+    '/vintage-event':['communityId','eventId'],
+    '/vintage-meeting-guide':['communityId','eventId'],
   };
   const keys=allowed[path];if(!keys)return path;
   const query=new URLSearchParams();
