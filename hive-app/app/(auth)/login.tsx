@@ -27,6 +27,7 @@ WebBrowser.maybeCompleteAuthSession();
 // "1" and every other value fail closed; only the literal string "true" opens
 // it in a deliberately configured build.
 const EMAIL_AUTH_ENABLED = process.env.EXPO_PUBLIC_EMAIL_AUTH_ENABLED === 'true';
+const ANNUAL_INTEREST_LINK_ENABLED = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && process.env.EXPO_PUBLIC_HIVE_2027_INTEREST_ENABLED === 'true' && !!process.env.EXPO_PUBLIC_HIVE_INTEREST_SITE_KEY;
 
 /* ---------------------------------------------------------------------------
    Naming the account you are about to sign in with — and then actually
@@ -458,6 +459,8 @@ export default function LoginScreen() {
             HIVE is invitation only.{'\n'}
             Use the email on your HIVE profile or invitation—Hotmail, Yahoo, Gmail, and other inboxes work.
           </Text>
+
+          {ANNUAL_INTEREST_LINK_ENABLED && <Pressable accessibilityRole="link" onPress={() => router.push('/interest-2027' as never)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}><Text style={{ color: '#f6d58d', textDecorationLine: 'underline' }}>Interested in joining HIVE?</Text></Pressable>}
 
           {EMAIL_AUTH_ENABLED ? (!emailSent ? (
             <View style={{ width: '100%', maxWidth: 320, marginTop: 18 }}>
