@@ -80,3 +80,55 @@ returns uuid language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.hive_annual_feedback_attachment_owner(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_annual_feedback_attachment_owner(uuid,uuid) to service_role;
+
+-- Review is separate from the member's immutable report and from the older
+-- read/done flag. Approval does not itself schedule or perform a fix.
+create table hive_private.hive_feedback_review (
+ feedback_id uuid primary key references public.app_feedback(id),
+ state text not null check(state in ('approved','declined','completed')),
+ note text not null, version integer not null check(version>0),
+ updated_by uuid not null, updated_at timestamptz not null default now()
+);
+create table hive_private.hive_feedback_review_operations (
+ operation_id uuid primary key, feedback_id uuid not null references public.app_feedback(id),
+ actor_id uuid not null, expected_version integer not null, requested_state text not null,
+ note text not null, resulting_version integer not null
+);
+revoke all on hive_private.hive_feedback_review,hive_private.hive_feedback_review_operations from public,anon,authenticated,service_role;
+
+create function public.hive_annual_feedback_review(p_community uuid,p_feedback uuid)
+returns table(state text,note text,version integer,updated_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.is_hive_owner() or not public.hive_vintage_is_admin(p_community,2027) or public.hive_vintage_selected_area(2027,p_community) is null then raise exception 'HIVE owner access required';end if;
+ if not exists(select 1 from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027) then raise exception 'Feedback unavailable';end if;
+ return query select r.state,r.note,r.version,r.updated_at from hive_private.hive_feedback_review r where r.feedback_id=p_feedback;
+end $$;
+revoke all on function public.hive_annual_feedback_review(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hive_annual_feedback_review(uuid,uuid) to authenticated;
+
+create function public.hive_set_annual_feedback_review(p_community uuid,p_feedback uuid,p_expected_version integer,p_state text,p_note text,p_operation uuid)
+returns integer language plpgsql security definer set search_path='' as $$
+declare current_review hive_private.hive_feedback_review%rowtype; receipt hive_private.hive_feedback_review_operations%rowtype; next_version integer;
+begin
+ if auth.uid() is null or not public.is_hive_owner() or not public.hive_vintage_is_admin(p_community,2027) or public.hive_vintage_selected_area(2027,p_community) is null then raise exception 'HIVE owner access required';end if;
+ if p_operation is null or p_feedback is null or p_expected_version is null or p_expected_version<0 or p_state is null or p_state not in ('approved','declined','completed') or length(btrim(coalesce(p_note,''))) not between 1 and 2000 then raise exception 'Invalid review';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_operation::text,0));
+ select * into receipt from hive_private.hive_feedback_review_operations where operation_id=p_operation;
+ if found then
+  if (receipt.actor_id,receipt.feedback_id,receipt.expected_version,receipt.requested_state,receipt.note) is distinct from (auth.uid(),p_feedback,p_expected_version,p_state,p_note) or not exists(select 1 from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027) then raise exception 'Operation identity mismatch';end if;
+  return receipt.resulting_version;
+ end if;
+ perform 1 from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027 for update;
+ if not found then raise exception 'Feedback unavailable';end if;
+ select * into current_review from hive_private.hive_feedback_review where feedback_id=p_feedback;
+ if coalesce(current_review.version,0)<>p_expected_version then raise exception 'Review changed';end if;
+ if not coalesce((p_expected_version=0 and p_state in ('approved','declined')) or (current_review.state='approved' and p_state='completed'),false) then raise exception 'Invalid review transition';end if;
+ next_version:=p_expected_version+1;
+ insert into hive_private.hive_feedback_review(feedback_id,state,note,version,updated_by) values(p_feedback,p_state,p_note,next_version,auth.uid())
+ on conflict(feedback_id) do update set state=excluded.state,note=excluded.note,version=excluded.version,updated_by=excluded.updated_by,updated_at=clock_timestamp();
+ insert into hive_private.hive_feedback_review_operations values(p_operation,p_feedback,auth.uid(),p_expected_version,p_state,p_note,next_version);
+ return next_version;
+end $$;
+revoke all on function public.hive_set_annual_feedback_review(uuid,uuid,integer,text,text,uuid) from public,anon,authenticated;
+grant execute on function public.hive_set_annual_feedback_review(uuid,uuid,integer,text,text,uuid) to authenticated;

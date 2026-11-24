@@ -533,6 +533,21 @@ try:
  asuser(2,mark_feedback,False)
  assert asuser(4,mark_feedback)=='read'
  assert asuser(4,mark_feedback)=='read'
+ review_id=feedback_first.split(chr(124))[0]
+ review=f"select hive_set_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}',0,'approved','Ready for a fix','abcdabcd-0000-4000-8000-000000000091')"
+ asuser(2,review,False)
+ asuser(4,review.replace("'approved'","'completed'"),False)
+ assert asuser(4,review)=='1'
+ assert asuser(4,review)=='1'
+ asuser(4,review.replace('Ready for a fix','Changed'),False)
+ asuser(4,review.replace('000000000091','000000000092'),False)
+ assert asuser(4,f"select state||':'||version from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')")=='approved:1'
+ asuser(2,f"select * from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')",False)
+ complete=review.replace(',0,',',1,').replace("'approved'","'completed'").replace('Ready for a fix','Verified in staging').replace('000000000091','000000000093')
+ assert asuser(4,complete)=='2'
+ assert asuser(4,complete)=='2'
+ assert asuser(4,f"select state||':'||version from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')")=='completed:2'
+ print('PASS: owner review requires approval before evidenced completion and preserves retry identity.')
  run(p+['-c',"update app_feedback set status='done' where message='Fixture feedback'"],stdout=subprocess.DEVNULL)
  assert asuser(4,mark_feedback)=='done'
  print('PASS: only the selected HIVE owner can mark feedback read; retries do not undo done.')
