@@ -10,7 +10,9 @@ const same=(a,b)=>['meeting_id','community_id','description','assigned_to','due_
 export async function transferReviewedMeetingAction({sourceId,operationId,repository,writer}){
  if(!UUID.test(sourceId??'')||!UUID.test(operationId??''))return {status:'invalid'};
  const initial=await repository.candidate(sourceId);
- if(!usable(initial))return {status:initial?.result??'unavailable'};
+ // A confirmed source alone does not prove this operation owns its receipt.
+ if(initial?.result==='confirmed')return {status:await repository.begin(sourceId,operationId)};
+ if(!usable(initial))return {status:initial?.result==='queued'?'invalid_candidate':initial?.result??'unavailable'};
  const started=await repository.begin(sourceId,operationId);
  if(started!=='started')return {status:started};
  const before=await repository.candidate(sourceId);
