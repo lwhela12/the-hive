@@ -254,3 +254,8 @@ verify_jwt = false
 # protected; the function verifies Turnstile server-side before any write.
 [functions.annual-interest]
 verify_jwt = false
+
+# Resend sends a signed webhook without a Supabase user JWT. The handler stays
+# disabled by default and verifies the provider signature before any write.
+[functions.annual-board-email-event]
+verify_jwt = false

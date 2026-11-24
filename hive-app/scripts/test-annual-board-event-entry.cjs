@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),ts=require('typescript');
+(async()=>{const root=process.env.HIVE_RESEND_FIXTURE_MODULE||'/Users/thenateffect/.npm/_npx/0187817f0a76000f/node_modules/resend', {Resend}=require(root),{Webhook}=require(require.resolve('standardwebhooks',{paths:[root]}));
+ const {handleAnnualBoardEmailEvent}=await import('../supabase/functions/_shared/annualBoardEmailEvent.mjs');
+ const secret='whsec_'+Buffer.from('0123456789abcdef0123456789abcdef').toString('base64'),env={HIVE_BOARD_EMAIL_EVENTS_ENABLED:'false',HIVE_BOARD_WEBHOOK_SECRET:secret,SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture-key'};let handler,calls=[];
+ const modules={'https://deno.land/std@0.168.0/http/server.ts':{serve:fn=>handler=fn},'https://esm.sh/@supabase/supabase-js@2':{createClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return {data:'accepted',error:null}}})},'npm:resend@6.34.1':{Resend},'../_shared/annualBoardEmailEvent.mjs':{handleAnnualBoardEmailEvent}};
+ const source=fs.readFileSync('supabase/functions/annual-board-email-event/index.ts','utf8'),js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+ vm.runInNewContext(js,{exports:{},require:name=>{if(!modules[name])throw Error(name);return modules[name]},Deno:{env:{get:name=>env[name]}},Response});
+ const notice='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',receipt='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',body=JSON.stringify({type:'email.sent',data:{email_id:receipt,tags:{hive_notice_id:notice}}});
+ const request=()=>{const t=new Date(),id='msg_fixture',signature=new Webhook(secret).sign(id,t,body);return new Request('https://fixture.invalid/',{method:'POST',headers:{'svix-id':id,'svix-timestamp':String(Math.floor(t.getTime()/1000)),'svix-signature':signature},body})};
+ assert.equal((await handler(request())).status,503);assert.equal(calls.length,0);
+ env.HIVE_BOARD_EMAIL_EVENTS_ENABLED='true';assert.equal((await handler(request())).status,200);assert.equal(calls.length,1);assert.equal(calls[0].name,'hive_record_verified_board_email_sent');assert.equal(calls[0].args.p_id,notice);assert.equal(calls[0].args.p_receipt,receipt);
+ env.HIVE_BOARD_WEBHOOK_SECRET='';assert.equal((await handler(request())).status,503);assert.equal(calls.length,1);
+ const config=fs.readFileSync('supabase/config.toml','utf8');assert.match(config,/\[functions\.annual-board-email-event\]\s*\nverify_jwt\s*=\s*false/);
+ console.log('PASS: disabled gate prevents writes; enabled signed fixture reaches only the receipt function, with webhook routing configured locally.');
+})().catch(e=>{console.error(e);process.exitCode=1});
