@@ -7,6 +7,8 @@ export type AnnualCalendarData={events:AnnualEventDetail[];helpLinks:Record<stri
 export async function loadAnnualCalendar(communityId:string,userId:string):Promise<AnnualCalendarData>{
  const session=await supabase.auth.getSession();
  if(session.error||session.data.session?.user.id!==userId)throw Error('Calendar access unavailable');
+ const area=await (supabase as any).rpc('hive_vintage_selected_area',{p_community:communityId,p_vintage:2027});
+ if(area.error||!['legacy','tech'].includes(area.data))throw Error('Calendar access unavailable');
  const [links,birthdays,directory,availability]=await Promise.all([
   (supabase as any).from('hive_vintage_event_links').select('event_id').eq('community_id',communityId).eq('vintage',2027),
   (supabase as any).rpc('hive_vintage_birthdays',{p_community:communityId,p_vintage:2027}),
