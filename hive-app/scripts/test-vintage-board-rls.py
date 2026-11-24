@@ -17,7 +17,7 @@ try:
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124010000_hive_vintage_notification_preferences.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124020000_hive_task_owner_mapping.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124030000_hive_task_operation_fence.sql'],stdout=subprocess.DEVNULL)
- run(p+['-c',"create table public.community_memberships(community_id uuid,user_id uuid); create table public.meetings(id uuid primary key,community_id uuid not null,summary text,processing_status text,date date not null default current_date); create table public.action_items(id uuid primary key default gen_random_uuid(),meeting_id uuid,community_id uuid,assigned_to uuid,archived_at timestamptz,description text not null,due_date date,completed boolean,archived_by uuid,archive_reason text,related_wish_id uuid,related_board_category_id uuid,related_board_post_id uuid,related_user_id uuid)"],stdout=subprocess.DEVNULL)
+ run(p+['-c',"create table public.community_memberships(community_id uuid,user_id uuid); create table public.meetings(id uuid primary key,community_id uuid not null,summary text,processing_status text,date date not null default current_date,archived_at timestamptz); create table public.action_items(id uuid primary key default gen_random_uuid(),meeting_id uuid,community_id uuid,assigned_to uuid,archived_at timestamptz,description text not null,due_date date,completed boolean,archived_by uuid,archive_reason text,related_wish_id uuid,related_board_category_id uuid,related_board_post_id uuid,related_user_id uuid)"],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124040000_hive_meeting_task_outbox.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124050000_hive_meeting_packet_links.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261124060000_hive_reviewed_action_batch.sql'],stdout=subprocess.DEVNULL)
@@ -49,6 +49,7 @@ try:
  assert early_create.returncode!=0 and '2027 invitation setup incomplete' in early_create.stderr
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125060000_hive_annual_packet_admin.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127120000_hive_annual_packet_history.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127130000_hive_packet_explicit_match.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
  run(p+['-c',"create function public.is_hive_owner() returns boolean language sql stable as $$ select auth.uid()='00000000-0000-4000-8000-000000000004'::uuid $$; create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb,status text default 'new',created_at timestamptz default now())"],stdout=subprocess.DEVNULL)
@@ -721,6 +722,15 @@ try:
  asuser(4,link.replace('drive.google.com/drive/folders/fixture','example.org/fixture'),False)
  run(p+['-c',"insert into meetings(id,community_id,date) values ('87654321-0000-4000-8000-000000000002','11111111-1111-4111-8111-111111111111','2025-07-17')"],stdout=subprocess.DEVNULL)
  asuser(4,link,False)
+ find="select meeting_date||':'||meeting_id from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2025-07-16')"
+ assert asuser(4,find.replace("meeting_date||':'||meeting_id","count(*)").replace("2025-07-16')","2025-07-16') where meeting_id='87654321-0000-4000-8000-000000000001'"))=='1'
+ asuser(2,find,False)
+ explicit="select hive_link_annual_packet_match('11111111-1111-4111-8111-111111111111',2027,'2025-07-16','87654321-0000-4000-8000-000000000001','https://drive.google.com/drive/folders/fixture')"
+ assert asuser(4,explicit)=='87654321-0000-4000-8000-000000000001'
+ asuser(2,explicit,False)
+ asuser(4,explicit.replace('2025-07-16','2025-07-14'),False)
+ asuser(4,explicit.replace('/fixture','/different'),False)
+ print('PASS: annual admins can explicitly match an adjacent-date packet without crossing HIVE or overwriting a link.')
  print('PASS: annual packet links require annual admin, a unique matching meeting and a Drive folder; retries cannot overwrite links.')
  treasurer="select hive_set_annual_treasurer('11111111-1111-4111-8111-111111111111',2027,null,'00000000-0000-4000-8000-000000000004','abcdabcd-0000-4000-8000-000000000081')"
  asuser(2,treasurer,False)
