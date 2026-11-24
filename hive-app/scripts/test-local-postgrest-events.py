@@ -37,8 +37,9 @@ try:
   time.sleep(.1)
  assert status==200 and body==[{'id':'55555555-aaaa-4555-8555-555555555555'}],(status,body)
  if os.environ.get('HIVE_POSTGREST_BROWSER')=='1':
-  try:subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-board-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
-  finally:sql("delete from hive_vintage_board_replies where post_id in (select id from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'); delete from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'")
+  sql("insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000008','fixture-eight@example.invalid',now()); insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000008','Fixture Eight'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000008',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000008',2027,now()-interval '1 hour',now()+interval '1 hour')")
+  try:subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-board-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000008')],check=True)
+  finally:sql("delete from hive_vintage_board_replies where post_id in (select id from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'); delete from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'; update hive_vintage_memberships set state='revoked' where community_id='22222222-2222-4222-8222-222222222222' and user_id='00000000-0000-4000-8000-000000000008' and vintage=2027")
  denied,rows=request('00000000-0000-4000-8000-000000000002');assert denied==200 and rows==[],(denied,rows)
  sql("update events set event_type='meeting' where id='55555555-aaaa-4555-8555-555555555555'")
  try:
