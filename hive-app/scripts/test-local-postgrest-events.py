@@ -41,7 +41,7 @@ try:
  try:
   operation='aaaaaaaa-7777-4777-8777-777777777777';member='00000000-0000-4000-8000-000000000004'
   if os.environ.get('HIVE_POSTGREST_BROWSER')=='1':
-   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-update-browser.cjs')),str(port),token(member)],check=True)
+   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-update-browser.cjs')),str(port),token(member),token('00000000-0000-4000-8000-000000000002')],check=True)
    sql("delete from hive_private.hive_meeting_update_receipts where event_id='55555555-aaaa-4555-8555-555555555555'; delete from hive_vintage_meeting_updates where event_id='55555555-aaaa-4555-8555-555555555555'")
   first=update(member,operation,'Fixture update');repeat=update(member,operation,'Fixture update');assert first==(200,1) and repeat==first,(first,repeat)
   conflict=update(member,'bbbbbbbb-7777-4777-8777-777777777777','Different update');assert conflict[0]>=400 and conflict[1].get('code')=='40001',conflict
