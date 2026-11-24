@@ -140,6 +140,12 @@ try:
  invalid=subprocess.run(p+['-c',"insert into hive_vintage_task_owner_mapping values ('11111111-1111-4111-8111-111111111111',2026,'Wrong HIVE','00000000-0000-4000-8000-000000000002')"],capture_output=True,text=True)
  assert invalid.returncode!=0
  assert run(p+['-c',"select has_table_privilege('service_role','public.hive_vintage_task_owner_mapping','select')"],capture_output=True,text=True).stdout.strip()=='t'
+ active_mapping="select count(*) from hive_active_task_owner_mappings('11111111-1111-4111-8111-111111111111',2026)"
+ asuser(1,active_mapping,False)
+ assert run(p+['-tAc','set role service_role; '+active_mapping],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2026 and user_id='00000000-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc','set role service_role; '+active_mapping],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
+ run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2026 and user_id='00000000-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
  print('PASS: task owner mappings are trusted-only and require a matching vintage membership.')
  task='a'*48;digest='b'*64;actor='00000000-0000-4000-8000-000000000001';op='aaaaaaaa-0000-4000-8000-000000000001';lease='aaaaaaaa-0000-4000-8000-000000000002';other='aaaaaaaa-0000-4000-8000-000000000003'
  def fence(action,operation=op,lease_id=lease,rev=None,actor_id=actor):

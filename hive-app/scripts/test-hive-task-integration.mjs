@@ -11,7 +11,7 @@ const row=(project,title,key)=>[project,title,'Task','Open','','Nat','','','',''
 function fixture({revokeDuringRead=false}={}) {
  let access=true;
  const authorize=createHiveTaskAuthorizer({verify:async()=>({userId:user,token}),userClientFor:()=>({rpc:async()=>({data:access?'Tech HIVE':null,error:null})})});
- const serviceClient={from:()=>({select:()=>({eq:()=>({eq:async()=>({data:[{dna_owner:'Nat',user_id:user}]})})})})};
+ const serviceClient={rpc:async()=>({data:[{dna_owner:'Nat',user_id:user}]})};
  const reader=createHiveDnaReader({serviceClient,fetchVerifiedGrid:async()=>{if(revokeDuringRead)access=false;return [header,row('Tech HIVE','Shared task',id),row('Private project','Secret task','c'.repeat(48))]}});
  return createHiveTaskHttp(createHiveTaskGateway({authorize,provider:createHiveDnaProvider({readProject:reader})}));
 }
