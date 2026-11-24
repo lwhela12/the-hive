@@ -323,3 +323,5 @@ Availability save switch recovery: when a save confirms after switching away and
 Availability confirmed-entry refresh: after a save confirms on return to its HIVE, the local view refreshes the list, and a newer list request supersedes older responses. The isolated browser fixture confirmed the saved synthetic date appears after A-B-A; TypeScript passed. The provider was simulated and hosted/native behavior remains unverified.
 
 Availability draft preservation: the form now retains date and note edits made while an earlier save is pending, rather than clearing them on confirmation. An isolated browser with a delayed simulated save confirmed the later draft survives; TypeScript passed. Hosted and native-device behavior remain unverified.
+
+Availability type change: selecting a different away/available option during a pending save also preserves the current dates when the earlier save confirms. The simulated browser scenario and TypeScript passed; hosted behavior is not verified.
