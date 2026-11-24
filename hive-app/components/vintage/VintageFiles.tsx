@@ -19,6 +19,8 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
   const { session } = useAuth();
   const recoveryKey = `hive-vintage-file:${session?.user.id ?? 'none'}:${context.vintage}:${context.area}:${postId}`;
   const [files, setFiles] = useState<VintageFile[]>([]);
+  const [filesScope, setFilesScope] = useState<string | null>(null);
+  const fileScope = `${recoveryKey}:${context.key}`;
   const [recovering, setRecovering] = useState(true);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,10 +28,12 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
   const [notice, setNotice] = useState('');
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let active = true; setFiles([]); setError('');
-    listVintageFiles(context, postId).then(rows => { if (active) setFiles(rows.filter(row => row.reply_id === null)); }).catch(() => { if (active) setError('Could not load files.'); });
+    let active = true; setFiles([]); setFilesScope(null); setError('');
+    const owner = session?.user.id;
+    if (!owner) return () => { active = false; };
+    listVintageFiles(context, postId).then(rows => { if (active) { setFiles(rows.filter(row => row.reply_id === null)); setFilesScope(fileScope); } }).catch(() => { if (active) setError('Could not load files.'); });
     return () => { active = false; };
-  }, [context.area, context.key, context.vintage, postId, retry]);
+  }, [context.area, context.key, context.vintage, postId, retry, session?.user.id, fileScope]);
   useEffect(() => {
     let active = true;
     setPending(null); setRecovering(true);
@@ -48,6 +52,7 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
     if (!session?.user.id || !validPending(record,postId,session.user.id)) throw Error('Invalid recovery record');
     const saved = await registerVintageFile(record);
     setFiles(old => old.some(item => item.id === saved.id) ? old : [...old, saved]);
+    setFilesScope(fileScope);
     if (!await clearFileAttempt(recoveryKey, record.object_key)) throw Error('Another file is pending.');
     setPending(null); setNotice('File added.');
   }
@@ -84,7 +89,7 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
   }
   return <View style={{ gap: 8 }}>
     <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Files</Text>
-    {files.map(file => <Pressable key={file.id} accessibilityRole="button" disabled={busy} onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}
+    {filesScope === fileScope && !!session?.user.id && files.map(file => <Pressable key={file.id} accessibilityRole="button" disabled={busy} onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{!pending && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Reload files</Text></Pressable>}</>}
     {!!pending && !!error && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void clearFileAttempt(recoveryKey, pending.object_key).then(cleared => { if (!cleared) throw Error('Another file is pending.'); setPending(null); setError(''); setNotice('Choose the file again to start over.'); }).catch(() => setError('Could not clear the unfinished file on this device. Refresh to check it.')); }} style={{minHeight:44,justifyContent:'center'}}><Text>Start over with a file</Text></Pressable>}
     {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
