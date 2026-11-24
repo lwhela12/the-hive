@@ -7,9 +7,9 @@ with socket.socket() as sock:
 secret='fixture-secret-only-not-used-in-production-2027'
 config=root/'config';config.write_text("db-uri = \"postgresql:///postgres?host="+dbsocket+"\"\ndb-schemas = \"public\"\ndb-anon-role = \"anon\"\njwt-secret = \""+secret+"\"\nserver-host = \"127.0.0.1\"\nserver-port = "+str(port)+"\n")
 server=subprocess.Popen([postgrest,str(config)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-def token(sub):
+def token(sub,role='authenticated'):
  def enc(x):return base64.urlsafe_b64encode(json.dumps(x,separators=(',',':')).encode()).rstrip(b'=')
- header=enc({'alg':'HS256','typ':'JWT'});payload=enc({'role':'authenticated','sub':sub,'exp':int(time.time())+300});sig=base64.urlsafe_b64encode(hmac.new(secret.encode(),header+b'.'+payload,hashlib.sha256).digest()).rstrip(b'=');return b'.'.join((header,payload,sig)).decode()
+ header=enc({'alg':'HS256','typ':'JWT'});payload=enc({'role':role,'sub':sub,'exp':int(time.time())+300});sig=base64.urlsafe_b64encode(hmac.new(secret.encode(),header+b'.'+payload,hashlib.sha256).digest()).rstrip(b'=');return b'.'.join((header,payload,sig)).decode()
 try:
  deadline=time.monotonic()+12
  while True:
@@ -20,6 +20,14 @@ try:
   except (OSError,urllib.error.URLError):pass
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
+ if os.environ.get('HIVE_INTAKE_BROWSER')=='1':
+  old_limit=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select max_submissions from hive_private.hive_interest_intake_limits where area='legacy'"],check=True,capture_output=True,text=True).stdout.strip()
+  assert old_limit.isdigit()
+  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"update hive_private.hive_interest_intake_limits set max_submissions=10000 where area='legacy'"],check=True,stdout=subprocess.DEVNULL)
+  try:
+   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-intake-journey.cjs')),str(port),token('00000000-0000-4000-8000-000000000004','service_role'),token('00000000-0000-4000-8000-000000000004')],check=True)
+  finally:
+   subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_annual_interest_submissions where email='intake-browser@example.invalid'; update hive_private.hive_interest_intake_limits set max_submissions="+old_limit+" where area='legacy'"],check=True,stdout=subprocess.DEVNULL)
  original_role=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select membership_id from hive_private.hive_annual_treasurers where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027"],check=True,capture_output=True,text=True).stdout.strip()
  try:
   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-treasurer-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
