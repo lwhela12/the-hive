@@ -24,10 +24,10 @@ export function VintageFeedbackReview({communityId,userId,feedbackId}:{community
  async function save(){if(!ready||busy||(!pending&&!choice))return;
   const op:Pending=pending??{body:{operation_id:Crypto.randomUUID(),state:choice!,note:note.trim(),expected:review?.version??0}};
   if(!op.body.note||op.body.note.length>2000){setError('Add a note of up to 2,000 characters.');return}
-  setBusy(true);setError('');try{
+  let sending=false;setBusy(true);setError('');try{
    if(!await claimFeedbackAttempt(key,op)){setError('Another review is pending on this device. Reload to see it.');return}
    setPending(op);
-   const result=await (supabase as any).rpc('hive_set_annual_feedback_review',{p_community:communityId,p_feedback:feedbackId,p_expected_version:op.body.expected,p_state:op.body.state,p_note:op.body.note,p_operation:op.body.operation_id});
+   sending=true;const result=await (supabase as any).rpc('hive_set_annual_feedback_review',{p_community:communityId,p_feedback:feedbackId,p_expected_version:op.body.expected,p_state:op.body.state,p_note:op.body.note,p_operation:op.body.operation_id});
    if(result.error?.code==='40001'){
     if(!await clearFeedbackAttempt(key,op.body.operation_id))throw Error('storage changed');
     setPending(null);setError('This review changed elsewhere. Reload before deciding.');return;
@@ -35,7 +35,7 @@ export function VintageFeedbackReview({communityId,userId,feedbackId}:{community
    if(result.error||result.data!==op.body.expected+1)throw Error('unconfirmed');
    if(!await clearFeedbackAttempt(key,op.body.operation_id))throw Error('storage changed');
    setPending(null);setAttempt(n=>n+1);
-  }catch{setError('Could not confirm the change. Retry the earlier review.')}finally{setBusy(false)}
+  }catch{setError(sending?'Could not confirm the change. Retry the earlier review.':'Could not prepare the review on this device. No change was sent.')}finally{setBusy(false)}
  }
  const options:State[]=review?.state==='approved'?['completed']:review?[]:['approved','declined'];
  return <View style={{gap:6,marginTop:8}}><Text style={{fontWeight:'700'}}>Review: {review?labels[review.state]:'Needs review'}</Text>{review&&<Text selectable>{review.note}</Text>}<Text style={{color:'#6c5a3b'}}>Approval records your decision; it does not assign or complete the work.</Text>
