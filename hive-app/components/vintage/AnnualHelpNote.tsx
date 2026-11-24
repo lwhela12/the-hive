@@ -1,0 +1,20 @@
+import {useEffect,useState} from 'react';
+import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
+import {supabase} from '../../lib/supabase';
+import {claimHelpNote,clearHelpNote,saveDeferredHelpDraft,clearDeferredHelpDraft,replaceDeferredHelpDraft,type HelpNoteAttempt} from '../../lib/vintageHelpNotesStorage';
+export function AnnualHelpNote({communityId,userId,month}:{communityId:string;userId:string;month:number}){
+ const key=`hive-help-focus:2027:${communityId}:${userId}:${month}`,[pending,setPending]=useState<HelpNoteAttempt|null>(null),[savedDraft,setSavedDraft]=useState<string|null>(null),[draft,setDraft]=useState(''),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ useEffect(()=>{let active=true;setReady(false);setPending(null);setDraft('');setSavedDraft(null);Promise.all([AsyncStorage.getItem(key),AsyncStorage.getItem(`${key}:draft`)]).then(([raw,saved])=>{const p:unknown=raw?JSON.parse(raw):null;if(p&&(!p||typeof p!=='object'||typeof (p as HelpNoteAttempt).operation!=='string'||typeof (p as HelpNoteAttempt).focus!=='string'))throw Error('Invalid note');if(active){setPending(p as HelpNoteAttempt|null);setSavedDraft(saved);setDraft(saved??'');setReady(true)}}).catch(()=>{if(active)setError('Could not check earlier notes on this device.')});return()=>{active=false}},[key]);
+ async function submit(retry?:HelpNoteAttempt){if(!ready||busy)return;const text=draft.trim();if(!retry&&(!text||Array.from(text).length>2000)){setError('Enter a note of up to 2,000 characters.');return}setBusy(true);setError('');setNotice('');try{
+ let currentSaved=savedDraft;
+ if(!retry&&currentSaved!==null&&currentSaved!==text){if(!await replaceDeferredHelpDraft(key,currentSaved,text))throw Error('Draft changed');setSavedDraft(text);currentSaved=text}
+ const candidate=retry??{operation:Crypto.randomUUID(),focus:text};const prior=await claimHelpNote(key,candidate);setPending(prior);
+ if(prior.operation!==candidate.operation){if(!retry&&text!==prior.focus){await saveDeferredHelpDraft(key,text);setSavedDraft(text)}setError('An earlier note needs confirmation. Retry it first.');return}
+ const result=await (supabase as any).rpc('hive_vintage_help_focus',{p_vintage:2027,p_community:communityId,p_month:month,p_operation:prior.operation,p_focus:prior.focus});if(result.error||typeof result.data!=='string')throw Error('Unconfirmed');if(!await clearHelpNote(key,prior))throw Error('Pending changed');setPending(null);
+ if(currentSaved===prior.focus){if(!await clearDeferredHelpDraft(key,currentSaved))throw Error('Draft changed');setSavedDraft(null)}
+ if(text===prior.focus){setDraft('');setNotice('Note shared in HIVE Help.')}else setNotice('Earlier note shared. Your new note is still here.');
+ }catch{setError('Could not confirm the note. Retry the earlier note to avoid a duplicate.')}finally{setBusy(false)}}
+ return <View style={{padding:12,gap:8,backgroundColor:'#fffdf8',borderRadius:10}}><Text accessibilityRole="header" style={{fontWeight:'700'}}>HIVE Help note</Text><Text>Share an update for this month’s discussion.</Text>{!ready&&!error&&<ActivityIndicator accessibilityLabel="Checking earlier notes"/>}{pending&&<><Text>Earlier note: {pending.focus}</Text><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void submit(pending)} style={{minHeight:44,justifyContent:'center'}}><Text>Retry earlier note</Text></Pressable></>}<TextInput accessibilityLabel="HIVE Help note" value={draft} onChangeText={setDraft} multiline maxLength={2000} style={{minHeight:64,borderWidth:1,borderColor:'#b9a985',borderRadius:8,padding:10}}/><Pressable accessibilityRole="button" disabled={!ready||busy} onPress={()=>void submit()} style={{minHeight:44,justifyContent:'center'}}><Text>Share note</Text></Pressable>{!!error&&<Text accessibilityRole="alert">{error}</Text>}{!!notice&&<Text accessibilityLiveRegion="polite">{notice}</Text>}</View>;
+}
