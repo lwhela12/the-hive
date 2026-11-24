@@ -1106,6 +1106,10 @@ try:
  run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
  print('PASS: offboarding evidence holds incomplete and failed resources, preserves separately authorized access, and rejects stale membership.')
  asuser(4,removal.replace('000000000001','000000000004').replace('000000000024','000000000025'),False)
+ if os.environ.get('HIVE_POSTGREST_BIN') and os.environ.get('HIVE_POSTGREST_BROWSER')=='1':
+  run(p+['-c',"insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000009','fixture-nine@example.invalid',now()); insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000009','Fixture Nine'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000009',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000009',2027,now()-interval '1 hour',now()+interval '1 hour')"],stdout=subprocess.DEVNULL)
+  run(['python3',pathlib.Path(__file__).resolve().parent/'test-local-postgrest-removal.py',os.environ['HIVE_POSTGREST_BIN'],b/'psql',sock])
+  assert asuser(9,"select count(*) from hive_vintage_my_memberships(2027)")=='0'
  run(p+['-c',"delete from hive_vintage_administrators where membership_id=(select id from hive_vintage_memberships where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004')"],stdout=subprocess.DEVNULL)
  print('PASS: app access revocation is retry-safe and external access stays visibly pending.')
  print('PASS: annual meeting news requires an active admin; retries and member reads are scoped.')
