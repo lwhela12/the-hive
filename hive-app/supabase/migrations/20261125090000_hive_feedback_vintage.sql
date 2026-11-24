@@ -92,7 +92,8 @@ create table hive_private.hive_feedback_review (
 create table hive_private.hive_feedback_review_operations (
  operation_id uuid primary key, feedback_id uuid not null references public.app_feedback(id),
  actor_id uuid not null, expected_version integer not null, requested_state text not null,
- note text not null, resulting_version integer not null
+ note text not null, resulting_version integer not null, recorded_at timestamptz not null default now(),
+ unique(feedback_id,resulting_version)
 );
 revoke all on hive_private.hive_feedback_review,hive_private.hive_feedback_review_operations from public,anon,authenticated,service_role;
 
@@ -106,6 +107,18 @@ begin
 end $$;
 revoke all on function public.hive_annual_feedback_review(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hive_annual_feedback_review(uuid,uuid) to authenticated;
+
+create function public.hive_annual_feedback_review_history(p_community uuid,p_feedback uuid,p_before_version integer default null)
+returns table(state text,note text,version integer,recorded_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.is_hive_owner() or not public.hive_vintage_is_admin(p_community,2027) or public.hive_vintage_selected_area(2027,p_community) is null then raise exception 'HIVE owner access required';end if;
+ if p_before_version is not null and p_before_version<1 then raise exception 'Invalid history cursor';end if;
+ if not exists(select 1 from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027) then raise exception 'Feedback unavailable';end if;
+ return query select o.requested_state,o.note,o.resulting_version,o.recorded_at from hive_private.hive_feedback_review_operations o where o.feedback_id=p_feedback and (p_before_version is null or o.resulting_version<p_before_version) order by o.resulting_version desc limit 20;
+end $$;
+revoke all on function public.hive_annual_feedback_review_history(uuid,uuid,integer) from public,anon,authenticated;
+grant execute on function public.hive_annual_feedback_review_history(uuid,uuid,integer) to authenticated;
 
 create function public.hive_set_annual_feedback_review(p_community uuid,p_feedback uuid,p_expected_version integer,p_state text,p_note text,p_operation uuid)
 returns integer language plpgsql security definer set search_path='' as $$
@@ -127,7 +140,7 @@ begin
  next_version:=p_expected_version+1;
  insert into hive_private.hive_feedback_review(feedback_id,state,note,version,updated_by) values(p_feedback,p_state,p_note,next_version,auth.uid())
  on conflict(feedback_id) do update set state=excluded.state,note=excluded.note,version=excluded.version,updated_by=excluded.updated_by,updated_at=clock_timestamp();
- insert into hive_private.hive_feedback_review_operations values(p_operation,p_feedback,auth.uid(),p_expected_version,p_state,p_note,next_version);
+ insert into hive_private.hive_feedback_review_operations(operation_id,feedback_id,actor_id,expected_version,requested_state,note,resulting_version) values(p_operation,p_feedback,auth.uid(),p_expected_version,p_state,p_note,next_version);
  return next_version;
 end $$;
 revoke all on function public.hive_set_annual_feedback_review(uuid,uuid,integer,text,text,uuid) from public,anon,authenticated;

@@ -556,6 +556,13 @@ try:
  assert asuser(4,reconsider)=='5'
  assert asuser(4,f"select state||':'||version from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')")=='approved:5'
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_feedback_review_operations where feedback_id='{review_id}'"],capture_output=True,text=True).stdout.strip()=='5'
+ history=f"select state||':'||version||':'||note from hive_annual_feedback_review_history('11111111-1111-4111-8111-111111111111','{review_id}') order by version"
+ assert asuser(4,f"select count(*) from hive_annual_feedback_review_history('11111111-1111-4111-8111-111111111111','{review_id}')")=='5'
+ assert asuser(4,f"select count(*) from hive_annual_feedback_review_history('11111111-1111-4111-8111-111111111111','{review_id}',3)")=='2'
+ assert asuser(4,f"select note from hive_annual_feedback_review_history('11111111-1111-4111-8111-111111111111','{review_id}') where version=2")=='Verified in staging'
+ asuser(2,history,False)
+ asuser(4,f"select * from hive_annual_feedback_review_history('22222222-2222-4222-8222-222222222222','{review_id}')",False)
+ asuser(4,f"select * from hive_annual_feedback_review_history('11111111-1111-4111-8111-111111111111','{review_id}',0)",False)
  asuser(4,complete.replace('000000000093','000000000097'),False)
  print('PASS: owner review requires approval before evidenced completion and preserves retry identity.')
  run(p+['-c',"update app_feedback set status='done' where message='Fixture feedback'"],stdout=subprocess.DEVNULL)
