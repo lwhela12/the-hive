@@ -26,3 +26,15 @@ export async function setAsideFileAttempt(key:string,objectKey:string):Promise<b
   await AsyncStorage.removeItem(key);return true;
  });
 }
+
+export async function restoreFileAttempt(key:string,objectKey:string):Promise<boolean>{
+ return withDeviceStorageLock(key,async()=>{
+  if(await AsyncStorage.getItem(key))return false;
+  const historyKey=`${key}:set-aside`,raw=await AsyncStorage.getItem(historyKey),history:unknown=raw?JSON.parse(raw):[];
+  if(!Array.isArray(history))throw Error('Invalid saved file attempts');
+  const record=history.find(item=>item?.object_key===objectKey);if(!record)return false;
+  await AsyncStorage.setItem(key,JSON.stringify(record));
+  await AsyncStorage.setItem(historyKey,JSON.stringify(history.filter(item=>item?.object_key!==objectKey)));
+  return true;
+ });
+}

@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { pickMultipleFiles } from '../../lib/filePicker';
-import {claimFileAttempt,clearFileAttempt,setAsideFileAttempt} from '../../lib/vintageFileStorage';
+import {claimFileAttempt,clearFileAttempt,setAsideFileAttempt,restoreFileAttempt} from '../../lib/vintageFileStorage';
 import { listVintageFiles, registerVintageFile, signVintageFile, uploadVintageFile, prepareVintageFile, type VintageBoardContext, type VintageFile } from '../../lib/vintageBoards';
 
 type Pending = Omit<VintageFile, 'id' | 'created_at'>;
@@ -23,6 +23,8 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
   const fileScope = `${recoveryKey}:${context.key}`;
   const [recovering, setRecovering] = useState(true);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [setAside, setSetAside] = useState<Pending[]>([]);
+  const [setAsideScope, setSetAsideScope] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -48,6 +50,26 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
     }).catch(() => { if (active) setError('Could not check for a pending file.'); }).finally(() => { if (active) setRecovering(false); });
     return () => { active = false; };
   }, [recoveryKey, postId, session?.user.id]);
+  useEffect(() => {
+    let active = true; setSetAside([]); setSetAsideScope(null);
+    const owner = session?.user.id; if (!owner) return () => { active = false; };
+    AsyncStorage.getItem(`${recoveryKey}:set-aside`).then(raw => {
+      const values: unknown = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(values) || values.some(value => !validPending(value, postId, owner))) throw Error('Invalid saved files');
+      if (active) { setSetAside(values); setSetAsideScope(fileScope); }
+    }).catch(() => { if (active) setError('Could not check earlier files on this device.'); });
+    return () => { active = false; };
+  }, [recoveryKey, postId, session?.user.id, fileScope, retry]);
+  async function restore(record: Pending) {
+    if (busy || recovering || pending || !session?.user.id || !validPending(record,postId,session.user.id)) return;
+    setBusy(true); onBusyChange(true); setError(''); setNotice('');
+    try {
+      if (!await restoreFileAttempt(recoveryKey,record.object_key)) throw Error('Another file is pending');
+      setPending(record); setSetAside(old => old.filter(item => item.object_key !== record.object_key));
+      setError('A file is waiting to be confirmed.');
+    } catch { setError('Could not check this file. Refresh and try again.'); }
+    finally { setBusy(false); onBusyChange(false); }
+  }
   async function save(record: Pending) {
     if (!session?.user.id || !validPending(record,postId,session.user.id)) throw Error('Invalid recovery record');
     const saved = await registerVintageFile(record);
@@ -91,7 +113,8 @@ export function VintageFiles({ context, postId, onBusyChange }: { context: Vinta
     <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Files</Text>
     {filesScope === fileScope && !!session?.user.id && files.map(file => <Pressable key={file.id} accessibilityRole="button" disabled={busy} onPress={() => void open(file)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{file.filename}</Text></Pressable>)}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{!pending && <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={{ minHeight: 44, justifyContent: 'center' }}><Text>Reload files</Text></Pressable>}</>}
-    {!!pending && !!error && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void setAsideFileAttempt(recoveryKey, pending.object_key).then(cleared => { if (!cleared) throw Error('Another file is pending.'); setPending(null); setError(''); setNotice('Choose the file again to start over.'); }).catch(() => setError('Could not clear the unfinished file on this device. Refresh to check it.')); }} style={{minHeight:44,justifyContent:'center'}}><Text>Start over with a file</Text></Pressable>}
+    {!!pending && !!error && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void setAsideFileAttempt(recoveryKey, pending.object_key).then(cleared => { if (!cleared) throw Error('Another file is pending.'); setPending(null); setError(''); setNotice('Choose the file again to start over.'); setRetry(n => n + 1); }).catch(() => setError('Could not clear the unfinished file on this device. Refresh to check it.')); }} style={{minHeight:44,justifyContent:'center'}}><Text>Start over with a file</Text></Pressable>}
+    {setAsideScope === fileScope && !!session?.user.id && setAside.map(record => <Pressable key={record.object_key} accessibilityRole="button" disabled={busy || recovering || !!pending} onPress={() => void restore(record)} style={{minHeight:44,justifyContent:'center'}}><Text>Check earlier file: {record.filename}</Text></Pressable>)}
     {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
     <Pressable accessibilityRole="button" disabled={busy || recovering} accessibilityState={{ disabled: busy || recovering }} onPress={() => void add()} style={{ minHeight: 44, justifyContent: 'center' }}><Text>{busy ? 'Working…' : recovering ? 'Checking files…' : pending ? 'Retry adding file' : 'Add file'}</Text></Pressable>
     {busy && <ActivityIndicator accessibilityLabel="Working" />}
