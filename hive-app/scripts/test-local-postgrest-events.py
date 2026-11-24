@@ -38,7 +38,7 @@ try:
  assert status==200 and body==[{'id':'55555555-aaaa-4555-8555-555555555555'}],(status,body)
  if os.environ.get('HIVE_POSTGREST_BROWSER')=='1':
   try:subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-board-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
-  finally:sql("delete from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'")
+  finally:sql("delete from hive_vintage_board_replies where post_id in (select id from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'); delete from hive_vintage_board_posts where title='Synthetic browser board post' and author_id='00000000-0000-4000-8000-000000000004'")
  denied,rows=request('00000000-0000-4000-8000-000000000002');assert denied==200 and rows==[],(denied,rows)
  sql("update events set event_type='meeting' where id='55555555-aaaa-4555-8555-555555555555'")
  try:
