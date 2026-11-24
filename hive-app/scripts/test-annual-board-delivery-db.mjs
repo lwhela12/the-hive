@@ -6,14 +6,15 @@ import {createAnnualBoardRepository} from '../supabase/functions/_shared/annualB
 import {createVerifiedEmailResolver} from '../supabase/functions/_shared/annualVerifiedEmail.mjs';
 import {createResendBoardProvider} from '../supabase/functions/_shared/annualResendBoardProvider.mjs';
 import {handleAnnualBoardEmailEvent} from '../supabase/functions/_shared/annualBoardEmailEvent.mjs';
+import {runAnnualBoardEmailWorker} from '../supabase/functions/_shared/annualBoardEmailWorker.mjs';
 import {createRequire} from 'node:module';
 const [psql,socket,id]=process.argv.slice(2);
 if(!psql||!socket||!/^[a-f0-9-]{36}$/i.test(id??''))throw Error('Disposable fixture arguments required');
 const lease='dddddddd-eeee-4ddd-8ddd-dddddddddddd';
 function query(sql){const out=execFileSync(psql,['-X','-h',socket,'-d','postgres','-v','ON_ERROR_STOP=1','-At','-c',`set role service_role; ${sql}`],{encoding:'utf8'}).trim().split('\n');return out.at(-1)}
 function fixtureAdmin(sql){return execFileSync(psql,['-X','-h',socket,'-d','postgres','-v','ON_ERROR_STOP=1','-At','-c',sql],{encoding:'utf8'}).trim()}
-const safe=value=>{if(typeof value!=='string'||!/^[a-z0-9-]+$/i.test(value))throw Error('Invalid fixture value');return `'${value}'`};
-const client={rpc:async(name,args)=>{try{const values=Object.values(args).map(safe).join(',');if(name==='hive_board_notice_candidate'){const raw=query(`select coalesce((select json_agg(c)::text from ${name}(${values}) c),'[]')`);return {data:JSON.parse(raw),error:null}}return {data:query(`select ${name}(${values})`),error:null}}catch(error){return {data:null,error}}}};
+const safe=value=>{if(typeof value==='number'&&Number.isInteger(value))return String(value);if(typeof value!=='string'||!/^[a-z0-9-]+$/i.test(value))throw Error('Invalid fixture value');return `'${value}'`};
+const client={rpc:async(name,args)=>{try{const values=Object.values(args).map(safe).join(',');if(name==='hive_board_notice_candidate'||name==='hive_claim_board_email_batch'){const row=name==='hive_claim_board_email_batch'?"json_build_object('notice_id',c.notice_id)":'c';const raw=query(`select coalesce((select json_agg(${row})::text from ${name}(${values}) c),'[]')`);return {data:JSON.parse(raw),error:null}}return {data:query(`select ${name}(${values})`),error:null}}catch(error){return {data:null,error}}}};
 const repo=createAnnualBoardRepository(client);
 const require=createRequire(import.meta.url),root=process.env.HIVE_RESEND_FIXTURE_MODULE||'/Users/thenateffect/.npm/_npx/0187817f0a76000f/node_modules/resend';
 const {Resend}=require(root),{Webhook}=require(require.resolve('standardwebhooks',{paths:[root]}));
@@ -34,7 +35,8 @@ try{
 }finally{fixtureAdmin('insert into hive_private.hive_board_notice_delivery_policy(max_age_seconds) values (86400)')}
 let finishCalls=0;
 const lostFinishResponse={...repo,finish:async(...args)=>{const result=await repo.finish(...args);if(++finishCalls===1)throw Error('fixture: response lost after commit');return result}};
-assert.equal((await deliverAnnualBoardNotice({...options,repository:lostFinishResponse})).status,'accepted');
+fixtureAdmin(`update hive_private.hive_board_notice_outbox set created_at=now()-interval '1 hour' where id='${id}'`);
+assert.deepEqual(await runAnnualBoardEmailWorker({...options,repository:lostFinishResponse,maxCount:1,newLease:()=>lease}),{processed:1,accepted:1,held:0});
 assert.equal(finishCalls,2);
 assert.equal(checkCount,2);assert.equal(sends,1);
 assert.equal((await deliverAnnualBoardNotice(options)).status,'accepted');assert.equal(sends,1);
