@@ -844,7 +844,7 @@ function RootLayoutInner() {
     // Changing HIVEs is not navigation — it is changing which HIVE the page you
     // already have open is ABOUT. So stay put wherever the page means something
     // here, and only fall back to home when it doesn't.
-    const next = routeAfterHiveSwitch(pathnameRef.current, 'hive');
+    const next = routeAfterHiveSwitch(pathnameRef.current, 'hive', process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? 2027 : undefined);
     if (next) router.replace(next as never);
   }, [memberships, communityId, profile?.id]);
 

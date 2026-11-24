@@ -10,3 +10,5 @@ assert.equal(nav.destinationsForPlace({...base,vintage:2027}).some(item=>item.ke
 assert.equal(nav.destinationsForPlace({...base,vintage:2027,wholeHive:true}).some(item=>item.key==='things-we-know'),false);
 assert.equal(nav.activeKeyForPath('/things-we-know'),'things-we-know');
 console.log('PASS: references navigation is visible only inside a 2027 HIVE.');
+
+for(const path of ['/vintage-event','/vintage-meeting-guide']) { assert.equal(route.routeAfterHiveSwitch(path,'hive',2027),null); assert.equal(route.routeAfterHiveSwitch(path,'hive'),'/hive'); }

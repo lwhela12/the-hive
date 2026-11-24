@@ -52,7 +52,8 @@ const HIVE_SCREENS_OFF_THE_RAIL = new Set([
 /** Returns a path to navigate to, or null to stay exactly where you are. */
 export function routeAfterHiveSwitch(
   pathname: string | null | undefined,
-  destination: 'hive' | 'wide'
+  destination: 'hive' | 'wide',
+  vintage?: number
 ): string | null {
   const path = (pathname ?? '').split('?')[0].replace(/\/+$/, '') || '/';
 
@@ -75,6 +76,10 @@ export function routeAfterHiveSwitch(
     // anything unrecognised have no meaning above the HIVEs.
     return HIVE_WIDE_ROUTE;
   }
+
+  // 2027 deep-linked event and meeting pages retain their target on a HIVE switch.
+  // The route itself checks the selected membership and item access.
+  if (vintage === 2027 && (path === '/vintage-event' || path === '/vintage-meeting-guide')) return null;
 
   // Coming down into a HIVE.
   //
