@@ -547,6 +547,16 @@ try:
  assert asuser(4,complete)=='2'
  assert asuser(4,complete)=='2'
  assert asuser(4,f"select state||':'||version from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')")=='completed:2'
+ reopen=review.replace(',0,',',2,').replace('Ready for a fix','Needs another fix').replace('000000000091','000000000094')
+ assert asuser(4,reopen)=='3'
+ assert asuser(4,reopen)=='3'
+ decline=review.replace(',0,',',3,').replace("'approved'","'declined'").replace('Ready for a fix','Changed my decision').replace('000000000091','000000000095')
+ assert asuser(4,decline)=='4'
+ reconsider=review.replace(',0,',',4,').replace('Ready for a fix','Reconsidered').replace('000000000091','000000000096')
+ assert asuser(4,reconsider)=='5'
+ assert asuser(4,f"select state||':'||version from hive_annual_feedback_review('11111111-1111-4111-8111-111111111111','{review_id}')")=='approved:5'
+ assert run(p+['-tAc',f"select count(*) from hive_private.hive_feedback_review_operations where feedback_id='{review_id}'"],capture_output=True,text=True).stdout.strip()=='5'
+ asuser(4,complete.replace('000000000093','000000000097'),False)
  print('PASS: owner review requires approval before evidenced completion and preserves retry identity.')
  run(p+['-c',"update app_feedback set status='done' where message='Fixture feedback'"],stdout=subprocess.DEVNULL)
  assert asuser(4,mark_feedback)=='done'

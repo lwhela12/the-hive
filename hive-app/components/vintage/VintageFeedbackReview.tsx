@@ -37,11 +37,11 @@ export function VintageFeedbackReview({communityId,userId,feedbackId}:{community
    setPending(null);setAttempt(n=>n+1);
   }catch{setError(sending?'Could not confirm the change. Retry the earlier review.':'Could not prepare the review on this device. No change was sent.')}finally{setBusy(false)}
  }
- const options:State[]=review?.state==='approved'?['completed']:review?[]:['approved','declined'];
+ const options:State[]=review?.state==='approved'?['completed','declined']:review?.state==='declined'||review?.state==='completed'?['approved']:['approved','declined'];
  return <View style={{gap:6,marginTop:8}}><Text style={{fontWeight:'700'}}>Review: {review?labels[review.state]:'Needs review'}</Text>{review&&<Text selectable>{review.note}</Text>}<Text style={{color:'#6c5a3b'}}>Approval records your decision; it does not assign or complete the work.</Text>
  {!!error&&<Text accessibilityRole="alert">{error}</Text>}{!!error&&!pending&&<Pressable accessibilityRole="button" onPress={()=>setAttempt(n=>n+1)} style={{minHeight:44,justifyContent:'center'}}><Text>Reload review</Text></Pressable>}
- {ready&&!pending&&options.map(value=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:choice===value,disabled:busy}} disabled={busy} onPress={()=>setChoice(value)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:'#745019',fontWeight:choice===value?'700':'400'}}>{labels[value]}</Text></Pressable>)}
- {ready&&!pending&&!!choice&&<TextInput accessibilityLabel={choice==='completed'?'Completion note':'Review note'} value={note} onChangeText={setNote} placeholder={choice==='completed'?'What was done and how was it checked?':'Add a note about this decision'} multiline maxLength={2000} style={{borderWidth:1,borderColor:'#b8a987',borderRadius:8,padding:10,minHeight:60}}/>}
+ {ready&&!pending&&options.map(value=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:choice===value,disabled:busy}} disabled={busy} onPress={()=>setChoice(value)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:'#745019',fontWeight:choice===value?'700':'400'}}>{value==='approved'&&review?.state==='completed'?'Reopen for work':labels[value]}</Text></Pressable>)}
+ {ready&&!pending&&!!choice&&<TextInput accessibilityLabel={choice==='completed'?'Completion note':'Review note'} value={note} onChangeText={setNote} placeholder={choice==='completed'?'What was done and how was it checked?':review?'Why are you changing this decision?':'Add a note about this decision'} multiline maxLength={2000} style={{borderWidth:1,borderColor:'#b8a987',borderRadius:8,padding:10,minHeight:60}}/>}
  {ready&&(!!pending||!!choice)&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>void save()} style={{minHeight:44,justifyContent:'center'}}><Text style={{fontWeight:'700',color:'#745019'}}>{busy?'Saving…':pending?'Retry earlier review':'Save review'}</Text></Pressable>}
  </View>;
 }

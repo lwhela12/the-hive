@@ -123,7 +123,7 @@ begin
  if not found then raise exception 'Feedback unavailable';end if;
  select * into current_review from hive_private.hive_feedback_review where feedback_id=p_feedback;
  if coalesce(current_review.version,0)<>p_expected_version then raise exception 'Review changed' using errcode='40001';end if;
- if not coalesce((p_expected_version=0 and p_state in ('approved','declined')) or (current_review.state='approved' and p_state='completed'),false) then raise exception 'Invalid review transition';end if;
+ if not coalesce((p_expected_version=0 and p_state in ('approved','declined')) or (current_review.state='approved' and p_state in ('completed','declined')) or (current_review.state in ('declined','completed') and p_state='approved'),false) then raise exception 'Invalid review transition';end if;
  next_version:=p_expected_version+1;
  insert into hive_private.hive_feedback_review(feedback_id,state,note,version,updated_by) values(p_feedback,p_state,p_note,next_version,auth.uid())
  on conflict(feedback_id) do update set state=excluded.state,note=excluded.note,version=excluded.version,updated_by=excluded.updated_by,updated_at=clock_timestamp();
