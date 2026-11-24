@@ -1028,6 +1028,7 @@ export default function MeetingHelperScreen() {
   const [monthFocusDrafts, setMonthFocusDrafts] = useState<Record<string, string>>({});
   const [monthFocusSaving, setMonthFocusSaving] = useState<string | null>(null);
   const deferredFocusDrafts = useRef<Record<string, string>>({});
+  const deferredFocusVisible = useRef<Record<string, boolean>>({});
 
   // Restore only this signed-in member's pending submissions after a reload.
   // A draft already typed while storage was loading takes precedence.
@@ -1036,6 +1037,7 @@ export default function MeetingHelperScreen() {
     let active = true;
     setMonthFocusDrafts({});
     deferredFocusDrafts.current = {};
+    deferredFocusVisible.current = {};
     if (!communityId || !profile?.id) return () => { active = false; };
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const keys = months.map((_, index) => `hive-help-focus:2027:${communityId}:${profile.id}:${index + 1}`);
@@ -1044,7 +1046,7 @@ export default function MeetingHelperScreen() {
       const restored: Record<string, string> = {};
       entries.slice(12).forEach(([, value], index) => { if (value) deferredFocusDrafts.current[months[index]] = value; });
       entries.slice(0,12).forEach(([, value], index) => {
-        if (!value) { if (deferredFocusDrafts.current[months[index]]) restored[months[index]] = deferredFocusDrafts.current[months[index]]; return; }
+        if (!value) { if (deferredFocusDrafts.current[months[index]]) { restored[months[index]] = deferredFocusDrafts.current[months[index]]; deferredFocusVisible.current[months[index]] = true; } return; }
         try {
           const pending = JSON.parse(value);
           if (typeof pending.focus === 'string' && typeof pending.operation === 'string') restored[months[index]] = pending.focus;
@@ -1755,6 +1757,7 @@ export default function MeetingHelperScreen() {
         if (pending.focus !== focus) {
           await saveDeferredHelpDraft(key, focus);
           deferredFocusDrafts.current[monthLabel] = focus;
+          deferredFocusVisible.current[monthLabel] = false;
           setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: pending.focus }));
           showAlert('Finish the earlier post', 'The earlier focus is back in the box. Retry it first; your new focus will return afterward.');
           return;
@@ -1766,11 +1769,13 @@ export default function MeetingHelperScreen() {
         if (error) throw error;
         if (!await clearHelpNote(key, pending)) throw new Error('Pending note changed');
         const deferred = deferredFocusDrafts.current[monthLabel] ?? '';
-        if (deferred === pending.focus) {
+        const postedDeferred = !!deferred && (deferredFocusVisible.current[monthLabel] || deferred === pending.focus);
+        if (postedDeferred) {
           if (!await clearDeferredHelpDraft(key, deferred)) throw new Error('Saved draft changed');
           delete deferredFocusDrafts.current[monthLabel];
         }
-        setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: deferred === pending.focus ? '' : deferred }));
+        deferredFocusVisible.current[monthLabel] = !!deferred && !postedDeferred;
+        setMonthFocusDrafts(drafts => ({ ...drafts, [monthLabel]: postedDeferred ? '' : deferred }));
         showAlert('Shared with HIVE Help', `Your note is in the ${monthLabel} discussion.`);
       } catch (error) {
         console.warn('Could not confirm HIVE Help focus:', error);
