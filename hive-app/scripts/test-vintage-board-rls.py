@@ -653,6 +653,12 @@ try:
  partial_list=subprocess.run(p+['-c',"begin; drop function hive_private.hive_invitation_setup_ready(); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false); select * from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027)"],capture_output=True,text=True)
  assert partial_list.returncode!=0 and '2027 invitation setup incomplete' in partial_list.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_interest_invitation_links l join hive_private.hive_annual_invites i on i.token=l.invite_token where l.interest_id='{annual_interest}' and i.email='new@example.invalid' and l.decision_version=1"],capture_output=True,text=True).stdout.strip()=='1'
+ invitee_setup="insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000005','New member'); insert into auth.users values ('00000000-0000-4000-8000-000000000005','new@example.invalid',now());"
+ invitee_identity="set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',false);"
+ acceptance=f"select count(*) from hive_accept_annual_invite('{interest_token}',md5('fixture creed'));"
+ asuser(2,acceptance,False)
+ journey=run(p+['-tAc',f"begin; {invitee_setup} {invitee_identity} {acceptance} {acceptance} reset role; select count(*) from hive_vintage_memberships where user_id='00000000-0000-4000-8000-000000000005' and vintage=2027 and state='active'; select count(*) from hive_private.hive_annual_creed_acceptances where invite_token='{interest_token}'; rollback"],capture_output=True,text=True).stdout.splitlines()
+ assert journey.count('1')==4
  run(p+['-c',f"begin; update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'; rollback"],stdout=subprocess.DEVNULL)
  asuser(4,interest_invite.replace('000000000098','000000000099'),False)
  changed=annual_decision.replace(',0,',',1,').replace('approved_for_invite','not_moving_forward').replace('000000000080','000000000100')
@@ -660,6 +666,8 @@ try:
  asuser(4,interest_invite,False)
  assert service_check(f"select hive_annual_invite_matches('{interest_token}','new@example.invalid')")=='f'
  assert asuser(4,f"select approval_changed from hive_annual_invitation_list('11111111-1111-4111-8111-111111111111',2027) where token='{interest_token}'")=='t'
+ denied_journey=subprocess.run(p+['-c',f"begin; {invitee_setup} {invitee_identity} {acceptance}"],capture_output=True,text=True)
+ assert denied_journey.returncode!=0 and 'Invitation unavailable' in denied_journey.stderr
  rejected=subprocess.run(p+['-c',f"update hive_private.hive_annual_invites set accepted_at=now(),accepted_by='00000000-0000-4000-8000-000000000003' where token='{interest_token}'"],capture_output=True,text=True)
  assert rejected.returncode!=0 and 'Invitation approval changed' in rejected.stderr
  assert run(p+['-tAc',f"select count(*) from hive_private.hive_annual_invites where token='{interest_token}' and accepted_at is null"],capture_output=True,text=True).stdout.strip()=='1'
