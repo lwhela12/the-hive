@@ -9,3 +9,20 @@ export async function claimFileAttempt(key:string,record:{object_key:string}):Pr
 export async function clearFileAttempt(key:string,objectKey:string):Promise<boolean>{
  return withDeviceStorageLock(key,async()=>{const raw=await AsyncStorage.getItem(key);if(!raw)return true;const previous=JSON.parse(raw);if(previous?.object_key!==objectKey)return false;await AsyncStorage.removeItem(key);return true});
 }
+
+// Retain the original identity before letting a member choose another file.
+// It may already exist remotely even when the upload response was lost.
+export async function setAsideFileAttempt(key:string,objectKey:string):Promise<boolean>{
+ return withDeviceStorageLock(key,async()=>{
+  const raw=await AsyncStorage.getItem(key);if(!raw)return false;
+  const pending=JSON.parse(raw);if(pending?.object_key!==objectKey)return false;
+  const historyKey=`${key}:set-aside`, saved=await AsyncStorage.getItem(historyKey);
+  const history:unknown=saved?JSON.parse(saved):[];
+  if(!Array.isArray(history)||history.some(item=>!item||typeof item.object_key!=='string'))throw Error('Invalid saved file attempts');
+  if(!history.some(item=>item.object_key===objectKey)){
+   if(history.length>=100)throw Error('Too many unfinished files');
+   await AsyncStorage.setItem(historyKey,JSON.stringify([...history,pending]));
+  }
+  await AsyncStorage.removeItem(key);return true;
+ });
+}
