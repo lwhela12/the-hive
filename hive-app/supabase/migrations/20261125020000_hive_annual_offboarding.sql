@@ -2,7 +2,7 @@
 -- A pending job is not proof that Drive or any other system was changed.
 create table hive_private.hive_annual_offboarding (
  id uuid primary key,community_id uuid not null,vintage integer not null,membership_id uuid not null references public.hive_vintage_memberships(id),
- user_id uuid not null,requested_by uuid not null,external_status text not null default 'needs_inventory' check(external_status in ('needs_inventory','in_progress','verified','failed')),
+ user_id uuid not null,requested_by uuid not null,external_status text not null default 'needs_inventory' check(external_status in ('needs_inventory','in_progress','awaiting_recheck','verified','failed')),
  created_at timestamptz not null default now(),unique(membership_id)
 );
 revoke all on hive_private.hive_annual_offboarding from public,anon,authenticated,service_role;
@@ -43,7 +43,8 @@ grant execute on function public.hive_annual_offboarding_status(uuid,integer) to
 -- inspect the real inventory and preserve independently authorized access.
 create table hive_private.hive_offboarding_inventory (
  job_id uuid primary key references hive_private.hive_annual_offboarding(id),
- inventory jsonb not null, inventory_evidence text not null, recorded_at timestamptz not null default now()
+ inventory jsonb not null, inventory_evidence text not null, recorded_at timestamptz not null default now(),
+ recheck_evidence text, rechecked_at timestamptz
 );
 create table hive_private.hive_offboarding_resources (
  job_id uuid not null references hive_private.hive_annual_offboarding(id),
@@ -67,7 +68,7 @@ begin
  if exists(select 1 from jsonb_array_elements(p_inventory) x group by x->>'type',x->>'id' having count(*)>1) then raise exception 'Duplicate inventory resource';end if;
  insert into hive_private.hive_offboarding_inventory(job_id,inventory,inventory_evidence) values(p_job,p_inventory,p_evidence);
  insert into hive_private.hive_offboarding_resources(job_id,resource_type,resource_id) select p_job,x->>'type',x->>'id' from jsonb_array_elements(p_inventory) x;
- update hive_private.hive_annual_offboarding set external_status=case when jsonb_array_length(p_inventory)=0 then 'verified' else 'in_progress' end where id=p_job returning external_status into job.external_status;
+ update hive_private.hive_annual_offboarding set external_status=case when jsonb_array_length(p_inventory)=0 then 'awaiting_recheck' else 'in_progress' end where id=p_job returning external_status into job.external_status;
  return job.external_status;
 end $$;
 
@@ -86,9 +87,36 @@ begin
  end if;
  update hive_private.hive_offboarding_resources set result=p_result,evidence=p_evidence,checked_at=clock_timestamp() where job_id=p_job and resource_type=p_type and resource_id=p_resource;
  select case when exists(select 1 from hive_private.hive_offboarding_resources where job_id=p_job and result='failed') then 'failed'
-   when exists(select 1 from hive_private.hive_offboarding_resources where job_id=p_job and result='pending') then 'in_progress' else 'verified' end into new_status;
+   when exists(select 1 from hive_private.hive_offboarding_resources where job_id=p_job and result='pending') then 'in_progress' else 'awaiting_recheck' end into new_status;
  update hive_private.hive_annual_offboarding set external_status=new_status where id=p_job;
  return new_status;
 end $$;
 revoke all on function public.hive_record_offboarding_inventory(uuid,jsonb,text),public.hive_record_offboarding_resource(uuid,text,text,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.hive_record_offboarding_inventory(uuid,jsonb,text),public.hive_record_offboarding_resource(uuid,text,text,text,text) to service_role;
+
+-- The trusted reconciler must re-inventory after processing resources. This
+-- records its attestation; it does not itself inspect the external provider.
+create function public.hive_finalize_offboarding(p_job uuid,p_inventory jsonb,p_evidence text)
+returns text language plpgsql security definer set search_path='' as $$
+declare job hive_private.hive_annual_offboarding%rowtype; saved hive_private.hive_offboarding_inventory%rowtype;
+begin
+ if p_job is null or jsonb_typeof(p_inventory) is distinct from 'array' or jsonb_array_length(p_inventory)>500 or length(btrim(coalesce(p_evidence,''))) not between 1 and 2000 then raise exception 'Invalid recheck';end if;
+ select * into job from hive_private.hive_annual_offboarding where id=p_job for update;
+ if not found then raise exception 'Removal unavailable';end if;
+ perform 1 from public.hive_vintage_memberships m where m.id=job.membership_id and m.state='revoked' for update;
+ if not found then raise exception 'Removal is not active';end if;
+ select * into saved from hive_private.hive_offboarding_inventory where job_id=p_job for update;
+ if not found then raise exception 'Inventory required';end if;
+ if jsonb_array_length(saved.inventory)<>jsonb_array_length(p_inventory) or not (saved.inventory @> p_inventory and p_inventory @> saved.inventory) then raise exception 'Recheck inventory changed';end if;
+ if exists(select 1 from hive_private.hive_offboarding_resources where job_id=p_job and result not in ('absent','retained_authorized')) then raise exception 'Resources unresolved';end if;
+ if job.external_status='verified' then
+  if saved.recheck_evidence is distinct from p_evidence then raise exception 'Recheck already recorded';end if;
+  return 'verified';
+ end if;
+ if job.external_status<>'awaiting_recheck' then raise exception 'Removal not ready for recheck';end if;
+ update hive_private.hive_offboarding_inventory set recheck_evidence=p_evidence,rechecked_at=clock_timestamp() where job_id=p_job;
+ update hive_private.hive_annual_offboarding set external_status='verified' where id=p_job;
+ return 'verified';
+end $$;
+revoke all on function public.hive_finalize_offboarding(uuid,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.hive_finalize_offboarding(uuid,jsonb,text) to service_role;

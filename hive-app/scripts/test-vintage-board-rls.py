@@ -817,15 +817,23 @@ try:
  assert bad.returncode!=0
  record=lambda resource,result,evidence:f"select hive_record_offboarding_resource('{job}','drive','{resource}','{result}','{evidence}')"
  assert service_check(record('project-folder','failed','fixture failure'))=='failed'
+ final=f'''select hive_finalize_offboarding('{job}', '[{{"type":"drive","id":"shared-folder"}},{{"type":"drive","id":"project-folder"}}]'::jsonb, 'fixture final recheck')'''
+ asuser(4,final,False)
+ assert subprocess.run(p+['-c','set role service_role; '+final],capture_output=True,text=True).returncode!=0
  assert asuser(4,"select external_status from hive_annual_offboarding_status('11111111-1111-4111-8111-111111111111',2027)")=='failed'
  assert service_check(record('project-folder','absent','fixture access check'))=='in_progress'
- assert service_check(record('shared-folder','retained_authorized','fixture separate access'))=='verified'
- assert service_check(record('shared-folder','retained_authorized','fixture separate access'))=='verified'
+ assert service_check(record('shared-folder','retained_authorized','fixture separate access'))=='awaiting_recheck'
+ assert service_check(record('shared-folder','retained_authorized','fixture separate access'))=='awaiting_recheck'
+ assert subprocess.run(p+['-c','set role service_role; '+final.replace('shared-folder','different-folder')],capture_output=True,text=True).returncode!=0
+ assert service_check(final)=='verified'
+ assert service_check(final)=='verified'
+ assert subprocess.run(p+['-c','set role service_role; '+final.replace('fixture final recheck','different evidence')],capture_output=True,text=True).returncode!=0
  altered=subprocess.run(p+['-c','set role service_role; '+record('shared-folder','absent','different')],capture_output=True,text=True)
  assert altered.returncode!=0
  run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
  reactivated=subprocess.run(p+['-c','set role service_role; '+record('shared-folder','retained_authorized','fixture separate access')],capture_output=True,text=True)
  assert reactivated.returncode!=0
+ assert subprocess.run(p+['-c','set role service_role; '+final],capture_output=True,text=True).returncode!=0
  asuser(4,removal,False)
  assert asuser(4,"select external_status from hive_annual_offboarding_status('11111111-1111-4111-8111-111111111111',2027)")=='reactivated'
  run(p+['-c',"update hive_vintage_memberships set state='revoked' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000001'"],stdout=subprocess.DEVNULL)
