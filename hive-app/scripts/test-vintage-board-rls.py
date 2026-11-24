@@ -239,6 +239,20 @@ try:
  assert run(p+['-tAc','set role service_role; '+collision],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain'
  assert run(p+['-tAc','set role service_role; '+collision],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain'
  assert run(p+['-tAc',f"select state||'|'||observed_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action5}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'e'*48
+ collision_sources=[]
+ for index in range(2):
+  race_pilot=f'99999999-0000-4000-8000-{60+index:012}';race_action=f'99999999-0000-4000-8000-{70+index:012}';race_op=f'99999999-0000-4000-8000-{80+index:012}'
+  run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{race_pilot}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Concurrent pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{race_pilot}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{race_action}','{race_pilot}','{community}','00000000-0000-4000-8000-000000000002','Concurrent pilot task')'''],stdout=subprocess.DEVNULL)
+  assert run(p+['-tAc',f"set role service_role; select hive_queue_pilot_meeting('{race_pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+  assert run(p+['-tAc',f"set role service_role; select hive_begin_pilot_transfer('{race_action}','{race_op}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+  collision_sources.append((race_action,race_op))
+ collision_workers=[subprocess.Popen(p+['-tAc',f"set role service_role; select hive_finish_pilot_transfer('{source}','{operation}','{'8'*48}','simultaneous fixture')"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for source,operation in collision_sources]
+ collision_results=[]
+ for worker in collision_workers:
+  output,error=worker.communicate(timeout=15);assert worker.returncode==0,(output,error);collision_results.append(output.splitlines()[-1])
+ assert sorted(collision_results)==['confirmed','uncertain'],collision_results
+ assert run(p+['-tAc',f"select count(*) from hive_task_coordination.meeting_transfer_attempts where (canonical_task_id='{'8'*48}' and state='confirmed') or (observed_task_id='{'8'*48}' and state='uncertain')"],capture_output=True,text=True).stdout.strip()=='2'
+ print('PASS: concurrent duplicate task references yield one confirmation and one retained uncertainty.')
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
