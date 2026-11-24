@@ -325,3 +325,5 @@ Availability confirmed-entry refresh: after a save confirms on return to its HIV
 Availability draft preservation: the form now retains date and note edits made while an earlier save is pending, rather than clearing them on confirmation. An isolated browser with a delayed simulated save confirmed the later draft survives; TypeScript passed. Hosted and native-device behavior remain unverified.
 
 Availability type change: selecting a different away/available option during a pending save also preserves the current dates when the earlier save confirms. The simulated browser scenario and TypeScript passed; hosted behavior is not verified.
+
+Full local app check: `npm run typecheck` passed, including the repository's existing page, navigation, event, board and passwordless-auth checks and TypeScript. These largely exercise existing local contracts, not a signed-in 2027 release, canonical DNA sync, external-resource offboarding or real messaging; those remain open.
