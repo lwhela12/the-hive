@@ -11,7 +11,19 @@ serve(async(req)=>{
  const secret=env('HIVE_INTEREST_TURNSTILE_SECRET'),hostname=env('HIVE_INTEREST_TURNSTILE_HOSTNAME').trim().toLowerCase();
  const url=env('SUPABASE_URL'),serviceKey=env('SUPABASE_SERVICE_ROLE_KEY');
  if(env('HIVE_2027_INTEREST_ENABLED')!=='true'||!secret||!hostname||!url||!serviceKey)return errorResponse('2027 interest is not available yet.',503);
- let value:unknown;try{const raw=await req.text();if(raw.length>8192)return errorResponse('Request is too large.',413);value=JSON.parse(raw)}catch{return errorResponse('Please check the form.',400)}
+ // Bound the bytes while reading, rather than buffering an unlimited request first.
+ let value:unknown;
+ try{
+  const reader=req.body?.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let bytes=0,raw='';
+  if(reader){
+   while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;
+    if(bytes>8192){await reader.cancel().catch(()=>{});return errorResponse('Request is too large.',413)}
+    raw+=decoder.decode(part.value,{stream:true});
+   }
+  }
+  raw+=decoder.decode();value=JSON.parse(raw);
+ }catch{return errorResponse('Please check the form.',400)}
  if(!value||typeof value!=='object'||Array.isArray(value))return errorResponse('Please check the form.',400);
  const body=value as Record<string,unknown>;
  const area=body.area,email=typeof body.email==='string'?body.email.trim().toLowerCase():'',name=body.name==null?'':body.name,message=body.message==null?'':body.message,token=body.turnstileToken;
