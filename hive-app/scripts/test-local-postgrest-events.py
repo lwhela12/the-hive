@@ -36,6 +36,8 @@ try:
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
  assert status==200 and body==[{'id':'55555555-aaaa-4555-8555-555555555555'}],(status,body)
+ if os.environ.get('HIVE_CALENDAR_DATA')=='1':
+  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-annual-calendar-data.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000002')],check=True)
  if os.environ.get('HIVE_FILE_BROWSER')=='1':
   post=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-At','-c',"select id from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=4"],capture_output=True,text=True,check=True).stdout.strip()
   assert post
