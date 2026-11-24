@@ -36,6 +36,17 @@ try:
   if time.monotonic()>deadline:raise RuntimeError('Local PostgREST did not start')
   time.sleep(.1)
  assert status==200 and body==[{'id':'55555555-aaaa-4555-8555-555555555555'}],(status,body)
+ if os.environ.get('HIVE_FILE_BROWSER')=='1':
+  post=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-At','-c',"select id from hive_vintage_board_posts where board_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and help_month=4"],capture_output=True,text=True,check=True).stdout.strip()
+  assert post
+  key=post+'/00000000-0000-4000-8000-000000000004/aaaaaaaa-eeee-4eee-8eee-eeeeeeeeeeee'
+  sql("insert into storage.objects(bucket_id,name) values ('hive-vintage-attachments','"+key+"')")
+  try:
+   subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-file-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),post],check=True)
+   count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-At','-c',"select count(*) from hive_vintage_files where object_key='"+key+"'"],capture_output=True,text=True,check=True).stdout.strip()
+   assert count=='1',count
+  finally:
+   sql("delete from hive_vintage_files where object_key='"+key+"'; delete from storage.objects where name='"+key+"'")
  if os.environ.get('HIVE_POSTGREST_BROWSER')=='1':
   sql("insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000008','fixture-eight@example.invalid',now()); insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000008','Fixture Eight'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000008',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000008',2027,now()-interval '1 hour',now()+interval '1 hour')")
   try:subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-board-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000008')],check=True)
