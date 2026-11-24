@@ -1,4 +1,4 @@
-import tempfile,pathlib,subprocess,time
+import tempfile,pathlib,subprocess,time,os
 b=pathlib.Path(subprocess.run(['pg_config','--bindir'],capture_output=True,text=True,check=True).stdout.strip());root=pathlib.Path(tempfile.mkdtemp(prefix='hive-board-'));sock=root/'s';sock.mkdir();data=root/'d'
 def run(a,**k):return subprocess.run([str(x) for x in a],check=True,**k)
 run([b/'initdb','-D',data,'-A','trust','--no-locale'],stdout=subprocess.DEVNULL);run([b/'pg_ctl','-D',data,'-l',root/'log','-o',f"-c listen_addresses='' -k {sock}",'-w','start'],stdout=subprocess.DEVNULL)
@@ -610,6 +610,9 @@ try:
  assert asuser(4,guide_events)=='1'
  assert asuser(2,guide_events)=='0'
  assert asuser(4,guide_events.replace('2027-02-01','2027-03-01'))=='0'
+ if os.environ.get('HIVE_POSTGREST_BIN'):
+  run(p+['-c',"create or replace function auth.uid() returns uuid language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid$$"],stdout=subprocess.DEVNULL)
+  run(['python3',pathlib.Path(__file__).resolve().parent/'test-local-postgrest-events.py',os.environ['HIVE_POSTGREST_BIN'],b/'psql',sock])
  print('PASS: meeting event lookup respects selected vintage, membership and date.')
  run(p+['-c',"create policy fixture_legacy_broad_read on events for select to authenticated using (true)"],stdout=subprocess.DEVNULL)
  assert asuser(2,"select count(*) from events where id='55555555-aaaa-4555-8555-555555555555'")=='0'
