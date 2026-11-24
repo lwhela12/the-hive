@@ -441,8 +441,15 @@ try:
  assert service_check(eligibility)=='f'
  run(p+['-c',"update hive_vintage_memberships set state='active' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
  print('PASS: trusted notification preference check fails closed on disabled, wrong HIVE, invalid channel and revoked access.')
- enable_all="select count(*) from hive_enable_all_annual_preferences('11111111-1111-4111-8111-111111111111',2027) where email_enabled and sms_enabled"
+ enable_all="select count(*) from hive_set_all_annual_preferences('11111111-1111-4111-8111-111111111111',2027,true) where email_enabled and sms_enabled"
  assert asuser(4,enable_all)=='4'
+ assert asuser(4,enable_all)=='4'
+ before_revisions=asuser(4,"select email_revision || '|' || sms_revision from hive_vintage_notification_preferences where activity='meeting' and user_id='00000000-0000-4000-8000-000000000004' and vintage=2027")
+ disable_all=enable_all.replace(',2027,true)',',2027,false)').replace('where email_enabled and sms_enabled','where not email_enabled and not sms_enabled')
+ assert asuser(4,disable_all)=='4'
+ after_revisions=asuser(4,"select email_revision || '|' || sms_revision from hive_vintage_notification_preferences where activity='meeting' and user_id='00000000-0000-4000-8000-000000000004' and vintage=2027")
+ assert [int(x) for x in after_revisions.split('|')]==[int(x)+1 for x in before_revisions.split('|')]
+ assert asuser(4,disable_all)=='4'
  assert asuser(4,enable_all)=='4'
  asuser(2,enable_all,False)
  asuser(4,enable_all.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'),False)
