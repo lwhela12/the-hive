@@ -122,7 +122,7 @@ begin
  perform 1 from public.app_feedback f where f.id=p_feedback and f.community_id=p_community and f.vintage=2027 for update;
  if not found then raise exception 'Feedback unavailable';end if;
  select * into current_review from hive_private.hive_feedback_review where feedback_id=p_feedback;
- if coalesce(current_review.version,0)<>p_expected_version then raise exception 'Review changed';end if;
+ if coalesce(current_review.version,0)<>p_expected_version then raise exception 'Review changed' using errcode='40001';end if;
  if not coalesce((p_expected_version=0 and p_state in ('approved','declined')) or (current_review.state='approved' and p_state='completed'),false) then raise exception 'Invalid review transition';end if;
  next_version:=p_expected_version+1;
  insert into hive_private.hive_feedback_review(feedback_id,state,note,version,updated_by) values(p_feedback,p_state,p_note,next_version,auth.uid())
