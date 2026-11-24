@@ -17,6 +17,14 @@ def request(sub):
  except urllib.error.HTTPError as error:return error.code,error.read().decode()
 def membership(state):
  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"update hive_vintage_memberships set state='"+state+"' where community_id='11111111-1111-4111-8111-111111111111' and vintage=2027 and user_id='00000000-0000-4000-8000-000000000004'"],check=True,stdout=subprocess.DEVNULL)
+def sql(statement):subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',statement],check=True,stdout=subprocess.DEVNULL)
+def update(sub,operation,progress):
+ url=f'http://127.0.0.1:{port}/rpc/hive_save_meeting_update'
+ body={'p_community':'11111111-1111-4111-8111-111111111111','p_vintage':2027,'p_event':'55555555-aaaa-4555-8555-555555555555','p_operation':operation,'p_expected':0,'p_payload':{'progress':progress,'obstacles':'','priorities':'','help':''}}
+ req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+token(sub),'Content-Type':'application/json'},method='POST')
+ try:
+  with urllib.request.urlopen(req,timeout=3) as response:return response.status,json.load(response)
+ except urllib.error.HTTPError as error:return error.code,json.load(error)
 try:
  deadline=time.monotonic()+12
  while True:
@@ -29,11 +37,19 @@ try:
   time.sleep(.1)
  assert status==200 and body==[{'id':'55555555-aaaa-4555-8555-555555555555'}],(status,body)
  denied,rows=request('00000000-0000-4000-8000-000000000002');assert denied==200 and rows==[],(denied,rows)
+ sql("update events set event_type='meeting' where id='55555555-aaaa-4555-8555-555555555555'")
+ try:
+  operation='aaaaaaaa-7777-4777-8777-777777777777';member='00000000-0000-4000-8000-000000000004'
+  first=update(member,operation,'Fixture update');repeat=update(member,operation,'Fixture update');assert first==(200,1) and repeat==first,(first,repeat)
+  conflict=update(member,'bbbbbbbb-7777-4777-8777-777777777777','Different update');assert conflict[0]>=400 and conflict[1].get('code')=='40001',conflict
+  forbidden=update('00000000-0000-4000-8000-000000000002','cccccccc-7777-4777-8777-777777777777','Other HIVE');assert forbidden[0]>=400,forbidden
+ finally:
+  sql("delete from hive_private.hive_meeting_update_receipts where event_id='55555555-aaaa-4555-8555-555555555555'; delete from hive_vintage_meeting_updates where event_id='55555555-aaaa-4555-8555-555555555555'; update events set event_type=null where id='55555555-aaaa-4555-8555-555555555555'")
  membership('revoked')
  try:
   revoked,rows=request('00000000-0000-4000-8000-000000000004');assert revoked==200 and rows==[],(revoked,rows)
  finally:membership('active')
- print('PASS: local PostgREST JWT and annual RLS allow the member and deny other-HIVE and revoked access.')
+ print('PASS: local PostgREST JWT and annual RLS enforce event access, retry, conflict and other-HIVE denial.')
 finally:
  server.terminate()
  try:server.wait(timeout=5)
