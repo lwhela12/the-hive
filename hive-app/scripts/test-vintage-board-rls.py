@@ -219,6 +219,13 @@ try:
  report=f"select transfer_state||'|'||canonical_task_id from hive_pilot_transfer_report('{pilot4}',null)"
  asuser(2,report,False)
  assert run(p+['-tAc','set role service_role; '+report],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain|'+'9'*48
+ owner_report=f"select transfer_state||'|'||canonical_task_id from hive_owner_pilot_transfer_report('{pilot4}',null)"
+ asuser(2,owner_report,False)
+ asuser(4,owner_report,False)
+ run(p+['-c',f"insert into community_memberships values ('{community}','00000000-0000-4000-8000-000000000004')"],stdout=subprocess.DEVNULL)
+ assert asuser(4,owner_report)=='uncertain|'+'9'*48
+ run(p+['-c',f"delete from community_memberships where community_id='{community}' and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
+ asuser(4,owner_report,False)
  assert run(p+['-tAc',f"set role service_role; select count(*) from hive_pilot_transfer_report('{pilot4}','{action4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
  missing_report=subprocess.run(p+['-c',"set role service_role; select * from hive_pilot_transfer_report('99999999-0000-4000-8000-000000000099')"],capture_output=True,text=True)
  assert missing_report.returncode!=0

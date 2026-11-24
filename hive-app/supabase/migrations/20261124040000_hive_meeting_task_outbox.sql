@@ -232,3 +232,15 @@ begin
 end $$;
 revoke all on function public.hive_pilot_transfer_report(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_pilot_transfer_report(uuid,uuid) to service_role;
+
+-- A separate owner-facing view requires both owner identity and current
+-- membership in the pilot's 2026 community. It does not permit mutations.
+create function public.hive_owner_pilot_transfer_report(p_meeting uuid,p_after uuid default null)
+returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,canonical_task_id text,evidence text,started_at timestamptz,finished_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or public.is_hive_owner() is distinct from true or not exists(select 1 from hive_task_coordination.meeting_pilots pilot join public.community_memberships member on member.community_id=pilot.community_id and member.user_id=auth.uid() where pilot.meeting_id=p_meeting) then raise exception 'Pilot owner access required';end if;
+ return query select * from public.hive_pilot_transfer_report(p_meeting,p_after);
+end $$;
+revoke all on function public.hive_owner_pilot_transfer_report(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_owner_pilot_transfer_report(uuid,uuid) to authenticated;
