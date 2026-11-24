@@ -216,6 +216,14 @@ try:
  assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
  run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3,action4])
  assert run(p+['-tAc',f"select state||'|'||canonical_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action4}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'9'*48
+ report=f"select transfer_state||'|'||canonical_task_id from hive_pilot_transfer_report('{pilot4}',null)"
+ asuser(2,report,False)
+ assert run(p+['-tAc','set role service_role; '+report],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain|'+'9'*48
+ assert run(p+['-tAc',f"set role service_role; select count(*) from hive_pilot_transfer_report('{pilot4}','{action4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
+ missing_report=subprocess.run(p+['-c',"set role service_role; select * from hive_pilot_transfer_report('99999999-0000-4000-8000-000000000099')"],capture_output=True,text=True)
+ assert missing_report.returncode!=0
+ run(p+['-c',f"update action_items set description='Changed after uncertainty' where id='{action4}'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"set role service_role; select source_state||'|'||coalesce(description,'REDACTED') from hive_pilot_transfer_report('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'

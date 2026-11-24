@@ -215,3 +215,20 @@ revoke all on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_f
 grant execute on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_finish_pilot_transfer(uuid,uuid,text,text) to service_role;
 revoke all on function public.hive_hold_pilot_transfer(uuid,uuid,text,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.hive_hold_pilot_transfer(uuid,uuid,text,text,text) to service_role;
+
+-- Operator reporting is service-only and scoped to one explicitly registered
+-- pilot. The caller must separately authorize any human-facing view.
+create function public.hive_pilot_transfer_report(p_meeting uuid,p_after uuid default null)
+returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,canonical_task_id text,evidence text,started_at timestamptz,finished_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if p_meeting is null or not exists(select 1 from hive_task_coordination.meeting_pilots p where p.meeting_id=p_meeting) then raise exception 'Pilot meeting unavailable';end if;
+ return query select q.source_action_id,c.result,coalesce(a.state,'not_started'),c.description,c.assigned_to,a.canonical_task_id,a.evidence,a.started_at,a.finished_at
+ from hive_task_coordination.meeting_outbox q
+ cross join lateral public.hive_meeting_task_candidate(q.source_action_id) c
+ left join hive_task_coordination.meeting_transfer_attempts a on a.source_action_id=q.source_action_id
+ where q.meeting_id=p_meeting and (p_after is null or q.source_action_id>p_after)
+ order by q.source_action_id limit 50;
+end $$;
+revoke all on function public.hive_pilot_transfer_report(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.hive_pilot_transfer_report(uuid,uuid) to service_role;
