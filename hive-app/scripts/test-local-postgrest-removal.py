@@ -83,6 +83,12 @@ try:
  assert count=='1',count
  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000011','Synthetic Tech'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000011',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000011',2027,now()-interval '1 hour',now()+interval '1 hour')"],check=True,stdout=subprocess.DEVNULL)
  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-postgrest-help-focus-browser.cjs')),str(port),token('00000000-0000-4000-8000-000000000004'),token('00000000-0000-4000-8000-000000000011')],check=True)
+ try:
+  subprocess.run(['node',str(pathlib.Path(__file__).with_name('test-local-help-note-retry.cjs')),str(port),token('00000000-0000-4000-8000-000000000004')],check=True)
+  count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-00000000dd01'"],check=True,capture_output=True,text=True).stdout.strip()
+  assert count=='1',count
+ finally:
+  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"delete from hive_private.hive_help_focus_receipts where operation_id='abcdabcd-0000-4000-8000-00000000dd01'; delete from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-00000000dd01'"],check=True,stdout=subprocess.DEVNULL)
  count=subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-tAc',"select count(*) from hive_private.hive_help_current_focus_receipts where focus='Synthetic April focus'"],check=True,capture_output=True,text=True).stdout.strip()
  assert count=='1',count
  subprocess.run([psql,'-X','-h',dbsocket,'-d','postgres','-v','ON_ERROR_STOP=1','-c',"update hive_vintage_memberships set state='revoked' where user_id='00000000-0000-4000-8000-000000000011' and vintage=2027"],check=True,stdout=subprocess.DEVNULL)
