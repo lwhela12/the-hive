@@ -17,8 +17,9 @@ export function createHiveDnaReader({serviceClient,fetchVerifiedGrid}) {
   }
   const owners=await activeMappings();
   const rows=await fetchVerifiedGrid();
+  const tasks=await projectHiveDnaGrid(rows,project,owners);
   const rechecked=await activeMappings();
   if(owners.size!==rechecked.size||[...owners].some(([label,id])=>rechecked.get(label)!==id))throw Error('mapping_changed');
-  return projectHiveDnaGrid(rows,project,owners);
+  return tasks;
  };
 }
