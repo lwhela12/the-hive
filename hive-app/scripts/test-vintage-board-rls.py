@@ -1,4 +1,4 @@
-import tempfile,pathlib,subprocess
+import tempfile,pathlib,subprocess,time
 b=pathlib.Path(subprocess.run(['pg_config','--bindir'],capture_output=True,text=True,check=True).stdout.strip());root=pathlib.Path(tempfile.mkdtemp(prefix='hive-board-'));sock=root/'s';sock.mkdir();data=root/'d'
 def run(a,**k):return subprocess.run([str(x) for x in a],check=True,**k)
 run([b/'initdb','-D',data,'-A','trust','--no-locale'],stdout=subprocess.DEVNULL);run([b/'pg_ctl','-D',data,'-l',root/'log','-o',f"-c listen_addresses='' -k {sock}",'-w','start'],stdout=subprocess.DEVNULL)
@@ -276,6 +276,23 @@ try:
  run(p+['-c',f"update action_items set description='After transfer' where id='{aba_action}'; update action_items set description='Original task' where id='{aba_action}'"],stdout=subprocess.DEVNULL)
  assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='10'
  print('PASS: a pilot action changed and restored during transfer is held for review.')
+ concurrent_pilot='99999999-0000-4000-8000-000000000120';concurrent_action='99999999-0000-4000-8000-000000000121';concurrent_op='99999999-0000-4000-8000-000000000122'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{concurrent_pilot}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Concurrent source","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{concurrent_pilot}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{concurrent_action}','{concurrent_pilot}','{community}','00000000-0000-4000-8000-000000000002','Concurrent source')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"set role service_role; select hive_queue_pilot_meeting('{concurrent_pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ assert run(p+['-tAc',f"set role service_role; select hive_begin_pilot_transfer('{concurrent_action}','{concurrent_op}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+ edit_sql=f"begin;update action_items set description='Temporary source' where id='{concurrent_action}';select pg_advisory_xact_lock(87654321);select pg_sleep(1.5);update action_items set description='Concurrent source' where id='{concurrent_action}';commit"
+ editor=subprocess.Popen(p+['-tAc',edit_sql],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ deadline=time.monotonic()+10;editing=False
+ while time.monotonic()<deadline:
+  if run(p+['-tAc','select pg_try_advisory_lock(87654321)'],capture_output=True,text=True).stdout.strip()=='f':editing=True;break
+  if editor.poll() is not None:break
+  time.sleep(.05)
+ assert editing,'Concurrent source edit did not start'
+ finish_result=run(p+['-tAc',f"set role service_role; select hive_finish_pilot_transfer('{concurrent_action}','{concurrent_op}','{'5'*48}','concurrent fixture')"],capture_output=True,text=True).stdout.splitlines()[-1]
+ editor_out,editor_err=editor.communicate(timeout=10);assert editor.returncode==0,(editor_out,editor_err)
+ assert finish_result=='needs_review',finish_result
+ assert run(p+['-tAc',f"select description from action_items where id='{concurrent_action}'"],capture_output=True,text=True).stdout.strip()=='Concurrent source'
+ print('PASS: a concurrent source edit and restoration is held for review.')
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
