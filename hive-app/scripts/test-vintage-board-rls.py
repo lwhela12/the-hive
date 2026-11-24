@@ -257,6 +257,19 @@ try:
  assert sorted(collision_results)==['confirmed','uncertain'],collision_results
  assert run(p+['-tAc',f"select count(*) from hive_task_coordination.meeting_transfer_attempts where (canonical_task_id='{'8'*48}' and state='confirmed') or (observed_task_id='{'8'*48}' and state='uncertain')"],capture_output=True,text=True).stdout.strip()=='2'
  print('PASS: concurrent duplicate task references yield one confirmation and one retained uncertainty.')
+ aba_pilot='99999999-0000-4000-8000-000000000110';aba_action='99999999-0000-4000-8000-000000000111';aba_op='99999999-0000-4000-8000-000000000112'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{aba_pilot}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Original task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{aba_pilot}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{aba_action}','{aba_pilot}','{community}','00000000-0000-4000-8000-000000000002','Original task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"set role service_role; select hive_queue_pilot_meeting('{aba_pilot}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ assert run(p+['-tAc',f"set role service_role; select hive_begin_pilot_transfer('{aba_action}','{aba_op}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+ run(p+['-c',f"update action_items set description='Temporary change' where id='{aba_action}'; update action_items set description='Original task' where id='{aba_action}'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='2'
+ run(p+['-c',f"update meetings set summary=summary||' ' where id='{aba_pilot}';update meetings set summary=left(summary,length(summary)-1) where id='{aba_pilot}'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='4'
+ assert run(p+['-tAc',f"set role service_role; select result from hive_meeting_task_candidate('{aba_action}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
+ assert run(p+['-tAc',f"set role service_role; select hive_finish_pilot_transfer('{aba_action}','{aba_op}','{'6'*48}','fixture readback')"],capture_output=True,text=True).stdout.splitlines()[-1]=='needs_review'
+ run(p+['-c',f"update action_items set description='After transfer' where id='{aba_action}'; update action_items set description='Original task' where id='{aba_action}'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"select epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id='{aba_pilot}'"],capture_output=True,text=True).stdout.strip()=='4'
+ print('PASS: a pilot action changed and restored during transfer is held for review.')
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'

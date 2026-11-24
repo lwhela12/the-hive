@@ -145,9 +145,14 @@ grant execute on function public.hive_meeting_task_candidate(uuid) to service_ro
 
 -- A durable intent prevents automatic repeat writes after a lost response.
 -- It records a trusted worker's readback evidence, not proof by itself.
+create table hive_task_coordination.meeting_transfer_epochs (
+ meeting_id uuid primary key references hive_task_coordination.meeting_pilots(meeting_id),epoch bigint not null default 0
+);
+revoke all on hive_task_coordination.meeting_transfer_epochs from public,anon,authenticated,service_role;
 create table hive_task_coordination.meeting_transfer_attempts (
  source_action_id uuid primary key references hive_task_coordination.meeting_outbox(source_action_id),
  operation_id uuid not null unique, state text not null check(state in ('writing','held','uncertain','confirmed','needs_review')),
+ source_epoch bigint not null,
  canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'), observed_task_id text check(observed_task_id ~ '^[a-f0-9]{48}$'), evidence text,
  started_at timestamptz not null default clock_timestamp(),finished_at timestamptz,
  check((state='writing' and canonical_task_id is null and observed_task_id is null and evidence is null and finished_at is null) or
@@ -158,9 +163,35 @@ create table hive_task_coordination.meeting_transfer_attempts (
 create unique index hive_meeting_transfer_task_once on hive_task_coordination.meeting_transfer_attempts(canonical_task_id) where canonical_task_id is not null;
 revoke all on hive_task_coordination.meeting_transfer_attempts from public,anon,authenticated,service_role;
 
+-- Track edits only while an explicitly selected pilot has a transfer in
+-- progress. Even if values are reverted, the attempt needs review.
+create function hive_task_coordination.touch_transfer_epoch(p_meeting uuid)
+returns void language sql security definer set search_path='' as $$
+ update hive_task_coordination.meeting_transfer_epochs e set epoch=e.epoch+1
+ where e.meeting_id=p_meeting and exists(select 1 from hive_task_coordination.meeting_outbox q join hive_task_coordination.meeting_transfer_attempts a on a.source_action_id=q.source_action_id where q.meeting_id=p_meeting and a.state='writing');
+$$;
+revoke all on function hive_task_coordination.touch_transfer_epoch(uuid) from public,anon,authenticated,service_role;
+create function hive_task_coordination.track_pilot_action_change()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op<>'INSERT' then perform hive_task_coordination.touch_transfer_epoch(old.meeting_id);end if;
+ if tg_op='INSERT' or (tg_op='UPDATE' and new.meeting_id is distinct from old.meeting_id) then perform hive_task_coordination.touch_transfer_epoch(new.meeting_id);end if;
+ return null;
+end $$;
+revoke all on function hive_task_coordination.track_pilot_action_change() from public,anon,authenticated,service_role;
+create trigger hive_track_pilot_action_change after insert or update or delete on public.action_items for each row execute function hive_task_coordination.track_pilot_action_change();
+create function hive_task_coordination.track_pilot_meeting_change()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if (old.summary,old.processing_status) is distinct from (new.summary,new.processing_status) then perform hive_task_coordination.touch_transfer_epoch(new.id);end if;
+ return null;
+end $$;
+revoke all on function hive_task_coordination.track_pilot_meeting_change() from public,anon,authenticated,service_role;
+create trigger hive_track_pilot_meeting_change after update of summary,processing_status on public.meetings for each row execute function hive_task_coordination.track_pilot_meeting_change();
+
 create function public.hive_begin_pilot_transfer(p_source uuid,p_operation uuid)
 returns text language plpgsql security definer set search_path='' as $$
-declare item hive_task_coordination.meeting_outbox%rowtype;attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;
+declare item hive_task_coordination.meeting_outbox%rowtype;attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;current_epoch bigint;
 begin
  if p_source is null or p_operation is null then raise exception 'Invalid transfer';end if;
  select * into item from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
@@ -169,7 +200,9 @@ begin
  if found then if attempt.operation_id<>p_operation then return 'review_required';end if;return case when attempt.state='writing' then 'already_started' else attempt.state end;end if;
  select result into candidate from public.hive_meeting_task_candidate(p_source);
  if candidate is distinct from 'queued' then return coalesce(candidate,'missing');end if;
- insert into hive_task_coordination.meeting_transfer_attempts(source_action_id,operation_id,state) values(p_source,p_operation,'writing');
+ insert into hive_task_coordination.meeting_transfer_epochs(meeting_id) values(item.meeting_id) on conflict(meeting_id) do nothing;
+ select epoch into current_epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id=item.meeting_id for update;
+ insert into hive_task_coordination.meeting_transfer_attempts(source_action_id,operation_id,state,source_epoch) values(p_source,p_operation,'writing',current_epoch);
  return 'started';
 end $$;
 
@@ -195,10 +228,10 @@ end $$;
 
 create function public.hive_finish_pilot_transfer(p_source uuid,p_operation uuid,p_task_id text,p_evidence text)
 returns text language plpgsql security definer set search_path='' as $$
-declare attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;outcome text;
+declare attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;outcome text;current_epoch bigint;pilot_meeting uuid;
 begin
  if p_source is null or p_operation is null or p_task_id is null or p_task_id !~ '^[a-f0-9]{48}$' or length(btrim(coalesce(p_evidence,''))) not between 1 and 2000 then raise exception 'Invalid transfer evidence';end if;
- perform 1 from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
+ select meeting_id into pilot_meeting from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
  if not found then return 'missing';end if;
  select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source for update;
  if not found or attempt.operation_id<>p_operation then return 'review_required';end if;
@@ -215,8 +248,9 @@ begin
   update hive_task_coordination.meeting_transfer_attempts set state='uncertain',observed_task_id=p_task_id,evidence=p_evidence,finished_at=clock_timestamp() where source_action_id=p_source;
   return 'uncertain';
  end if;
+ select epoch into current_epoch from hive_task_coordination.meeting_transfer_epochs where meeting_id=pilot_meeting for update;
  select result into candidate from public.hive_meeting_task_candidate(p_source);
- outcome:=case when candidate='queued' then 'confirmed' else 'needs_review' end;
+ outcome:=case when candidate='queued' and current_epoch=attempt.source_epoch then 'confirmed' else 'needs_review' end;
  if outcome='confirmed' then update hive_task_coordination.meeting_outbox set state='confirmed',canonical_task_id=p_task_id where source_action_id=p_source;end if;
  update hive_task_coordination.meeting_transfer_attempts set state=outcome,canonical_task_id=p_task_id,evidence=p_evidence,finished_at=clock_timestamp() where source_action_id=p_source;
  return outcome;
