@@ -53,6 +53,7 @@ try:
  incomplete_packet=subprocess.run(p+['-c',"set role authenticated; select * from hive_find_annual_packet_meetings('11111111-1111-4111-8111-111111111111',2027,'2026-06-10')"],capture_output=True,text=True)
  assert incomplete_packet.returncode!=0 and 'Packet matching is not ready' in incomplete_packet.stderr
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127140000_hive_packet_source_date.sql'],stdout=subprocess.DEVNULL)
+ run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261127150000_hive_annual_help_current_focus.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125070000_hive_annual_treasurer.sql'],stdout=subprocess.DEVNULL)
  run(p+['-f',pathlib.Path(__file__).resolve().parents[1] / 'supabase/migrations/20261125080000_hive_treasurer_revocation.sql'],stdout=subprocess.DEVNULL)
  run(p+['-c',"create function public.is_hive_owner() returns boolean language sql stable as $$ select auth.uid()='00000000-0000-4000-8000-000000000004'::uuid $$; create table public.app_feedback(id uuid primary key default gen_random_uuid(),author_id uuid,author_name text,author_email text,community_id uuid,kind text,message text,where_in_app text,platform text,attachments jsonb,status text default 'new',created_at timestamptz default now())"],stdout=subprocess.DEVNULL)
@@ -890,6 +891,16 @@ try:
  asuser(4,legacy_focus)
  assert run(p+['-c',"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000021'"],capture_output=True,text=True).stdout.strip()=='Legacy focus: Legacy choice'
  run(p+['-c',"insert into profiles(id,name) values ('00000000-0000-4000-8000-000000000005','Fixture Tech'); insert into hive_vintage_memberships(community_id,user_id,vintage,state,starts_at,ends_at) values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000005',2027,'active','2027-01-01 08:00+00','2028-01-01 08:00+00'); insert into hive_vintage_preview_grants values ('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000005',2027,now()-interval '1 hour',now()+interval '1 hour')"],stdout=subprocess.DEVNULL)
+ current_focus="select hive_set_help_current_focus('11111111-1111-4111-8111-111111111111',3,'abcdabcd-0000-4000-8000-000000000061',0,'Support women locally')"
+ assert asuser(4,current_focus)=='1'
+ assert asuser(4,current_focus)=='1'
+ assert asuser(4,"select focus from hive_read_help_current_focus('11111111-1111-4111-8111-111111111111',3)")=='Support women locally'
+ assert asuser(5,"select focus from hive_read_help_current_focus('22222222-2222-4222-8222-222222222222',3)")=='Support women locally'
+ asuser(5,current_focus.replace('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222').replace('000000000061','000000000062'),False)
+ asuser(4,current_focus.replace('locally','elsewhere'),False)
+ asuser(4,current_focus.replace('000000000061','000000000063'),False)
+ asuser(3,"select * from hive_read_help_current_focus('22222222-2222-4222-8222-222222222222',3)",False)
+ print('PASS: Legacy sets one versioned current Help focus; Tech can read but not set it.')
  tech_focus="select hive_vintage_help_focus(2027,'22222222-2222-4222-8222-222222222222',3,'abcdabcd-0000-4000-8000-000000000022','Local activity')"
  asuser(5,tech_focus)
  assert run(p+['-c',"select content from hive_vintage_board_replies where id='abcdabcd-0000-4000-8000-000000000022'"],capture_output=True,text=True).stdout.strip()=='Tech adaptation: Local activity'
