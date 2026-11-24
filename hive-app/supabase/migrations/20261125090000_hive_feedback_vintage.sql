@@ -55,3 +55,17 @@ begin
 end $$;
 revoke all on function public.hive_annual_feedback_recovery(uuid,timestamptz,uuid) from public,anon,authenticated;
 grant execute on function public.hive_annual_feedback_recovery(uuid,timestamptz,uuid) to authenticated;
+
+-- Reading a report is not an approval or a completed fix.
+create function public.hive_mark_annual_feedback_read(p_community uuid,p_feedback uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare current_status text;
+begin
+ if auth.uid() is null or not public.is_hive_owner() or not public.hive_vintage_is_admin(p_community,2027) or public.hive_vintage_selected_area(2027,p_community) is null then raise exception 'HIVE owner access required'; end if;
+ update public.app_feedback set status='read' where id=p_feedback and community_id=p_community and vintage=2027 and status='new' returning status into current_status;
+ if current_status is null then select status into current_status from public.app_feedback where id=p_feedback and community_id=p_community and vintage=2027; end if;
+ if current_status is null then raise exception 'Feedback unavailable'; end if;
+ return current_status;
+end $$;
+revoke all on function public.hive_mark_annual_feedback_read(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hive_mark_annual_feedback_read(uuid,uuid) to authenticated;

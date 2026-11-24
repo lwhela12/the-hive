@@ -508,6 +508,13 @@ try:
  asuser(4,"select * from hive_annual_feedback_recovery('22222222-2222-4222-8222-222222222222')",False)
  asuser(4,"select * from hive_annual_feedback_recovery('11111111-1111-4111-8111-111111111111',now(),null)",False)
  print('PASS: annual feedback recovery requires both owner and selected-HIVE admin access.')
+ mark_feedback=f"select hive_mark_annual_feedback_read('11111111-1111-4111-8111-111111111111','{feedback_first.split(chr(124))[0]}')"
+ asuser(2,mark_feedback,False)
+ assert asuser(4,mark_feedback)=='read'
+ assert asuser(4,mark_feedback)=='read'
+ run(p+['-c',"update app_feedback set status='done' where message='Fixture feedback'"],stdout=subprocess.DEVNULL)
+ assert asuser(4,mark_feedback)=='done'
+ print('PASS: only the selected HIVE owner can mark feedback read; retries do not undo done.')
 
 
  run(p+['-c',"insert into auth.users values ('00000000-0000-4000-8000-000000000003','invitee@example.org',now()),('00000000-0000-4000-8000-000000000002','wrong@example.org',now())"],stdout=subprocess.DEVNULL)
