@@ -1,5 +1,5 @@
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-export type AnnualEventDetail = {id:string;title:string;event_date:string;end_date:string|null;event_time:string|null;end_time?:string|null;location?:string|null;description?:string|null};
+export type AnnualEventDetail = {id:string;title:string;event_date:string;end_date:string|null;event_time:string|null;event_type?:string|null;end_time?:string|null;location?:string|null;description?:string|null};
 export function AnnualEventDetails({day,events,birthdays=[],availability=[],helpLinks={},onOpenHelp,canAdd,onClose,onAdd}:{day:string|null;events:AnnualEventDetail[];birthdays?:string[];availability?:{id:string;name:string;kind:'away'|'available';note:string|null}[];helpLinks?:Record<string,string>;onOpenHelp?:(postId:string)=>void;canAdd:boolean;onClose:()=>void;onAdd:()=>void}) {
  return <Modal visible={!!day} transparent animationType="fade" onRequestClose={onClose}><View style={{flex:1,backgroundColor:'rgba(0,0,0,0.4)',alignItems:'center',justifyContent:'center',padding:20}}><View style={{width:'100%',maxWidth:540,maxHeight:'85%',backgroundColor:'#fffdf5',borderRadius:18,padding:20,gap:12}}>
  <Text accessibilityRole="header" style={{fontFamily:'LibreBaskerville_700Bold',fontSize:20,color:'#313130'}}>Calendar · {day}</Text>
