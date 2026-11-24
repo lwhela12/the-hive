@@ -187,6 +187,28 @@ try:
  assert mismatch.returncode!=0
  run(p+['-c',"update action_items set assigned_to='00000000-0000-4000-8000-000000000002' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='queued'
+ transfer="select hive_begin_pilot_transfer('99999999-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000011')"
+ asuser(2,transfer,False)
+ assert run(p+['-c','set role service_role; '+transfer],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+ assert run(p+['-c','set role service_role; '+transfer],capture_output=True,text=True).stdout.splitlines()[-1]=='already_started'
+ assert run(p+['-c','set role service_role; '+transfer.replace('000000000011','000000000012')],capture_output=True,text=True).stdout.splitlines()[-1]=='review_required'
+ run(p+['-c',"update action_items set description='Changed during transfer' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ finish=f"select hive_finish_pilot_transfer('99999999-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000011','{'e'*48}','fixture readback')"
+ assert run(p+['-c','set role service_role; '+finish],capture_output=True,text=True).stdout.splitlines()[-1]=='needs_review'
+ assert run(p+['-c','set role service_role; '+finish],capture_output=True,text=True).stdout.splitlines()[-1]=='needs_review'
+ run(p+['-c',"update action_items set description='Assigned task' where id='99999999-0000-4000-8000-000000000003'"],stdout=subprocess.DEVNULL)
+ assert run(p+['-c','set role service_role; '+transfer.replace('000000000011','000000000012')],capture_output=True,text=True).stdout.splitlines()[-1]=='review_required'
+ pilot2='99999999-0000-4000-8000-000000000020';action2='99999999-0000-4000-8000-000000000021'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot2}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Second pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot2}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action2}','{pilot2}','{community}','00000000-0000-4000-8000-000000000002','Second pilot task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot2}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ start2=f"select hive_begin_pilot_transfer('{action2}','99999999-0000-4000-8000-000000000022')"
+ finish2=f"select hive_finish_pilot_transfer('{action2}','99999999-0000-4000-8000-000000000022','{'f'*48}','fixture readback')"
+ assert run(p+['-c','set role service_role; '+start2],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+ assert run(p+['-c','set role service_role; '+finish2],capture_output=True,text=True).stdout.splitlines()[-1]=='confirmed'
+ assert run(p+['-c','set role service_role; '+finish2],capture_output=True,text=True).stdout.splitlines()[-1]=='confirmed'
+ altered=subprocess.run(p+['-c','set role service_role; '+finish2.replace('fixture readback','changed')],capture_output=True,text=True)
+ assert altered.returncode!=0
+ print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
  run(p+['-c',f"insert into hive_task_coordination.meeting_owner_aliases values ('{pilot}','member 2','00000000-0000-4000-8000-000000000002')"],stdout=subprocess.DEVNULL)

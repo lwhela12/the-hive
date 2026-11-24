@@ -142,3 +142,53 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.hive_meeting_task_candidate(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.hive_meeting_task_candidate(uuid) to service_role;
+
+-- A durable intent prevents automatic repeat writes after a lost response.
+-- It records a trusted worker's readback evidence, not proof by itself.
+create table hive_task_coordination.meeting_transfer_attempts (
+ source_action_id uuid primary key references hive_task_coordination.meeting_outbox(source_action_id),
+ operation_id uuid not null unique, state text not null check(state in ('writing','confirmed','needs_review')),
+ canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'), evidence text,
+ started_at timestamptz not null default clock_timestamp(),finished_at timestamptz,
+ check((state='writing' and canonical_task_id is null and evidence is null and finished_at is null) or
+       (state in ('confirmed','needs_review') and canonical_task_id is not null and evidence is not null and finished_at is not null))
+);
+create unique index hive_meeting_transfer_task_once on hive_task_coordination.meeting_transfer_attempts(canonical_task_id) where canonical_task_id is not null;
+revoke all on hive_task_coordination.meeting_transfer_attempts from public,anon,authenticated,service_role;
+
+create function public.hive_begin_pilot_transfer(p_source uuid,p_operation uuid)
+returns text language plpgsql security definer set search_path='' as $$
+declare item hive_task_coordination.meeting_outbox%rowtype;attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;
+begin
+ if p_source is null or p_operation is null then raise exception 'Invalid transfer';end if;
+ select * into item from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
+ if not found then return 'missing';end if;
+ select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source;
+ if found then if attempt.operation_id<>p_operation then return 'review_required';end if;return case when attempt.state='writing' then 'already_started' else attempt.state end;end if;
+ select result into candidate from public.hive_meeting_task_candidate(p_source);
+ if candidate is distinct from 'queued' then return coalesce(candidate,'missing');end if;
+ insert into hive_task_coordination.meeting_transfer_attempts(source_action_id,operation_id,state) values(p_source,p_operation,'writing');
+ return 'started';
+end $$;
+
+create function public.hive_finish_pilot_transfer(p_source uuid,p_operation uuid,p_task_id text,p_evidence text)
+returns text language plpgsql security definer set search_path='' as $$
+declare attempt hive_task_coordination.meeting_transfer_attempts%rowtype;candidate text;outcome text;
+begin
+ if p_source is null or p_operation is null or p_task_id is null or p_task_id !~ '^[a-f0-9]{48}$' or length(btrim(coalesce(p_evidence,''))) not between 1 and 2000 then raise exception 'Invalid transfer evidence';end if;
+ perform 1 from hive_task_coordination.meeting_outbox where source_action_id=p_source for update;
+ if not found then return 'missing';end if;
+ select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source for update;
+ if not found or attempt.operation_id<>p_operation then return 'review_required';end if;
+ if attempt.state<>'writing' then
+  if attempt.canonical_task_id is distinct from p_task_id or attempt.evidence is distinct from p_evidence then raise exception 'Transfer evidence mismatch';end if;
+  return attempt.state;
+ end if;
+ select result into candidate from public.hive_meeting_task_candidate(p_source);
+ outcome:=case when candidate='queued' then 'confirmed' else 'needs_review' end;
+ if outcome='confirmed' then update hive_task_coordination.meeting_outbox set state='confirmed',canonical_task_id=p_task_id where source_action_id=p_source;end if;
+ update hive_task_coordination.meeting_transfer_attempts set state=outcome,canonical_task_id=p_task_id,evidence=p_evidence,finished_at=clock_timestamp() where source_action_id=p_source;
+ return outcome;
+end $$;
+revoke all on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_finish_pilot_transfer(uuid,uuid,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.hive_begin_pilot_transfer(uuid,uuid),public.hive_finish_pilot_transfer(uuid,uuid,text,text) to service_role;
