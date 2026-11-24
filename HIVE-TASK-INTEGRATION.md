@@ -327,3 +327,5 @@ Availability draft preservation: the form now retains date and note edits made w
 Availability type change: selecting a different away/available option during a pending save also preserves the current dates when the earlier save confirms. The simulated browser scenario and TypeScript passed; hosted behavior is not verified.
 
 Full local app check: `npm run typecheck` passed, including the repository's existing page, navigation, event, board and passwordless-auth checks and TypeScript. These largely exercise existing local contracts, not a signed-in 2027 release, canonical DNA sync, external-resource offboarding or real messaging; those remain open.
+
+Annual removal retry lock: the local member-removal screen now claims and clears its pending operation under the same device lock used by other annual actions, and a competing operation must retry the earlier request. TypeScript passed. The removal screen still requires a two-tab/browser integration test and hosted verification; native locking covers only one JS runtime, and Drive or other external-resource revocation remains pending. No actual member was removed.
