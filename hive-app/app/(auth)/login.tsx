@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, Image, ActivityIndicator, Platform, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, Image, ActivityIndicator, Platform, ScrollView, TextInput, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import * as WebBrowser from 'expo-web-browser';
 import { StatusBar } from 'expo-status-bar';
@@ -174,6 +174,8 @@ if (Platform.OS !== 'web' || typeof window !== 'undefined') {
 }
 
 export default function LoginScreen() {
+  const {width, height} = useWindowDimensions();
+  const compactAnnualLandscape = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' && height < 500 && width > height;
   const [loading, setLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const [email, setEmail] = useState('');
@@ -422,26 +424,26 @@ export default function LoginScreen() {
           content centred when it fits and lets it scroll when it doesn't. */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: compactAnnualLandscape ? 12 : 40 }}
       >
         <View className="w-full max-w-md mx-auto items-center">
           <Image
             source={require('../../assets/HIVE Logo Transparent  BG.png')}
-            style={{ width: 128, height: 128, marginBottom: 22 }}
+            style={{ width: compactAnnualLandscape ? 72 : 128, height: compactAnnualLandscape ? 72 : 128, marginBottom: compactAnnualLandscape ? 8 : 22 }}
             resizeMode="contain"
           />
 
           <Text
             style={{
               fontFamily: 'Lato_700Bold', fontSize: 11, letterSpacing: 3,
-              color: '#dec181', marginBottom: 10,
+              color: '#dec181', marginBottom: compactAnnualLandscape ? 4 : 10,
             }}
           >
             MEMBERS ONLY
           </Text>
 
           <Text
-            style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: 30, color: '#f6f4e5' }}
+            style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: compactAnnualLandscape ? 26 : 30, color: '#f6f4e5' }}
           >
             Welcome back
           </Text>
@@ -450,7 +452,7 @@ export default function LoginScreen() {
             style={{
               fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21,
               color: 'rgba(246,244,229,0.62)', textAlign: 'center',
-              marginTop: 10, marginBottom: 28, maxWidth: 300,
+              marginTop: compactAnnualLandscape ? 4 : 10, marginBottom: compactAnnualLandscape ? 12 : 28, maxWidth: 300,
             }}
           >
             {/* Two sentences, two lines. The first says what this place is; the
@@ -459,8 +461,6 @@ export default function LoginScreen() {
             HIVE is invitation only.{'\n'}
             Use the email on your HIVE profile or invitation—Hotmail, Yahoo, Gmail, and other inboxes work.
           </Text>
-
-          {ANNUAL_INTEREST_LINK_ENABLED && <Pressable accessibilityRole="link" onPress={() => router.push('/interest-2027' as never)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}><Text style={{ color: '#f6d58d', textDecorationLine: 'underline' }}>Interested in joining HIVE?</Text></Pressable>}
 
           {EMAIL_AUTH_ENABLED ? (!emailSent ? (
             <View style={{ width: '100%', maxWidth: 320, marginTop: 18 }}>
@@ -707,7 +707,7 @@ export default function LoginScreen() {
           />
 
           <Pressable
-            onPress={() => Linking.openURL('https://the-hive.app')}
+            onPress={() => ANNUAL_INTEREST_LINK_ENABLED ? router.push('/interest-2027' as never) : Linking.openURL('https://the-hive.app')}
             accessibilityRole="link"
             style={{ marginTop: 26, paddingVertical: 12, paddingHorizontal: 8 }}
             className="active:opacity-70"
@@ -720,7 +720,7 @@ export default function LoginScreen() {
                   2026-08-06) — a link and its destination calling themselves
                   different things is how somebody decides they clicked wrong. */}
               Not a member yet?{' '}
-              <Text style={{ fontFamily: 'Lato_700Bold', color: '#dec181' }}>Get involved &rarr;</Text>
+              <Text style={{ fontFamily: 'Lato_700Bold', color: '#dec181' }}>{ANNUAL_INTEREST_LINK_ENABLED ? 'Request an invitation →' : 'Get involved →'}</Text>
             </Text>
           </Pressable>
         </View>
