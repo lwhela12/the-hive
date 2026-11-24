@@ -215,15 +215,15 @@ try:
  run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot4}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Uncertain pilot task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot4}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action4}','{pilot4}','{community}','00000000-0000-4000-8000-000000000002','Uncertain pilot task')'''],stdout=subprocess.DEVNULL)
  assert run(p+['-c',f"set role service_role; select hive_queue_pilot_meeting('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
  run(['node',pathlib.Path(__file__).resolve().parent/'test-meeting-pilot-transfer-db.mjs',b/'psql',sock,action3,action4])
- assert run(p+['-tAc',f"select state||'|'||canonical_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action4}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'9'*48
- report=f"select transfer_state||'|'||canonical_task_id from hive_pilot_transfer_report('{pilot4}',null)"
+ assert run(p+['-tAc',f"select state||'|'||observed_task_id||'|'||coalesce(canonical_task_id,'unverified') from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action4}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'e'*48+'|unverified'
+ report=f"select transfer_state||'|'||task_reference from hive_pilot_transfer_report('{pilot4}',null)"
  asuser(2,report,False)
- assert run(p+['-tAc','set role service_role; '+report],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain|'+'9'*48
- owner_report=f"select transfer_state||'|'||canonical_task_id from hive_owner_pilot_transfer_report('{pilot4}',null)"
+ assert run(p+['-tAc','set role service_role; '+report],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain|'+'e'*48
+ owner_report=f"select transfer_state||'|'||task_reference from hive_owner_pilot_transfer_report('{pilot4}',null)"
  asuser(2,owner_report,False)
  asuser(4,owner_report,False)
  run(p+['-c',f"insert into community_memberships values ('{community}','00000000-0000-4000-8000-000000000004')"],stdout=subprocess.DEVNULL)
- assert asuser(4,owner_report)=='uncertain|'+'9'*48
+ assert asuser(4,owner_report)=='uncertain|'+'e'*48
  run(p+['-c',f"delete from community_memberships where community_id='{community}' and user_id='00000000-0000-4000-8000-000000000004'"],stdout=subprocess.DEVNULL)
  asuser(4,owner_report,False)
  assert run(p+['-tAc',f"set role service_role; select count(*) from hive_pilot_transfer_report('{pilot4}','{action4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='0'
@@ -231,6 +231,14 @@ try:
  assert missing_report.returncode!=0
  run(p+['-c',f"update action_items set description='Changed after uncertainty' where id='{action4}'"],stdout=subprocess.DEVNULL)
  assert run(p+['-tAc',f"set role service_role; select source_state||'|'||coalesce(description,'REDACTED') from hive_pilot_transfer_report('{pilot4}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'
+ pilot5='99999999-0000-4000-8000-000000000050';action5='99999999-0000-4000-8000-000000000051';op5='99999999-0000-4000-8000-000000000052'
+ run(p+['-c',f'''insert into meetings(id,community_id,summary,processing_status) values ('{pilot5}','{community}', '{{"import_status":"applied","action_items":[{{"description":"Collision task","assigned_to_name":"Member 2"}}]}}','complete');insert into hive_task_coordination.meeting_pilots values ('{pilot5}','{community}');insert into action_items(id,meeting_id,community_id,assigned_to,description) values ('{action5}','{pilot5}','{community}','00000000-0000-4000-8000-000000000002','Collision task')'''],stdout=subprocess.DEVNULL)
+ assert run(p+['-tAc',f"set role service_role; select hive_queue_pilot_meeting('{pilot5}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='1'
+ assert run(p+['-tAc',f"set role service_role; select hive_begin_pilot_transfer('{action5}','{op5}')"],capture_output=True,text=True).stdout.splitlines()[-1]=='started'
+ collision=f"select hive_finish_pilot_transfer('{action5}','{op5}','{'e'*48}','collision readback')"
+ assert run(p+['-tAc','set role service_role; '+collision],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain'
+ assert run(p+['-tAc','set role service_role; '+collision],capture_output=True,text=True).stdout.splitlines()[-1]=='uncertain'
+ assert run(p+['-tAc',f"select state||'|'||observed_task_id from hive_task_coordination.meeting_transfer_attempts where source_action_id='{action5}'"],capture_output=True,text=True).stdout.strip()=='uncertain|'+'e'*48
  print('PASS: pilot transfer intent prevents blind retries and retains changed-source evidence for review.')
  run(p+['-c',"update profiles set name='Changed name' where id='00000000-0000-4000-8000-000000000002'"],stdout=subprocess.DEVNULL)
  assert run(p+['-c',"set role service_role; select result || '|' || coalesce(description,'REDACTED') from hive_meeting_task_candidate('99999999-0000-4000-8000-000000000003')"],capture_output=True,text=True).stdout.splitlines()[-1]=='source_changed|REDACTED'

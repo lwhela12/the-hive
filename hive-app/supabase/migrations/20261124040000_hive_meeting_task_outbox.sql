@@ -148,12 +148,12 @@ grant execute on function public.hive_meeting_task_candidate(uuid) to service_ro
 create table hive_task_coordination.meeting_transfer_attempts (
  source_action_id uuid primary key references hive_task_coordination.meeting_outbox(source_action_id),
  operation_id uuid not null unique, state text not null check(state in ('writing','held','uncertain','confirmed','needs_review')),
- canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'), evidence text,
+ canonical_task_id text check(canonical_task_id ~ '^[a-f0-9]{48}$'), observed_task_id text check(observed_task_id ~ '^[a-f0-9]{48}$'), evidence text,
  started_at timestamptz not null default clock_timestamp(),finished_at timestamptz,
- check((state='writing' and canonical_task_id is null and evidence is null and finished_at is null) or
-       (state='held' and canonical_task_id is null and evidence is not null and finished_at is not null) or
-       (state='uncertain' and evidence is not null and finished_at is not null) or
-       (state in ('confirmed','needs_review') and canonical_task_id is not null and evidence is not null and finished_at is not null))
+ check((state='writing' and canonical_task_id is null and observed_task_id is null and evidence is null and finished_at is null) or
+       (state='held' and canonical_task_id is null and observed_task_id is null and evidence is not null and finished_at is not null) or
+       (state='uncertain' and canonical_task_id is null and evidence is not null and finished_at is not null) or
+       (state in ('confirmed','needs_review') and canonical_task_id is not null and observed_task_id is null and evidence is not null and finished_at is not null))
 );
 create unique index hive_meeting_transfer_task_once on hive_task_coordination.meeting_transfer_attempts(canonical_task_id) where canonical_task_id is not null;
 revoke all on hive_task_coordination.meeting_transfer_attempts from public,anon,authenticated,service_role;
@@ -185,10 +185,11 @@ begin
  select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source for update;
  if not found or attempt.operation_id<>p_operation then return 'review_required';end if;
  if attempt.state<>'writing' then
-  if attempt.state=p_state and attempt.evidence=p_reason and attempt.canonical_task_id is not distinct from p_task_id then return attempt.state;end if;
+  if attempt.state=p_state and attempt.evidence=p_reason and attempt.observed_task_id is not distinct from p_task_id then return attempt.state;end if;
   return 'review_required';
  end if;
- update hive_task_coordination.meeting_transfer_attempts set state=p_state,evidence=p_reason,canonical_task_id=p_task_id,finished_at=clock_timestamp() where source_action_id=p_source;
+ if p_task_id is not null then perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('hive-pilot-task:'||p_task_id,0));end if;
+ update hive_task_coordination.meeting_transfer_attempts set state=p_state,evidence=p_reason,observed_task_id=p_task_id,finished_at=clock_timestamp() where source_action_id=p_source;
  return p_state;
 end $$;
 
@@ -202,8 +203,17 @@ begin
  select * into attempt from hive_task_coordination.meeting_transfer_attempts where source_action_id=p_source for update;
  if not found or attempt.operation_id<>p_operation then return 'review_required';end if;
  if attempt.state<>'writing' then
+  if attempt.state='uncertain' and attempt.observed_task_id=p_task_id and attempt.evidence=p_evidence then return 'uncertain';end if;
   if attempt.canonical_task_id is distinct from p_task_id or attempt.evidence is distinct from p_evidence then raise exception 'Transfer evidence mismatch';end if;
   return attempt.state;
+ end if;
+ -- Serialize claims on a returned task reference. A collision is evidence to
+ -- review, not a second confirmed link or a lost write receipt.
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('hive-pilot-task:'||p_task_id,0));
+ if exists(select 1 from hive_task_coordination.meeting_transfer_attempts other where other.source_action_id<>p_source and (other.canonical_task_id=p_task_id or other.observed_task_id=p_task_id))
+    or exists(select 1 from hive_task_coordination.meeting_outbox other where other.source_action_id<>p_source and other.canonical_task_id=p_task_id) then
+  update hive_task_coordination.meeting_transfer_attempts set state='uncertain',observed_task_id=p_task_id,evidence=p_evidence,finished_at=clock_timestamp() where source_action_id=p_source;
+  return 'uncertain';
  end if;
  select result into candidate from public.hive_meeting_task_candidate(p_source);
  outcome:=case when candidate='queued' then 'confirmed' else 'needs_review' end;
@@ -219,11 +229,11 @@ grant execute on function public.hive_hold_pilot_transfer(uuid,uuid,text,text,te
 -- Operator reporting is service-only and scoped to one explicitly registered
 -- pilot. The caller must separately authorize any human-facing view.
 create function public.hive_pilot_transfer_report(p_meeting uuid,p_after uuid default null)
-returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,canonical_task_id text,evidence text,started_at timestamptz,finished_at timestamptz)
+returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,task_reference text,evidence text,started_at timestamptz,finished_at timestamptz)
 language plpgsql stable security definer set search_path='' as $$
 begin
  if p_meeting is null or not exists(select 1 from hive_task_coordination.meeting_pilots p where p.meeting_id=p_meeting) then raise exception 'Pilot meeting unavailable';end if;
- return query select q.source_action_id,c.result,coalesce(a.state,'not_started'),c.description,c.assigned_to,a.canonical_task_id,a.evidence,a.started_at,a.finished_at
+ return query select q.source_action_id,c.result,coalesce(a.state,'not_started'),c.description,c.assigned_to,coalesce(a.canonical_task_id,a.observed_task_id),a.evidence,a.started_at,a.finished_at
  from hive_task_coordination.meeting_outbox q
  cross join lateral public.hive_meeting_task_candidate(q.source_action_id) c
  left join hive_task_coordination.meeting_transfer_attempts a on a.source_action_id=q.source_action_id
@@ -236,7 +246,7 @@ grant execute on function public.hive_pilot_transfer_report(uuid,uuid) to servic
 -- A separate owner-facing view requires both owner identity and current
 -- membership in the pilot's 2026 community. It does not permit mutations.
 create function public.hive_owner_pilot_transfer_report(p_meeting uuid,p_after uuid default null)
-returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,canonical_task_id text,evidence text,started_at timestamptz,finished_at timestamptz)
+returns table(source_action_id uuid,source_state text,transfer_state text,description text,assigned_to uuid,task_reference text,evidence text,started_at timestamptz,finished_at timestamptz)
 language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is null or public.is_hive_owner() is distinct from true or not exists(select 1 from hive_task_coordination.meeting_pilots pilot join public.community_memberships member on member.community_id=pilot.community_id and member.user_id=auth.uid() where pilot.meeting_id=p_meeting) then raise exception 'Pilot owner access required';end if;

@@ -19,7 +19,9 @@ assert.deepEqual(await transferReviewedMeetingAction(options),{status:'confirmed
 assert.equal(written,1);
 assert.deepEqual(await transferReviewedMeetingAction({...options,operationId:'99999999-0000-4000-8000-000000000034'}),{status:'review_required'});
 assert.equal(written,1);
-const otherOp='99999999-0000-4000-8000-000000000035',uncertainWriter={create:async({authorizeWrite})=>{assert.equal(await authorizeWrite(),true);return {taskId:'9'.repeat(48)}},read:async()=>{throw Error('offline')}};
+// This ID is already associated with another fixture; an unverified observation
+// must still be retained for investigation without claiming ownership of it.
+const otherOp='99999999-0000-4000-8000-000000000035',uncertainWriter={create:async({authorizeWrite})=>{assert.equal(await authorizeWrite(),true);return {taskId:'e'.repeat(48)}},read:async()=>{throw Error('offline')}};
 const uncertainOptions={sourceId:uncertainSource,operationId:otherOp,repository,writer:uncertainWriter};
 assert.deepEqual(await transferReviewedMeetingAction(uncertainOptions),{status:'uncertain'});
 assert.deepEqual(await transferReviewedMeetingAction(uncertainOptions),{status:'uncertain'});

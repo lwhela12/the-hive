@@ -7,6 +7,6 @@ export function createMeetingPilotRepository(client){
   candidate:async source=>{const rows=await call('hive_meeting_task_candidate',{p_source:source});if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid pilot candidate');return rows[0]??null},
   begin:(source,operation)=>state('hive_begin_pilot_transfer',{p_source:source,p_operation:operation},['started','already_started','confirmed','needs_review','held','uncertain','review_required','source_changed','owner_unresolved','missing']),
   hold:(source,operation,next,reason,task)=>state('hive_hold_pilot_transfer',{p_source:source,p_operation:operation,p_state:next,p_reason:reason,p_task_id:task},['held','uncertain','review_required','missing']),
-  finish:(source,operation,task,evidence)=>state('hive_finish_pilot_transfer',{p_source:source,p_operation:operation,p_task_id:task,p_evidence:evidence},['confirmed','needs_review','review_required','missing']),
+  finish:(source,operation,task,evidence)=>state('hive_finish_pilot_transfer',{p_source:source,p_operation:operation,p_task_id:task,p_evidence:evidence},['confirmed','needs_review','uncertain','review_required','missing']),
  };
 }
