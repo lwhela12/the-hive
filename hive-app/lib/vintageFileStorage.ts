@@ -7,7 +7,16 @@ export async function claimFileAttempt(key:string,record:{object_key:string}):Pr
  return withDeviceStorageLock(key,async()=>{const raw=await AsyncStorage.getItem(key);if(raw){const previous=JSON.parse(raw);return previous?.object_key===record.object_key}await AsyncStorage.setItem(key,JSON.stringify(record));return true});
 }
 export async function clearFileAttempt(key:string,objectKey:string):Promise<boolean>{
- return withDeviceStorageLock(key,async()=>{const raw=await AsyncStorage.getItem(key);if(!raw)return true;const previous=JSON.parse(raw);if(previous?.object_key!==objectKey)return false;await AsyncStorage.removeItem(key);return true});
+ return withDeviceStorageLock(key,async()=>{
+  const raw=await AsyncStorage.getItem(key);if(!raw)return true;const previous=JSON.parse(raw);if(previous?.object_key!==objectKey)return false;
+  // A recovery interrupted after restoring the pending record may leave the
+  // same identity in history. Remove that copy before clearing the record.
+  const historyKey=`${key}:set-aside`,saved=await AsyncStorage.getItem(historyKey);
+  if(saved){const history:unknown=JSON.parse(saved);if(!Array.isArray(history))throw Error('Invalid saved file attempts');
+   if(history.some(item=>item?.object_key===objectKey))await AsyncStorage.setItem(historyKey,JSON.stringify(history.filter(item=>item?.object_key!==objectKey)));
+  }
+  await AsyncStorage.removeItem(key);return true;
+ });
 }
 
 // Retain the original identity before letting a member choose another file.
