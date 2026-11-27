@@ -71,17 +71,17 @@ a{color:inherit}
 
 /* ---------- shell ---------- */
 .wrap{max-width:1000px;margin:0 auto;padding-left:26px;padding-right:26px}
-.topbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;
+.topbar{position:sticky;top:0;z-index:80;display:flex;align-items:center;gap:14px;
   padding:10px clamp(14px,3vw,30px);
   background:rgba(255,253,245,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-bottom:1px solid rgba(189,147,72,.22)}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
+.brand{display:inline-flex;align-items:center;min-height:44px;gap:10px;text-decoration:none;flex:none}
 .brand .bs{width:34px;height:26px;flex:none;background:url(assets/bee-sm.webp) center/contain no-repeat}
 .brand b{font-family:var(--serif);font-weight:700;font-size:1rem;letter-spacing:.06em;color:var(--charcoal)}
 .nav{display:flex;gap:4px;flex:1;justify-content:center;flex-wrap:wrap}
-.nav a{text-decoration:none;font-size:.85rem;color:var(--label);padding:8px 12px;border-radius:999px;transition:all .16s}
+.nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;text-decoration:none;font-size:.85rem;color:var(--label);padding:8px 12px;border-radius:999px;transition:all .16s}
 .nav a:hover{color:var(--charcoal);background:rgba(189,147,72,.12)}
-.login{flex:none;text-decoration:none;font-size:.85rem;font-weight:700;padding:9px 18px;border-radius:999px;
+.login{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;font-size:.85rem;font-weight:700;padding:9px 18px;border-radius:999px;
   background:var(--gold);color:#fffdf5;white-space:nowrap;transition:transform .16s,box-shadow .16s}
 .login:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(189,147,72,.36)}
 /* A phone never hovers, so on a phone this button had no way of showing that
@@ -493,7 +493,7 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
     <a href="#creed">The Creed</a>
     <a href="#meet">How we meet</a>
     <a href="#involved">Get involved</a>
-    <a href="https://app.the-hive.app/login">Member sign in &rarr;</a>
+    <a href="https://app.the-hive.app/login">Member sign in</a>
   </nav>
 </div>
 
@@ -659,14 +659,16 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
        the screen width happened to put it, which on a wide one was nowhere at
        all. The 34ch max-width above is wider than either line, so neither one
        wraps again underneath it. -->
-  <p class="alone">&ldquo;Alone you&rsquo;re a bee.<br>Together, we&rsquo;re the H.I.V.E.&rdquo;</p>
+  <p class="alone">&ldquo;Alone you&rsquo;re a bee. <br>Together, we&rsquo;re the H.I.V.E.&rdquo;</p>
   <p>Las Vegas, Nevada</p>
-  <p class="cross"><b>Like what you see?</b> We build custom websites and software too —
-    get yours at <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>.</p>
+  <nav aria-label="Footer links" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0 16px;">
+    <a href="/privacy.html" style="display:inline-flex;align-items:center;min-height:44px;min-width:44px;justify-content:center;">Privacy</a>
+    <a href="https://savedyouaseatstudios.com" style="display:inline-flex;align-items:center;min-height:44px;">Saved You a Seat Studios</a>
+  </nav>
   <p class="copy">&copy; 2026 Saved You a Seat Studios. All rights reserved.</p>
 </footer>
 
-<button class="totop" id="totop" type="button" aria-label="Back to top">&#8593;</button>
+<button class="totop" id="totop" type="button" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></button>
 
 <script src="assets/newsletter-reader.js"></script>
 <script>
