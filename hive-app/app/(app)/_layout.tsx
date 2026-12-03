@@ -8,6 +8,7 @@ import { useNotifications } from '../../lib/hooks/useNotifications';
 import { useTotalUnreadDMs } from '../../lib/hooks/useTotalUnreadDMs';
 import { useWebAppDisplayMode } from '../../lib/hooks/useWebAppDisplayMode';
 import { AppUpdateBanner } from '../../components/ui/AppUpdateBanner';
+import { SyasWorldBar } from '../../components/SyasWorldBar';
 import { PathFooter } from '../../components/navigation/PathFooter';
 import { PathTrailProvider } from '../../lib/hooks/usePathTrail';
 import { CelebrationOverlay } from '../../components/ui/CelebrationOverlay';
@@ -307,6 +308,8 @@ export default function AppLayout() {
   return (
     <PathTrailProvider>
     <View style={{ flex: 1 }}>
+      {/* Saved You a Seat Studios top breadcrumb — web-only, opt-in via EXPO_PUBLIC_SYAS_ORIGIN */}
+      <SyasWorldBar />
       {/* "Fresh honey" bar — web only, shows on every tab when a new build ships */}
       <AppUpdateBanner />
       {/* The rail and the pages, side by side. The tab bar is hidden rather than
