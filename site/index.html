@@ -165,7 +165,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
 .hive-option li+li{margin-top:8px}
 .hive-option .btn{align-self:flex-start;line-height:1.4;text-align:center}
 .interest-note{font-size:.88rem;color:#735c3f;margin:16px auto 0}
-#creed > .eyebrow{color:#725524}
+#ethos > .eyebrow{color:#725524}
 .hello-card{max-width:650px;margin:22px auto 0;padding:26px;text-align:left;background:var(--paper);border:1px solid rgba(189,147,72,.28);border-radius:18px;box-shadow:0 12px 32px rgba(138,106,47,.08)}
 .hello-card label{display:block;margin:0 0 15px;font-weight:700;font-size:.9rem;color:var(--charcoal)}
 .hello-card input,.hello-card select,.hello-card textarea{display:block;width:100%;min-height:46px;margin-top:5px;padding:10px 12px;border:1px solid #b5a480;border-radius:10px;background:#fff;color:var(--charcoal);font:inherit;font-weight:400}
@@ -550,7 +550,7 @@ footer .studio-link:focus-visible{outline:2px solid currentColor;outline-offset:
   <a class="brand" href="#top"><span class="bs" role="img" aria-label="HIVE bee"></span><b>HIVE</b></a>
   <nav class="nav" aria-label="Main">
     <a href="#hives">Find your HIVE</a>
-      <a href="#creed">The Creed</a>
+      <a href="#ethos">The Ethos</a>
     <a href="#hello">Say hello</a>
   </nav>
   <a class="login" href="https://app.the-hive.app/login">Member sign in</a>
@@ -560,7 +560,7 @@ footer .studio-link:focus-visible{outline:2px solid currentColor;outline-offset:
   <nav class="drawerpanel" aria-label="Menu">
     <p class="t">HIVE</p>
     <a href="#hives">Find your HIVE</a>
-      <a href="#creed">The Creed</a>
+      <a href="#ethos">The Ethos</a>
     <a href="#hello">Say hello</a>
     <a href="https://app.the-hive.app/login">Member sign in</a>
   </nav>
@@ -626,19 +626,20 @@ footer .studio-link:focus-visible{outline:2px solid currentColor;outline-offset:
   <div class="lgrid">
     <div class="lt"><p class="big"><b>H</b>uman</p><p>The person comes first. We make room for different minds, experiences and ways of seeing the world.</p></div>
     <div class="lt"><p class="big"><b>I</b>nsight</p><p>Different perspectives reveal possibilities we would miss on our own.</p></div>
-    <div class="lt"><p class="big"><b>V</b>ision</p><p>We turn our ideas and goals into shared plans for the year ahead. One Creed guides how we show up for each other.</p></div>
+    <div class="lt"><p class="big"><b>V</b>ision</p><p>We turn our ideas and goals into shared plans for the year ahead. One Ethos guides how we show up for each other.</p></div>
     <div class="lt"><p class="big"><b>E</b>xecution</p><p>We meet to work out what to do, and then we actually do it. Join in person or virtually, and catch up in the app.</p></div>
   </div>
 </section>
 
-<section class="sec wrap" id="creed" aria-labelledby="creed-h">
+<section class="sec wrap" id="ethos" aria-labelledby="ethos-h">
+  <span id="creed" aria-hidden="true"></span>
   <p class="eyebrow">Different HIVEs. One promise.</p>
-  <h2 id="creed-h">The HIVE Creed</h2>
-  <p class="creedintro">Legacy and Tech make different kinds of progress. The Creed is our shared
+  <h2 id="ethos-h">The HIVE Ethos</h2>
+  <p class="creedintro">Legacy and Tech make different kinds of progress. The Ethos is our shared
     promise about how we treat each other and work together.</p>
   <details class="creedbox" id="creed-details">
-    <summary>Read the Creed <span class="creed-chevron" aria-hidden="true"></span></summary>
-    <div class="creedtext loading" id="creedtext" aria-live="polite">Bringing the Creed in from the HIVE&hellip;</div>
+    <summary>Read the Ethos <span class="creed-chevron" aria-hidden="true"></span></summary>
+    <div class="creedtext loading" id="creedtext" aria-live="polite">Bringing the Ethos in from the HIVE&hellip;</div>
   </details>
 </section>
 
@@ -742,7 +743,7 @@ footer .studio-link:focus-visible{outline:2px solid currentColor;outline-offset:
       renderCreed(j.creed.content);
     })
     .catch(function () {
-      creedText.textContent = 'The Creed is taking a breath. Please try again in a moment.';
+      creedText.textContent = 'The Ethos is taking a breath. Please try again in a moment.';
     });
 
   /* ---------- the warm air: a breathing comb, and pollen on the light ---------- */
