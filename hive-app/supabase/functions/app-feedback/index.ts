@@ -327,5 +327,45 @@ serve(async (req) => {
     console.error('RESEND_API_KEY is not set; feedback stored but unannounced');
   }
 
-  return jsonResponse({ id: stored.id, stored: true, emailed });
+  // 3. Mirror to Saved You a Seat Studios so a card is filed under HIVE and Nat/agents are alerted.
+  let studioSynced = false;
+  try {
+    const studioUrl =
+      Deno.env.get('STUDIO_FEEDBACK_URL') || 'https://savedyouaseatstudios.com/api/studio/site-feedback';
+    const studioMessage = [
+      `[${KIND_LABEL[kind]}] (${communityName}) ${message || '(screenshot/file attached)'}`,
+      whereInApp ? `Where: ${whereInApp}` : '',
+      platform ? `Platform: ${platform}` : '',
+      attachments.length ? `Attachments: ${attachments.length}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const studioRes = await fetch(studioUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://app.the-hive.app',
+      },
+      body: JSON.stringify({
+        site: 'HIVE',
+        planet: 'HIVE',
+        senderName: authorName,
+        ...(author?.email ? { senderEmail: author.email } : {}),
+        pageUrl: whereInApp && whereInApp.startsWith('http')
+          ? whereInApp
+          : `https://app.the-hive.app${whereInApp && whereInApp.startsWith('/') ? whereInApp : '/app-feedback'}`,
+        message: studioMessage,
+        operationId: `hive-feedback-${stored.id}`,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    studioSynced = studioRes.ok;
+    if (!studioRes.ok) {
+      console.error('Studio feedback webhook status:', studioRes.status);
+    }
+  } catch (error) {
+    console.error('Could not mirror HIVE feedback to Studio:', error);
+  }
+
+  return jsonResponse({ id: stored.id, stored: true, emailed, studioSynced });
 });
