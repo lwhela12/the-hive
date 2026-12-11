@@ -4310,14 +4310,19 @@ export default function MeetingHelperScreen() {
           }}
         >
           {sealState === 'saving'
-            ? 'Sealing…'
+            ? (deckSlug === 'tech' ? 'Saving…' : 'Sealing…')
             : sealState === 'done'
-              ? '✓ Sealed — it’s in Meeting Summaries'
+              ? (deckSlug === 'tech' ? '✓ Notes & attendance saved' : '✓ Sealed — it’s in Meeting Summaries')
               : sealState === 'error'
-                ? 'Try sealing again'
-                : '🍯 Seal tonight’s notes → Meeting Summaries'}
+                ? (deckSlug === 'tech' ? 'Try saving again' : 'Try sealing again')
+                : (deckSlug === 'tech' ? 'Save notes & attendance' : '🍯 Seal tonight’s notes → Meeting Summaries')}
         </Text>
       </Pressable>
+      {deckSlug === 'tech' && (
+        <Text style={{ marginTop: sz(8, 6), fontFamily: 'Lato_400Regular', fontSize: sz(15, 11), color: MUTED }}>
+          The Google Meet transcript is added to Meeting Summaries after the call.
+        </Text>
+      )}
       {sealNote ? (
         <Text
           style={{
