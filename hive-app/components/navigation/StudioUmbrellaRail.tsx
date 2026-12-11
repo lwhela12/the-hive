@@ -1,3 +1,4 @@
+import { memberUrl } from '../../lib/studioMount';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useAuth } from '../../lib/hooks/useAuth';
@@ -24,21 +25,11 @@ const SYAS_ORB = 'https://savedyouaseatstudios.com/orbs/syas.webp';
  * Fetches the authenticated user's exact authorized planets from /api/studio-shell
  * so zero private Studio planet names ever enter HIVE's client JS bundle.
  */
-export function StudioUmbrellaRail() {
+export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
   const { session } = useAuth();
   const [data, setData] = useState<StudioShellData | null>(null);
   const [hovered, setHovered] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isNarrow, setIsNarrow] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const sync = () => setIsNarrow(window.innerWidth < 760 || window.innerHeight < 500);
-    sync();
-    window.addEventListener('resize', sync);
-    return () => window.removeEventListener('resize', sync);
-  }, []);
-
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const accessToken = session?.access_token;
@@ -46,8 +37,9 @@ export function StudioUmbrellaRail() {
       setData(null);
       return;
     }
+    setData(null);
     let alive = true;
-    fetch('/api/studio-shell', {
+    fetch(memberUrl('/api/studio-shell'), {
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
     })
@@ -206,7 +198,7 @@ export function StudioUmbrellaRail() {
                   {inner}
                 </span>
               ) : (
-                <a key={p.slug} href={p.href} style={rowStyle} title={p.label} aria-label={p.label}>
+                <a key={p.slug} href={p.slug === 'hive' ? memberUrl('/branches') : p.href} style={rowStyle} title={p.label} aria-label={p.label}>
                   {inner}
                 </a>
               );
@@ -224,13 +216,13 @@ export function StudioUmbrellaRail() {
             >
               <a
                 href={data.planningBoardHref}
-                title="HIVE Planning Board in Studio"
+                aria-label="Planning board" title="HIVE Planning Board in Studio"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: hovered ? 'flex-start' : 'center',
                   gap: 8,
-                  height: 36,
+                  height: 44,
                   padding: hovered ? '0 10px' : '0',
                   borderRadius: 10,
                   border: '1px solid rgba(226,193,137,0.28)',
@@ -253,14 +245,14 @@ export function StudioUmbrellaRail() {
     );
   }
 
-  // Mobile floating compact switcher pill + solid obsidian-gold slide-over drawer (zero blur)
+  // A real row, so Studio controls never cover the branch title or deck controls.
   return (
     <>
       <div
         style={{
-          position: 'fixed',
-          top: 'calc(8px + env(safe-area-inset-top, 0px))',
-          right: 10,
+          backgroundColor: '#0D1A3E',
+          padding: '3px max(10px, env(safe-area-inset-right)) 3px max(10px, env(safe-area-inset-left))',
+          justifyContent: 'space-between',
           zIndex: 90,
           display: 'flex',
           alignItems: 'center',
@@ -276,7 +268,7 @@ export function StudioUmbrellaRail() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              minHeight: 34,
+              minHeight: 44,
               padding: '0 10px 0 6px',
               borderRadius: 999,
               border: '1px solid rgba(226,193,137,0.48)',
@@ -294,7 +286,7 @@ export function StudioUmbrellaRail() {
               height={22}
               style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }}
             />
-            <span>Planets</span>
+            <span>Studio</span>
           </button>
         ) : null}
         {data.planningBoardHref ? (
@@ -303,7 +295,7 @@ export function StudioUmbrellaRail() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              minHeight: 34,
+              minHeight: 44,
               padding: '0 11px',
               borderRadius: 999,
               border: '1px solid rgba(226,193,137,0.48)',
@@ -314,7 +306,7 @@ export function StudioUmbrellaRail() {
               textDecoration: 'none',
             }}
           >
-            Board ↗
+            Planning
           </a>
         ) : null}
       </div>
@@ -390,7 +382,7 @@ export function StudioUmbrellaRail() {
               {planets.map((p) => (
                 <a
                   key={p.slug}
-                  href={p.href}
+                  href={p.slug === 'hive' ? memberUrl('/branches') : p.href}
                   onClick={() => setDrawerOpen(false)}
                   style={{
                     display: 'flex',

@@ -1,3 +1,4 @@
+import { memberUrl, STUDIO_BASE } from '../studioMount';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -31,6 +32,7 @@ const POLL_INTERVAL_MS = 30 * 1000;
 // baseline and one polling loop no matter how many components mount the hook.
 let baselineBuildId: string | null = null;
 let updateAvailable = false;
+let targetBuild = '';
 let pollingStarted = false;
 const listeners = new Set<() => void>();
 
@@ -40,7 +42,7 @@ function notifyListeners() {
 
 async function fetchDeployedBuildId(): Promise<string | null> {
   try {
-    const response = await fetch('/version.json', { cache: 'no-store' });
+    const response = await fetch(memberUrl('/version.json'), { cache: 'no-store' });
     if (!response.ok) return null;
     const data = (await response.json()) as { buildId?: unknown };
     return typeof data?.buildId === 'string' && data.buildId.length > 0 ? data.buildId : null;
@@ -54,6 +56,7 @@ async function checkForUpdate(): Promise<boolean> {
 
   const deployedBuildId = await fetchDeployedBuildId();
   if (!deployedBuildId) return false;
+  targetBuild = deployedBuildId;
 
   // Normal case: we know which build we are, so any difference is fresh honey —
   // including one deployed before this tab was ever opened.
@@ -126,6 +129,16 @@ function isActivelyTyping(): boolean {
 async function checkAndMaybeApply() {
   const hasUpdate = await checkForUpdate();
   if (hasUpdate && !isActivelyTyping()) {
+    // A deployment can reach two edge locations at different times. Never
+    // keep refreshing a member's tab while the same stale shell is served.
+    const key = 'hive:auto-update';
+    try {
+      const attempt = RUNNING_BUILD_ID + '>' + targetBuild;
+      if (sessionStorage.getItem(key) === attempt) return;
+      sessionStorage.setItem(key, attempt);
+    } catch {
+      return; // The manual update action remains available.
+    }
     void applyAppUpdate();
   }
 }
@@ -178,7 +191,7 @@ export async function applyAppUpdate(): Promise<void> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
   try {
-    if ('serviceWorker' in navigator) {
+    if (!STUDIO_BASE && 'serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.getRegistration();
       if (registration) {
         await registration.update().catch(() => {});

@@ -3,6 +3,10 @@ const { getDefaultConfig } = require("expo/metro-config");
 const { withNativeWind } = require("nativewind/metro");
 
 const config = getDefaultConfig(__dirname);
+// Inlined Expo variables must change the transform cache even when source
+// files are identical. A stale build ID would trigger endless update reloads.
+config.cacheVersion = [config.cacheVersion, process.env.HIVE_STUDIO_BUILD || 'root',
+  process.env.EXPO_PUBLIC_BUILD_ID || 'dev', process.env.EXPO_PUBLIC_EMAIL_AUTH_ENABLED || 'off'].join(':');
 
 // ---------------------------------------------------------------------------
 // One icon family, not nineteen.

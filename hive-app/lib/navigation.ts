@@ -140,6 +140,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   // Every HIVE's next meeting is already on the Whole HIVE page itself, and the
   // meetings screen is where you CREATE one — which has no all-HIVEs meaning.
   { key: 'meetings', label: 'Meetings', emoji: '🗓️', route: '/meetings', gate: 'everyone', atWholeHive: 'hidden' },
+  { key: 'surveys', label: 'Surveys', emoji: '📝', route: '/surveys', gate: 'everyone', atWholeHive: 'hidden' },
   { key: 'meeting-helper', label: 'Meeting Helper', emoji: '🎬', shortLabel: 'Helper', route: '/meeting-helper', gate: 'everyone', atWholeHive: 'hidden' },
   // Real money, belonging to one HIVE. It is already switched off for Tech.
   { key: 'honey-pot', label: 'Honey Pot', emoji: '🍯', route: '/honey-pot', gate: 'everyone', atWholeHive: 'hidden' },
@@ -277,7 +278,7 @@ export function placeForRoute(pathname: string | null | undefined): RoutePlace {
   // The wide twins first, before the HIVE-Wide landing is looked at — they are
   // separate routes, and `/hive-wide-boards` must not be read as `/hive-wide`.
   if (NAV_DESTINATIONS.some((d) => d.wideRoute === path)) return 'wide';
-  if (path === HIVE_WIDE_ROUTE) return 'wide';
+  if (path === HIVE_WIDE_ROUTE || path === '/branches') return 'wide';
 
   const dest = [...NAV_DESTINATIONS, ADMIN_DESTINATION].find((d) => d.route === path);
   if (dest) {

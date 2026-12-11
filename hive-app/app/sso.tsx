@@ -1,3 +1,5 @@
+import { memberUrl } from '../lib/studioMount';
+import { sanitizeReturnTo } from '../lib/authReturnTo';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -21,19 +23,19 @@ export default function HiveSsoHandoffScreen() {
         const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
         token = (params.get('t') || '').trim();
         if (hash) {
-          window.history.replaceState(null, '', '/sso');
+          window.history.replaceState(window.history.state, '', memberUrl('/sso'));
         }
       } catch {
         token = '';
       }
 
       if (!token) {
-        router.replace('/(auth)/login');
+        router.replace({ pathname: '/(auth)/login', params: { returnTo: '/branches' } });
         return;
       }
 
       try {
-        const res = await fetch('/api/sso/exchange', {
+        const res = await fetch(memberUrl('/api/sso/exchange'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           cache: 'no-store',
@@ -71,14 +73,8 @@ export default function HiveSsoHandoffScreen() {
           return;
         }
 
-        const safeReturnTo =
-          typeof data.returnTo === 'string' &&
-          data.returnTo.startsWith('/') &&
-          !data.returnTo.startsWith('//')
-            ? data.returnTo
-            : '/hive-wide';
-        window.location.replace(safeReturnTo);
-      } catch {
+        const safeReturnTo = sanitizeReturnTo(data.returnTo) || '/branches';
+        window.location.replace(memberUrl(safeReturnTo));      } catch {
         setStatus('error');
         setMessage('Connection interrupted during handoff. Please sign in directly.');
       }
@@ -121,7 +117,7 @@ export default function HiveSsoHandoffScreen() {
         {status === 'error' ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
             <Pressable
-              onPress={() => router.replace('/(auth)/login')}
+              onPress={() => router.replace({ pathname: '/(auth)/login', params: { returnTo: '/branches' } })}
               style={{
                 backgroundColor: '#c99e49',
                 paddingHorizontal: 18,

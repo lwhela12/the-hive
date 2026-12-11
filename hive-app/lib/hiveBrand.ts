@@ -17,6 +17,7 @@ export const HIVE_WIDE_HEADER = '#0B0B12';
 export function hiveDisplayName(name?: string | null): string {
   const trimmed = (name ?? '').trim();
   if (!trimmed) return 'HIVE';
+  if (/^og hive$/i.test(trimmed)) return 'Legacy HIVE';
   if (['hive', 'the hive', 'h.i.v.e.', 'the h.i.v.e.'].includes(trimmed.toLowerCase())) {
     return 'HIVE';
   }
@@ -144,8 +145,8 @@ export const HIVE_WIDE_SLUG = 'hive-wide';
 const HIVE_SEALS: Record<string, number> = {
   [HIVE_WIDE_SLUG]: require('../public/logos/hive-wide.png'),
   // OG HIVE still carries `default` from before there was more than one HIVE.
-  default: require('../public/logos/og-hive.png'),
-  tech: require('../public/logos/tech-hive.png'),
+  default: require('../public/logos/legacy-hive-2027.png'),
+  tech: require('../public/logos/tech-hive-2027.png'),
 };
 
 /**
@@ -180,6 +181,8 @@ export function hiveEmoji(community?: Pick<Community, 'slug'> | null): string {
 export function hiveAccent(
   community?: { accent_color?: string | null; slug?: string | null } | null,
 ): string {
+  if (community?.slug === 'default') return '#7B5418';
+  if (community?.slug === 'tech') return '#223042';
   const raw = (community?.accent_color as string | undefined)?.trim();
   if (raw && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
   return hiveMark(community?.slug).accent;

@@ -5,7 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="application-name" content="HIVE" />
-    <meta name="description" content="AI-powered wish coordination for your community" />
+    <meta name="description" content="Member dashboards, meetings and check-ins for Legacy HIVE and Tech HIVE" />
     <!-- The one theme-color in the app. It is the colour of the browser's own
          furniture — the address bar on a phone, the card in the task switcher —
          and the script at the end of this head rewrites it to HIVE-Wide's
@@ -33,6 +33,9 @@
          ever moves, update this too; a preconnect to a wrong address wastes a
          handshake and breaks nothing. (2026-08-12) -->
     <link rel="preconnect" href="https://cpfvnfcjhoeowdcexppi.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://cpfvnfcjhoeowdcexppi.supabase.co" />
+    <link rel="preconnect" href="https://accounts.google.com" />
+    <link rel="dns-prefetch" href="https://accounts.google.com" />
     <link rel="manifest" href="/manifest.json" />
     <!-- Named with a version on purpose. A browser caches a favicon in a place
          of its own that no Cache-Control header reaches — Nat's Chrome sidebar
@@ -136,7 +139,7 @@
       /* Three destinations, three colours, each the colour of the page it is
          about to become. Gold is HIVE's front door and turns into cream. The
          near-black is HIVE-Wide, the same #07080F as SPACE_SKIN.page in
-         lib/pageSkin.ts. The dark brown is the sign-in screen, the same #33271a
+         lib/pageSkin.ts. The dark brown is the sign-in screen, the same #0D1A3E
          as app/(auth)/login.tsx. The script below picks one. */
       :root {
         --hive-boot-bg: #bd9348;
@@ -153,7 +156,7 @@
       }
 
       html[data-hive-boot='door'] {
-        --hive-boot-bg: #33271a;
+        --hive-boot-bg: #0D1A3E;
         color-scheme: dark;
       }
 
@@ -326,7 +329,7 @@
       (function () {
         function headingTo() {
           var path = window.location.pathname;
-          if (path === '/login' || path === '/callback') return 'door';
+          if (path === '/login' || path === '/callback' || path === '/sso') return 'door';
           try {
             if (window.sessionStorage.getItem('hive:wide') === '1') return 'space';
             if (window.sessionStorage.getItem('hive:confirmed') === '1') return 'hive';
@@ -346,7 +349,7 @@
         // The browser's own furniture — the address bar on a phone, the task
         // switcher card — reads this rather than the CSS.
         var themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute('content', going === 'space' ? '#07080F' : '#33271A');
+        if (themeColor) themeColor.setAttribute('content', going === 'space' ? '#07080F' : '#0D1A3E');
       })();
     </script>
   </head>

@@ -259,6 +259,7 @@ async function fetchSurveys(communityId: string, userId?: string): Promise<Surve
 
     const [surveysRes, responsesRes] = await Promise.all([surveysQuery, responsesQuery]);
 
+    if (surveysRes.error || ('error' in responsesRes && responsesRes.error)) throw Error('Survey read failed');
     const surveys = (surveysRes.data ?? []) as Survey[];
 
     const responsesByPeriod = new Map<string, SurveyResponse>();
@@ -301,7 +302,7 @@ async function fetchSurveys(communityId: string, userId?: string): Promise<Surve
 export function useSurveys(communityId?: string, userId?: string) {
   const queryKey = surveysQueryKey(communityId, userId);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchSurveys(communityId!, userId),
     enabled: !!communityId,
@@ -469,5 +470,5 @@ export function useSurveys(communityId?: string, userId?: string) {
     return { error: null };
   };
 
-  return { allSurveys, activeSurveys, availableSurveys, pendingSurveys, myResponses, loading, refetch, submitResponse, submitPerHiveResponses, submitCheckInOccurrence };
+  return { error: isError, allSurveys, activeSurveys, availableSurveys, pendingSurveys, myResponses, loading, refetch, submitResponse, submitPerHiveResponses, submitCheckInOccurrence };
 }

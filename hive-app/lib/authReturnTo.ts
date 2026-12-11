@@ -1,3 +1,4 @@
+import { memberPath } from './studioMount';
 import { Platform } from 'react-native';
 
 // Where to send someone after they sign in.
@@ -12,7 +13,7 @@ import { Platform } from 'react-native';
 // them back to login in a loop.
 export function sanitizeReturnTo(value: unknown): string | null {
   if (typeof value !== 'string' || !value) return null;
-  if (!value.startsWith('/') || value.startsWith('//')) return null;
+  if (!value.startsWith('/') || value.startsWith('//') || /[\\\r\n\t]/.test(value) || value.includes('..')) return null;
   if (value.startsWith('/(auth)') || value.startsWith('/login')) return null;
   return value;
 }
@@ -21,7 +22,7 @@ export function sanitizeReturnTo(value: unknown): string | null {
 // its `?mode=midpoint` opens the wrong check-in, so pathname alone won't do.
 export function currentReturnTo(pathname: string | null | undefined): string | null {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return sanitizeReturnTo(window.location.pathname + window.location.search);
+    return sanitizeReturnTo(memberPath(window.location.pathname) + window.location.search);
   }
   return sanitizeReturnTo(pathname);
 }

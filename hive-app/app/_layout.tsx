@@ -1,3 +1,5 @@
+import type { BranchDestination } from '../lib/hooks/useAuth';
+import { STUDIO_BASE, memberPath } from '../lib/studioMount';
 import '../global.css';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Stack, usePathname, router } from 'expo-router';
@@ -73,7 +75,7 @@ type Arriving = 'space' | 'door' | 'hive';
 
 function headingTo(): Arriving {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return 'hive';
-  const path = window.location.pathname;
+  const path = memberPath(window.location.pathname);
   if (path === '/login' || path === '/callback' || path === '/sso') return 'door';
   try {
     if (isWholeHiveSelected()) return 'space';
@@ -98,7 +100,7 @@ function headingTo(): Arriving {
  * in lib/pageSkin.ts on purpose — that is the palette for pages INSIDE HIVE,
  * and the door is the outside of the building.
  */
-export const DOOR_DARK = '#33271a';
+export const DOOR_DARK = '#0D1A3E';
 
 // ---------------------------------------------------------------------------
 // The colour underneath the whole app.
@@ -258,7 +260,7 @@ watchForStaleBundle();
 
 // Register service worker for PWA home screen caching (web only).
 // Local development should always use fresh bundles, so clear any old dev worker.
-if (Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (!STUDIO_BASE && Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   const registerServiceWorker = () => {
     if (isLocalWeb) {
       navigator.serviceWorker.getRegistrations()
@@ -474,10 +476,21 @@ function RootLayoutInner() {
     if (themeColor) {
       themeColor.setAttribute(
         'content',
-        standing === 'space' ? '#07080F' : standing === 'door' ? '#33271A' : '#bd9348'
+        standing === 'door' ? DOOR_DARK : topChrome
       );
     }
-  }, [wholeHive, loading, session, atTheDoor]);
+    root.style.backgroundColor = standing === 'door' ? DOOR_DARK : topChrome;
+  }, [wholeHive, loading, session, atTheDoor, topChrome]);
+
+  // The Studio rail can sign out while this tab is still open.
+  useEffect(() => {
+    if (!STUDIO_BASE) return;
+    const clear = (event: StorageEvent) => {
+      if (event.key === 'the-hive-auth' && !event.newValue) window.location.replace('/hive/members/login');
+    };
+    window.addEventListener('storage', clear);
+    return () => window.removeEventListener('storage', clear);
+  }, []);
 
   // Guard same-user duplicate loads while still allowing account switches to win.
   const initializingRef = useRef(false);
@@ -786,7 +799,7 @@ function RootLayoutInner() {
   // Move into another hive. Everything the app reads is keyed by community id,
   // so setting it here is the whole switch — the React Query keys change with
   // it and each screen refetches on its own.
-  const switchCommunity = useCallback(async (nextCommunityId: string) => {
+  const switchCommunity = useCallback(async (nextCommunityId: string, destination?: BranchDestination) => {
     const target = memberships.find(m => m.community_id === nextCommunityId);
     // Not a member? Then there is nothing to switch to. The picker only ever
     // lists real memberships, so this is a guard against a stale tap.
@@ -820,7 +833,7 @@ function RootLayoutInner() {
     // Changing HIVEs is not navigation — it is changing which HIVE the page you
     // already have open is ABOUT. So stay put wherever the page means something
     // here, and only fall back to home when it doesn't.
-    const next = routeAfterHiveSwitch(pathnameRef.current, 'hive');
+    const next = destination ?? routeAfterHiveSwitch(pathnameRef.current, 'hive');
     if (next) router.replace(next as never);
   }, [memberships, communityId, profile?.id]);
 

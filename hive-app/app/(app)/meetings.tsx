@@ -27,9 +27,8 @@ import { FIELD_LOOK } from '../../components/ui/Input';
 import { EditButton } from '../../components/ui/EditButton';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { confirmAction, showAlert } from '../../lib/showAlert';
-import { CHECK_INS_COMING_SOON_MESSAGE, checkInDisplayName, hasTailoredCheckIns, hasMeetingDeck, hasEndOfMonthCheckIn, getHalfwayShape, getSeasonCheckInKind, isEndOfMonthCheckInSurvey, isSurveyOnHomeToday, SEASON_CHECK_IN_EMOJI } from '../../lib/checkIns';
-import { useSurveys, isMonthlyCheckInSurvey } from '../../lib/hooks/useSurveys';
-import { SurveyModal } from '../../components/surveys/SurveyModal';
+import { hasMeetingDeck } from '../../lib/checkIns';
+import { MemberSurveys } from '../../components/surveys/MemberSurveys';
 import { getStoredItem, removeStoredItem, setStoredItem } from '../../lib/webStorage';
 import { hiveDeepLinkAction } from '../../lib/hiveDeepLink';
 import { invalidateEventQueries } from '../../lib/queryClient';
@@ -187,37 +186,6 @@ export default function MeetingsScreen() {
   const { width } = useWindowDimensions();
   const useCompactActions = width < 640;
   const isAdmin = communityRole === 'admin' || profile?.role === 'admin';
-  // Quarter/year check-ins, added to this row alongside the monthly pair
-  // (Nat, 2026-08-13: the Q3 survey was great, "should we also add them
-  // here, to the meeting screen?"). They keep to the same narrow window
-  // Home uses — three days before the quarter/year ends — so this row never
-  // shows a check-in nobody can act on yet.
-  const { availableSurveys, myResponses, submitResponse: submitSeasonSurvey } = useSurveys(communityId ?? undefined, profile?.id);
-  const [activeSeasonSurvey, setActiveSeasonSurvey] = useState<any | null>(null);
-  // The monthly check-in is INSIDE the Monthly Tune-up (its check-in step
-  // submits the same survey), so on a HIVE with tailored check-ins it does not
-  // get a chip of its own — two doors to one set of answers read as two chores
-  // (Nat, 2026-08-19: "that seems redundant, right?"). Season check-ins and
-  // anything else keep theirs.
-  // wizard's filing cabinet as of 2026-08-28, so a chip pointing straight at it
-  // would be the second of two doors to one set of answers — and the one that
-  // skips the to-dos and HIVE Help on the way.
-  const halfwayIsAWizard = getHalfwayShape(community)?.flow === 'tuneup';
-  /**
-   * The check-ins that need a chip of their own.
-   *
-   * The two merged ones have fixed pills above this list and must not appear
-   * twice — which is exactly what happened the moment they went live: "Before
-   * we meet" was drawn once as a pill and again as its own chip, on the same
-   * row, three inches apart. They belong to no HIVE, which is the whole test.
-   *
-   * A HIVE's own check-in still gets a chip, and so does every season one.
-   */
-  const openCheckIns = availableSurveys.filter((s) =>
-    isSurveyOnHomeToday(s, new Date())
-    && s.community_id != null
-    && !(hasTailoredCheckIns(community) && isMonthlyCheckInSurvey(s))
-    && !(halfwayIsAWizard && isEndOfMonthCheckInSurvey(s, community)));
   // The 2026-08-07 decision gated the check-ins in Admin and on the direct
   // tune-up route, but this screen kept offering OG's tune-up pills and the
   // (Nat, 2026-08-11: "I dont want these blindly brought over from OG hive").
@@ -1435,112 +1403,7 @@ export default function MeetingsScreen() {
               Nat 2026-08-24) and the /arrival-board route still exists for
               direct links via the long-press sheet. */}
 
-          {/* The two things a member fills in before a meeting.
-              These sat in Admin, which is the wrong room: they're what you
-              reach for on meeting day, not settings.
-
-              The heading used to read "FOR WHOEVER'S RUNNING IT", which put
-              them on an organiser's shelf. They belong to the member — Nat,
-              2026-08-06: *"those surveys are for my lil bees to fill out so i
-              can run the meeting from the meeting helper. lets assume I'm
-              always running it (natwalstead) for now."* What you write in them
-              is yours; what Nat reads is the meeting deck they feed. */}
-          <View
-              style={{
-                marginTop: 16,
-                paddingTop: 14,
-                borderTopWidth: 1,
-                borderTopColor: 'rgba(255,255,255,0.12)',
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 8,
-              }}
-            >
-              {true ? (
-                <>
-                  <Text
-                    style={{
-                      fontFamily: 'Lato_700Bold', fontSize: 10, letterSpacing: 1.4,
-                      textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)',
-                      width: '100%', marginBottom: 8,
-                    }}
-                  >
-                    Your check-ins
-                  </Text>
-                  {([
-                    { label: 'Before we meet', href: '/beforewemeet' },
-                    { label: 'End of the month', href: '/endofmonth' },
-                  ] as const).map((tool) => (
-                    <Pressable
-                      key={tool.label}
-                      onPress={() => router.push({
-                        pathname: tool.href,
-                        params: { from: 'meetings', hive: community?.slug ?? '' },
-                      } as any)}
-                      style={({ pressed }) => ({
-                        backgroundColor: 'rgba(255,255,255,0.08)',
-                        borderRadius: 999,
-                        paddingHorizontal: 14,
-                        paddingVertical: 9,
-                        opacity: pressed ? 0.7 : 1,
-                      })}
-                    >
-                      <Text style={{ fontFamily: 'Lato_700Bold', color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
-                        {tool.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                  {openCheckIns.map((survey) => {
-                    // Season check-ins wear their emoji; a HIVE's own check-in
-                    // just says its name, which is already written to be read.
-                    const kind = getSeasonCheckInKind(survey);
-                    return (
-                      <Pressable
-                        key={survey.id}
-                        onPress={() => setActiveSeasonSurvey(survey)}
-                        style={({ pressed }) => ({
-                          backgroundColor: 'rgba(255,255,255,0.08)',
-                          borderRadius: 999,
-                          paddingHorizontal: 14,
-                          paddingVertical: 9,
-                          opacity: pressed ? 0.7 : 1,
-                        })}
-                      >
-                        <Text style={{ fontFamily: 'Lato_700Bold', color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
-                          {/* A season check-in keeps the name it was launched
-                              under — "· Q3 2026" is the half that says WHICH
-                              one. Everything else is the monthly pair, and
-                              those have exactly two names (settled 2026-09-02);
-                              this pill was still printing the row's internal
-                              title, which is how "Halfway check-in" appeared on
-                              a screen after the sweep that was meant to retire
-                              that word. */}
-                          {kind
-                            ? `${SEASON_CHECK_IN_EMOJI[kind]} ${survey.title}`
-                            : checkInDisplayName(survey.title)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </>
-              ) : (
-                // Not a button — the same sentence Admin shows, sitting where
-                // plan instead of borrowing OG's rituals.
-                <Text
-                  style={{
-                    fontFamily: 'Lato_400Regular',
-                    fontSize: 13,
-                    lineHeight: 19,
-                    color: 'rgba(255,255,255,0.55)',
-                    width: '100%',
-                  }}
-                >
-                  {hasEndOfMonthCheckIn(community)
-                    ? 'These two check-ins have not been set up for this HIVE yet.'
-                    : CHECK_INS_COMING_SOON_MESSAGE}
-                </Text>
-              )}
-          </View>
+          <MemberSurveys key={communityId} />
         </View>
 
         {/* Upcoming Meetings */}
@@ -2020,17 +1883,6 @@ export default function MeetingsScreen() {
           if (!removingMeetingId) setMeetingPendingRemoval(null);
         }}
       />
-      {activeSeasonSurvey ? (
-        <SurveyModal
-          survey={activeSeasonSurvey}
-          initialAnswers={myResponses.get(activeSeasonSurvey.id)?.answers}
-          isEditingResponse={!!myResponses.get(activeSeasonSurvey.id)}
-          hiveAccent={hiveAccent(community)}
-          hiveSlug={community?.slug}
-          onSubmit={(answers) => submitSeasonSurvey(activeSeasonSurvey.id, answers)}
-          onClose={() => setActiveSeasonSurvey(null)}
-        />
-      ) : null}
       {addToCalendar.dialog}
     </SafeAreaView>
   );

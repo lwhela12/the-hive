@@ -9,6 +9,8 @@ export type HiveMembership = {
   community: Community;
 };
 
+export type BranchDestination = '/hive' | '/board' | '/meetings' | '/meeting-helper' | '/surveys';
+
 interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
@@ -22,7 +24,7 @@ interface AuthContextType {
   /** Ask for the picker — the drawer's "Switch hive" uses this. */
   openHivePicker: () => void;
   /** Move into another hive. Ignores any hive this person isn't a member of. */
-  switchCommunity: (communityId: string) => Promise<void>;
+  switchCommunity: (communityId: string, destination?: BranchDestination) => Promise<void>;
   wholeHive: boolean;
   /**
    * What this person last PICKED, as opposed to where the route says they are.

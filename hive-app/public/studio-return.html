@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Opening HIVE</title>
+<style>body{background:#090d1e;color:#fff5de;font:18px system-ui;display:grid;min-height:90vh;place-content:center}a{color:inherit}</style>
+</head><body>
+<a href="https://savedyouaseatstudios.com/hive">Continue to HIVE</a>
+<script>
+  // The provider returns to HIVE's existing allowed domain. Only the short-lived
+  // PKCE code goes back to the fixed Studio origin that holds the verifier.
+  const code = new URLSearchParams(location.search).get('code');
+  const next = new URL('https://savedyouaseatstudios.com/hive/members/' + (code ? 'branches' : 'login'));
+  if (code) next.searchParams.set('code', code);
+  location.replace(next.href);
+</script></body></html>

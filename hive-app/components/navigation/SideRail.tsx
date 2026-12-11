@@ -1,3 +1,5 @@
+import { signOutMember } from '../../lib/signOutMember';
+import { STUDIO_BASE } from '../../lib/studioMount';
 import { memo, useCallback, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions, Animated, Platform } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
@@ -455,6 +457,7 @@ export const SideRail = memo(function SideRail({
     badge = 0,
     tint,
     markTint,
+    sealSlug,
     indented,
     world,
     bounceKey,
@@ -471,6 +474,7 @@ export const SideRail = memo(function SideRail({
     tint?: string;
     /** What the HIVE's hexagon wears so it reads on the rail — the branch pair's light half. */
     markTint?: string;
+    sealSlug?: string;
     indented?: boolean;
     /** This row is HIVE-Wide, so it wears the Earth rather than a comb. */
     world?: boolean;
@@ -526,6 +530,8 @@ export const SideRail = memo(function SideRail({
             badges use (`lib/scopeLook.ts`, Nat 2026-08-05). */}
         {indented && world ? (
           <WorldMark size={17} />
+        ) : sealSlug ? (
+          <Image source={hiveSeal(sealSlug)} style={{width: 25, height: 25, borderRadius: 13}} />
         ) : indented && tint ? (
           <HiveMark size={16} colour={markTint ?? tint} />
         ) : (
@@ -877,10 +883,11 @@ export const SideRail = memo(function SideRail({
               foldAwayOnPhone();
             }}
           />
+          <Row emoji="🐝" label="My branches" shortLabel="Branches" active={pathname === '/branches'} onPress={() => { go('/branches', 'branches'); foldAwayOnPhone(); }} />
           {memberships.map((m) => (
             <Row
               key={m.community_id}
-              emoji="⬢"
+              sealSlug={m.community?.slug ?? undefined}
               label={hiveDisplayName(m.community?.name)}
               indented
               active={m.community_id === communityId && !onHiveWide}
@@ -972,13 +979,13 @@ export const SideRail = memo(function SideRail({
 
         <ConfirmDialog
           visible={confirmingLogOut}
-          title="Log out of the HIVE?"
-          body="You’ll need to sign in again with Google to get back in."
+          title={STUDIO_BASE ? 'Sign out of HIVE and Studio?' : 'Log out of the HIVE?'}
+          body="You’ll need to sign in again to get back in."
           confirmLabel="Log out"
           cancelLabel="Stay"
           onConfirm={() => {
             setConfirmingLogOut(false);
-            void supabase.auth.signOut({ scope: 'local' });
+            void signOutMember();
           }}
           onCancel={() => setConfirmingLogOut(false)}
         />

@@ -1,3 +1,4 @@
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useEffect, useRef } from 'react';
 import { Tabs, usePathname, useRouter } from 'expo-router';
 import { Text, View, ImageSourcePropType, Platform, useWindowDimensions } from 'react-native';
@@ -171,6 +172,8 @@ export default function AppLayout() {
   const { width, height } = useWindowDimensions();
   // Use mobile layout for narrow screens (< 768px) regardless of platform
   const useMobileLayout = width < 768;
+  const compactStudio = Platform.OS === 'web' && (width < 760 || height < 500);
+  const contentInsets = compactStudio ? { ...insets, top: 0 } : insets;
   const useImmersiveProfileGarden = pathname === '/profile' && width > height && height < 540;
   const { isBrowserMode } = useWebAppDisplayMode();
   // The bottom bar is gone (2026-08-03) — the rail carries navigation now. The
@@ -314,9 +317,15 @@ export default function AppLayout() {
           removed: Tabs still owns the routing and the per-screen state, and
           fighting that would mean rebuilding navigation instead of re-dressing
           it (Nat 2026-08-03). */}
+      {compactStudio && (
+        <View style={{ paddingTop: insets.top, backgroundColor: topChrome, zIndex: 100 }}>
+          <StudioUmbrellaRail isNarrow />
+        </View>
+      )}
+      <SafeAreaInsetsContext.Provider value={contentInsets}>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-      <StudioUmbrellaRail />
-      {!useImmersiveProfileGarden ? (
+      {!compactStudio && <StudioUmbrellaRail isNarrow={false} />}
+      {!useImmersiveProfileGarden && pathname !== '/branches' ? (
         <SideRail
           startBig={railStartsBig}
           unreadDMCount={totalUnreadDMs}
@@ -332,6 +341,7 @@ export default function AppLayout() {
           left: 0,
           right: 0,
           height: insets.top,
+          display: compactStudio ? 'none' : 'flex',
           backgroundColor: topChrome,
           zIndex: 60,
         }}
@@ -583,6 +593,8 @@ export default function AppLayout() {
             href: null,
           }}
         />
+        <Tabs.Screen name="branches" options={{ title: 'My HIVEs', href: null }} />
+        <Tabs.Screen name="surveys" options={{ title: 'Surveys', href: null }} />
         <Tabs.Screen
           name="hive-wide"
           options={{
@@ -714,7 +726,7 @@ export default function AppLayout() {
           nobody thought to add it to, and gives the composer at the bottom of
           a thread a floor to sit on instead of the window's edge (Nat
           2026-08-05). */}
-      <PathFooter />
+      {pathname !== '/branches' ? <PathFooter /> : null}
 
       {/* Confetti for a granted wish, over every tab. Mounted once, and mounted
           INSIDE the content column rather than beside it (Nat 2026-08-04: "he's
@@ -729,6 +741,7 @@ export default function AppLayout() {
       </View>
       </View>
 
+      </SafeAreaInsetsContext.Provider>
       {/* The sliding menu is gone (2026-08-03). It held the same list the rail
           holds, so keeping it meant two ways to the same eleven places and two
           lists to keep in step — which is exactly how Admin went missing from

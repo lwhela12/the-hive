@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { STUDIO_BASE } from '../../lib/studioMount';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, ActivityIndicator, Platform, ScrollView, TextInput } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import * as WebBrowser from 'expo-web-browser';
@@ -185,6 +186,13 @@ export default function LoginScreen() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const safeReturnTo = sanitizeReturnTo(returnTo);
   const authBusy = loading || emailLoading;
+  const googlePending = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const reset = () => { googlePending.current = false; setLoading(false); };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
 
   const accountHint = rememberedEmail ? maskEmailForHint(rememberedEmail) : null;
 
@@ -229,11 +237,14 @@ export default function LoginScreen() {
   const googleQueryParams = (
     forceAccountPicker: boolean
   ): Record<string, string> | undefined => {
-    if (forceAccountPicker) return { prompt: 'select_account' };
+    if (forceAccountPicker || !rememberedEmail) return { prompt: 'select_account' };
     return rememberedEmail ? { login_hint: rememberedEmail } : undefined;
   };
 
   const handleGoogleSignIn = async (forceAccountPicker = false) => {
+    if (googlePending.current || authBusy) return;
+    googlePending.current = true;
+    let redirecting = false;
     try {
       setLoading(true);
       const queryParams = googleQueryParams(forceAccountPicker);
@@ -241,7 +252,8 @@ export default function LoginScreen() {
       if (Platform.OS === 'web') {
         // For web, use simple redirect
         // Include returnTo in the redirect URL so we can handle it after OAuth
-        const redirectUrl = safeReturnTo
+        if (STUDIO_BASE) sessionStorage.setItem('hive:after-google', safeReturnTo || '/branches');
+        const redirectUrl = STUDIO_BASE ? 'https://app.the-hive.app/studio-return.html' : safeReturnTo
           ? `${window.location.origin}${safeReturnTo}`
           : window.location.origin;
 
@@ -253,7 +265,8 @@ export default function LoginScreen() {
           },
         });
         if (error) throw error;
-        // The page will redirect to Google, then back
+        redirecting = true;
+        window.setTimeout(() => { googlePending.current = false; setLoading(false); }, 12000);
       } else {
         // For native, use expo-linking to generate the correct URL
         const redirectTo = Linking.createURL('auth/callback');
@@ -316,7 +329,7 @@ export default function LoginScreen() {
       showAlert('Sign-in failed', 'We could not sign you in with Google. Please try again.');
       console.error('Sign in error:', error);
     } finally {
-      setLoading(false);
+      if (!redirecting) { googlePending.current = false; setLoading(false); }
     }
   };
 
@@ -412,11 +425,10 @@ export default function LoginScreen() {
         contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 }}
       >
         <View className="w-full max-w-md mx-auto items-center">
-          <Image
-            source={require('../../assets/HIVE Logo Transparent  BG.png')}
-            style={{ width: 128, height: 128, marginBottom: 22 }}
-            resizeMode="contain"
-          />
+          <View style={{ flexDirection: 'row', gap: 14, marginBottom: 22 }}>
+            <Image source={require('../../public/logos/legacy-hive-2027.png')} accessibilityLabel="Legacy HIVE" style={{ width: 108, height: 108 }} />
+            <Image source={require('../../public/logos/tech-hive-2027.png')} accessibilityLabel="Tech HIVE" style={{ width: 108, height: 108 }} />
+          </View>
 
           <Text
             style={{
@@ -424,7 +436,7 @@ export default function LoginScreen() {
               color: '#dec181', marginBottom: 10,
             }}
           >
-            MEMBERS ONLY
+            HIVE MEMBERS
           </Text>
 
           <Text
@@ -436,15 +448,14 @@ export default function LoginScreen() {
           <Text
             style={{
               fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21,
-              color: 'rgba(246,244,229,0.62)', textAlign: 'center',
+              color: 'rgba(246,244,229,0.84)', textAlign: 'center',
               marginTop: 10, marginBottom: 28, maxWidth: 300,
             }}
           >
             {/* Two sentences, two lines. The first says what this place is; the
                 second tells you what to do. Run together they read as one long
                 apology (Nat 2026-08-03). */}
-            HIVE is invitation only.{'\n'}
-            Use the email on your HIVE profile or invitation—Hotmail, Yahoo, Gmail, and other inboxes work.
+            Use the email on your HIVE profile or invitation.
           </Text>
 
           {EMAIL_AUTH_ENABLED ? (!emailSent ? (
@@ -655,6 +666,13 @@ export default function LoginScreen() {
             )}
           </Pressable>
 
+          {!!STUDIO_BASE && !EMAIL_AUTH_ENABLED && (
+            <Pressable accessibilityRole="link" onPress={() => window.location.assign('/auth/signin?next=%2Fhive')}
+              style={{ marginTop: 14, padding: 12 }}>
+              <Text style={{ color: '#F6DCAA', fontFamily: 'Lato_700Bold' }}>Use my Studio email code</Text>
+            </Pressable>
+          )}
+          {accountHint && <>
           {/* Without a remembered address there is no "current" account, so
               "different" would be measuring against nothing. The wording
               changes rather than the button disappearing — a browser can be
@@ -673,11 +691,12 @@ export default function LoginScreen() {
             style={{ marginTop: 18, paddingVertical: 12, paddingHorizontal: 8 }}
             className="active:opacity-60"
           >
-            <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: 'rgba(246,244,229,0.5)' }}>
+            <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: 'rgba(246,244,229,0.82)' }}>
               {accountHint ? 'Use a different account' : 'Choose a Google account'} &rarr;
             </Text>
           </Pressable>
 
+          </>}
           {/* Nat, 2026-08-06: "this is still too squishy, there needs to be a
               space here." The join line used to be the same tappable box as
               the rule above it, hanging off the hairline with 24 points of
@@ -692,7 +711,7 @@ export default function LoginScreen() {
           />
 
           <Pressable
-            onPress={() => Linking.openURL('https://the-hive.app')}
+            onPress={() => Linking.openURL('https://the-hive.app/#hives')}
             accessibilityRole="link"
             style={{ marginTop: 26, paddingVertical: 12, paddingHorizontal: 8 }}
             className="active:opacity-70"

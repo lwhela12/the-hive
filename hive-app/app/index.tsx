@@ -56,5 +56,5 @@ export default function Index() {
   // up there every HIVE is one tap away in the rail, and nobody has to answer
   // anything to get through the door.
   // In-session navigation is still preserved by the app tabs while the user switches apps.
-  return <Redirect href={'/hive-wide' as never} />;
+  return <Redirect href={'/branches' as never} />;
 }
