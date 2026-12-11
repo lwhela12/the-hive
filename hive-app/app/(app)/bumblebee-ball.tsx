@@ -564,7 +564,7 @@ export default function BumblebeeBallScreen() {
                   Welcome to 2027 Legacy &amp; Tech HIVE
                 </Text>
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(13.5), color: MUTED }}>
-                  Legacy Kickoff: {BALL_EVENT_META.legacyKickoff} (Cutoff {BALL_EVENT_META.legacyCutoff}) · Tech Relaunch: {BALL_EVENT_META.techRelaunch}
+                  Legacy Kickoff: {BALL_EVENT_META.legacyKickoff} · Cutoff Dec 31 (midnight PT) · Tech Relaunch: {BALL_EVENT_META.techRelaunch}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: PAPER, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: BORDER }}>
@@ -972,7 +972,7 @@ export default function BumblebeeBallScreen() {
                 • Raise your glass & gather in for our Bumblebee Ball sparkle photo (hold remote friends up on screen!)
               </Text>
               <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(16.5), color: '#E5DCC8', textAlign: 'center' }}>
-                • Save anything you want off the 2026 app before midnight
+                • Save anything you want off the 2026 app before {BALL_EVENT_META.legacyCutoff}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
