@@ -9,8 +9,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function initialHives() {
     return {
-      default: { slug: 'default', name: 'Legacy HIVE', colour: '#bd9348' },
-      tech: { slug: 'tech', name: 'Tech HIVE', colour: '#011f46' }
+      default: { slug: 'default', name: 'Legacy HIVE', colour: '#7b5418' },
+      tech: { slug: 'tech', name: 'Tech HIVE', colour: '#223042' }
     };
   }
 
