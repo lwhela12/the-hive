@@ -22,9 +22,10 @@ import {
 
 const SPCA_PHOTO = require('../../assets/ball/2026-09-nevada-spca-donation-day.jpg');
 const BUZZ_BANNER = require('../../assets/newsletter/masthead.png');
-const OG_BEE_SEAL = require('../../assets/og-bee-sunburst.png');
 const LEGACY_SEAL = require('../../public/logos/legacy-hive-2027.png');
 const TECH_SEAL = require('../../public/logos/tech-hive-2027.png');
+const LEGACY_TREASURER_SEAL = require('../../public/logos/legacy-hive-treasurer-2027.png');
+const TECH_TREASURER_SEAL = require('../../public/logos/tech-hive-treasurer-2027.png');
 
 type SlideKind =
   | { id: string; group: string; label: string; kind: 'welcome' }
@@ -184,11 +185,9 @@ export default function BumblebeeBallScreen() {
                 borderColor: GOLD,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 64, padding: 4, borderWidth: 2, borderColor: GOLD }}>
-                  <Image source={OG_BEE_SEAL} style={{ width: tvMode ? 106 : 82, height: tvMode ? 106 : 82, borderRadius: 60 }} resizeMode="contain" />
-                </View>
-                <Image source={TECH_SEAL} style={{ width: tvMode ? 96 : 74, height: tvMode ? 96 : 74, borderRadius: 64 }} resizeMode="contain" />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Image source={LEGACY_SEAL} style={{ width: tvMode ? 108 : 84, height: tvMode ? 108 : 84 }} resizeMode="contain" />
+                <Image source={TECH_SEAL} style={{ width: tvMode ? 108 : 84, height: tvMode ? 108 : 84 }} resizeMode="contain" />
               </View>
               <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(13), letterSpacing: 2.2, color: '#E8C984', textTransform: 'uppercase' }}>
                 2026 OG HIVE & TECH HIVE · YEAR ONE CELEBRATION
@@ -552,18 +551,29 @@ export default function BumblebeeBallScreen() {
       case 'preview2027':
         return (
           <View style={{ gap: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: HONEY_WASH, borderRadius: 20, padding: 18, borderWidth: 1.5, borderColor: GOLD }}>
-              <Image source={LEGACY_SEAL} style={{ width: 68, height: 68, borderRadius: 34 }} resizeMode="contain" />
-              <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16, backgroundColor: HONEY_WASH, borderRadius: 20, padding: 18, borderWidth: 1.5, borderColor: GOLD }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Image source={LEGACY_SEAL} style={{ width: 68, height: 68 }} resizeMode="contain" />
+                <Image source={TECH_SEAL} style={{ width: 68, height: 68 }} resizeMode="contain" />
+              </View>
+              <View style={{ flex: 1, minWidth: 220, gap: 3 }}>
                 <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(12), letterSpacing: 1.6, color: GOLD_DEEP, textTransform: 'uppercase' }}>
-                  OG HIVE BECOMES LEGACY HIVE IN 2027
+                  2027 TWIN CRESTS · BURNISHED HONEY &amp; SPACE-SLATE
                 </Text>
                 <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(25), color: INK }}>
-                  Welcome to 2027 Legacy HIVE
+                  Welcome to 2027 Legacy &amp; Tech HIVE
                 </Text>
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(13.5), color: MUTED }}>
-                  Kickoff: {BALL_EVENT_META.legacyKickoff} · Interest window open through {BALL_EVENT_META.legacyCutoff}
+                  Legacy Kickoff: {BALL_EVENT_META.legacyKickoff} (Cutoff {BALL_EVENT_META.legacyCutoff}) · Tech Relaunch: {BALL_EVENT_META.techRelaunch}
                 </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: PAPER, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: BORDER }}>
+                <Image source={LEGACY_TREASURER_SEAL} style={{ width: 48, height: 48 }} resizeMode="contain" />
+                <Image source={TECH_TREASURER_SEAL} style={{ width: 48, height: 48 }} resizeMode="contain" />
+                <View style={{ gap: 1 }}>
+                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 10.5, letterSpacing: 1, color: GOLD_DEEP, textTransform: 'uppercase' }}>NEW FOR 2027</Text>
+                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: INK }}>Treasurer Crests</Text>
+                </View>
               </View>
             </View>
 
@@ -895,17 +905,20 @@ export default function BumblebeeBallScreen() {
       case 'tech':
         return (
           <View style={{ gap: 18 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: '#EEF2F6', borderRadius: 20, padding: 20, borderWidth: 1.5, borderColor: '#8CA0B5' }}>
-              <Image source={TECH_SEAL} style={{ width: 68, height: 68, borderRadius: 34 }} resizeMode="contain" />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(12), letterSpacing: 1.6, color: '#2F4A63', textTransform: 'uppercase' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16, backgroundColor: '#EDF1F5', borderRadius: 20, padding: 20, borderWidth: 1.5, borderColor: '#586C82' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Image source={TECH_SEAL} style={{ width: 70, height: 70 }} resizeMode="contain" />
+                <Image source={TECH_TREASURER_SEAL} style={{ width: 58, height: 58 }} resizeMode="contain" />
+              </View>
+              <View style={{ flex: 1, minWidth: 220, gap: 4 }}>
+                <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(12), letterSpacing: 1.6, color: '#3E4A5A', textTransform: 'uppercase' }}>
                   ACROSS THE GALAXY · INVITED REMOTELY TONIGHT!
                 </Text>
-                <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(26), color: '#1A2B3C' }}>
+                <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(26), color: '#223042' }}>
                   Tech HIVE 2026 Shout-Out 🤖
                 </Text>
-                <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(14), color: '#455A6E' }}>
-                  Relaunching {BALL_EVENT_META.techRelaunch} — remote-friendly, lighter branding & built-in Honey Pot!
+                <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(14), color: '#3E4A5A' }}>
+                  Relaunching {BALL_EVENT_META.techRelaunch} — remote-friendly, Space-Slate &amp; Gold Twin Crest branding &amp; built-in Honey Pot!
                 </Text>
               </View>
             </View>
@@ -916,14 +929,14 @@ export default function BumblebeeBallScreen() {
                   style={{
                     padding: 16,
                     borderRadius: 14,
-                    backgroundColor: idx % 2 === 0 ? PAPER : '#F4F7FA',
+                    backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC',
                     borderWidth: 1,
-                    borderColor: 'rgba(74,99,125,0.28)',
+                    borderColor: 'rgba(88,108,130,0.30)',
                     gap: 3,
                   }}
                 >
-                  <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(16.5), color: '#1A2B3C' }}>• {item.name}</Text>
-                  <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(14.5), color: '#455A6E', paddingLeft: 12 }}>{item.note}</Text>
+                  <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(16.5), color: '#223042' }}>• {item.name}</Text>
+                  <Text style={{ fontFamily: 'Lato_400Regular', fontSize: fs(14.5), color: '#3E4A5A', paddingLeft: 12 }}>{item.note}</Text>
                 </View>
               ))}
             </View>
@@ -943,7 +956,11 @@ export default function BumblebeeBallScreen() {
               borderColor: GOLD,
             }}
           >
-            <Text style={{ fontSize: fs(56) }}>🥂🐝✨</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+              <Image source={LEGACY_SEAL} style={{ width: tvMode ? 96 : 76, height: tvMode ? 96 : 76 }} resizeMode="contain" />
+              <Text style={{ fontSize: fs(42) }}>🥂</Text>
+              <Image source={TECH_SEAL} style={{ width: tvMode ? 96 : 76, height: tvMode ? 96 : 76 }} resizeMode="contain" />
+            </View>
             <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(13), letterSpacing: 2.2, color: '#E8C984', textTransform: 'uppercase' }}>
               CHEERS TO YEAR ONE
             </Text>

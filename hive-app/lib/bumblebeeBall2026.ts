@@ -218,7 +218,7 @@ export const BALL_SYAS_GALAXY = [
       'Replaces the standalone HIVE newsletter with one monthly SYAS dispatch.',
       'Tech, AI, community gatherings & everything Nat & Lucas are building.',
     ],
-    tone: '#795817',
+    tone: '#7B5418',
   },
   {
     badge: 'Wed, Jan 13',
@@ -228,7 +228,7 @@ export const BALL_SYAS_GALAXY = [
       'Our original Vegas circle, evolved for deeper follow-through.',
       'Interest window stays open through Thu, Dec 31 (midnight PT).',
     ],
-    tone: '#BD9348',
+    tone: '#C99E49',
   },
   {
     badge: 'Thu, Jan 21',
@@ -236,9 +236,9 @@ export const BALL_SYAS_GALAXY = [
     tagline: 'Remote-friendly · Rolling intake · New Treasurer',
     bullets: [
       'Async tech & AI playground with Laura Callahan stepping in as Treasurer.',
-      'Lighter branding, built-in Honey Pot & rolling year-round doors.',
+      'Space-Slate & Gold Twin Crest branding, built-in Honey Pot & rolling year-round doors.',
     ],
-    tone: '#4A637D',
+    tone: '#223042',
   },
   {
     badge: 'Sun, Jan 31',

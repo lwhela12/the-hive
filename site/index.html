@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HIVE — Legacy HIVE &amp; Tech HIVE</title>
 <meta name="description" content="A collective sharing skills, time, connections and resources to help each other and our community. Meet Legacy HIVE and Tech HIVE.">
-<meta name="theme-color" content="#f6f4e5">
+<meta name="theme-color" content="#fffdf5">
 <link rel="canonical" href="https://the-hive.app/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"HIVE","url":"https://the-hive.app/"}</script>
 <link rel="dns-prefetch" href="https://app.the-hive.app">
@@ -53,7 +53,7 @@
 }
 
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;background:var(--paper)}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *{animation-duration:.001ms!important;transition-duration:.001ms!important}
@@ -102,15 +102,16 @@ a{color:inherit}
   background:rgba(246,244,229,.84);
 }
 .band-footer{
-  background:linear-gradient(180deg, #efe2c6 0%, #e9d9b6 100%);
-  border-top:1px solid rgba(189,147,72,.38);
+  background:linear-gradient(180deg, #223042 0%, #192433 100%);
+  border-top:3px solid var(--gold);
+  color:#f8fafc;
 }
 
 /* ---------- sticky header ---------- */
 .topbar{
   position:sticky;top:0;z-index:80;
   display:flex;align-items:center;gap:14px;
-  padding:10px clamp(16px,3.2vw,34px);
+  padding:calc(10px + env(safe-area-inset-top)) clamp(16px,3.2vw,34px) 10px;
   background:var(--paper);
   border-bottom:1px solid rgba(201,158,73,.28);
 }
@@ -565,7 +566,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
 footer{padding:44px 0 48px;text-align:center}
 footer p.alone{
   font-family:var(--serif);font-style:italic;font-size:1.12rem;line-height:1.55;
-  color:var(--deepgold);margin:0 auto 20px;max-width:34ch;
+  color:var(--goldlight);margin:0 auto 20px;max-width:34ch;
 }
 .footer-links{
   display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 18px;
@@ -573,13 +574,13 @@ footer p.alone{
 .studio-link{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:44px;padding:8px 18px;border-radius:999px;
-  text-decoration:none;font-size:.86rem;font-weight:700;color:var(--charcoal);
-  background:rgba(255,253,245,.72);
-  border:1px solid rgba(189,147,72,.38);
+  text-decoration:none;font-size:.86rem;font-weight:700;color:#f8fafc;
+  background:rgba(62,74,90,.78);
+  border:1px solid rgba(231,200,120,.45);
   transition:background .16s,border-color .16s;
 }
-.studio-link:hover{background:#fffdf5;border-color:var(--deepgold)}
-footer p.copy{margin:0;font-size:.82rem;color:var(--label)}
+.studio-link:hover{background:#3e4a5a;border-color:var(--goldlight)}
+footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 
 /* ---------- back to top ---------- */
 .totop{
