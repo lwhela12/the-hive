@@ -659,7 +659,7 @@ function AnnualCalendarScreen() {
   const linked=useVintageLinkedCommunity(params.communityId);
   if (linked==='unavailable') return <Text>This HIVE is not available to your account.</Text>;
   if (linked==='loading' || !communityId || !session?.user.id) return <ActivityIndicator accessibilityLabel="Loading calendar" />;
-  return <SafeAreaView style={{flex:1,backgroundColor:PAPER}} edges={['top']}><AnnualCalendar key={`${communityId}:${session.user.id}`} communityId={communityId} userId={session.user.id}/></SafeAreaView>;
+  return <SafeAreaView style={{flex:1,backgroundColor:PAPER}} edges={['top']}><AppHeader title="Calendar" /><AnnualCalendar key={`${communityId}:${session.user.id}`} communityId={communityId} userId={session.user.id}/></SafeAreaView>;
 }
 function LegacyMeetingHelperScreen() {
   const router = useRouter();

@@ -264,3 +264,24 @@ verify_jwt = false
 # until its separate worker, provider and event settings are configured.
 [functions.annual-board-email-worker]
 verify_jwt = false
+
+# 2027 canonical member-scoped task gateway. Auth is checked in function code;
+# stays fail-closed until signed-in member DNA service integration is approved.
+[functions.hive-vintage-tasks]
+verify_jwt = false
+
+# Twilio sends signed StatusCallback and inbound STOP/START webhooks without a
+# Supabase user JWT. The handler verifies X-Twilio-Signature before any write
+# and stays disabled by default until SMS flags and secrets are configured.
+[functions.annual-board-sms-event]
+verify_jwt = false
+
+# Twilio SMS delivery worker. Uses Supabase's secret-key auth wrapper and stays
+# fail-closed until Twilio credentials and worker/event flags are configured.
+[functions.annual-board-sms-worker]
+verify_jwt = false
+
+# Read-only 2027 Honey Pot feed sync (Mercury read-only API per HIVE). Auth is
+# checked in function code; stays fail-closed until provider tokens are added.
+[functions.hive-honey-pot-sync]
+verify_jwt = false

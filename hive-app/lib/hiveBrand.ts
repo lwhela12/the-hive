@@ -148,17 +148,47 @@ const HIVE_SEALS: Record<string, number> = {
   tech: require('../public/logos/tech-hive.png'),
 };
 
+// Yearly vintage seals — each HIVE gets a subtly evolved seal every vintage,
+// and each HIVE's Treasurer gets their own special minted Treasurer crest.
+const HIVE_SEALS_2027: Record<string, number> = {
+  default: require('../public/logos/legacy-hive-2027.png'),
+  tech: require('../public/logos/tech-hive-2027.png'),
+};
+
+const HIVE_TREASURER_SEALS_2027: Record<string, number> = {
+  default: require('../public/logos/legacy-hive-treasurer-2027.png'),
+  tech: require('../public/logos/tech-hive-treasurer-2027.png'),
+};
+
+export type HiveSealOptions = {
+  vintage?: 2026 | 2027;
+  role?: 'member' | 'admin' | 'treasurer';
+};
+
 /**
  * A HIVE's seal, ready for `<Image source={…} />`.
  *
- * No slug means no single HIVE, which is the HIVE-Wide seal rather than OG's —
- * the same rule `hiveMark` in `_shared/hiveMark.ts` follows for a letter. A
- * slug nobody has dressed yet lands there too, because a seal that says "HIVE"
- * is honest and one that says "OG HIVE" is a lie.
+ * In 2026 (default), returns the original 2026 seals untouched.
+ * In 2027, returns the 2027 vintage seal—or the special 2027 Treasurer crest
+ * when `role === 'treasurer'`.
  */
-export function hiveSeal(slug?: string | null): number {
+export function hiveSeal(slug?: string | null, options?: HiveSealOptions): number {
   const key = (slug ?? '').trim().toLowerCase();
+  if (options?.vintage === 2027) {
+    if (options.role === 'treasurer' && HIVE_TREASURER_SEALS_2027[key]) {
+      return HIVE_TREASURER_SEALS_2027[key];
+    }
+    if (HIVE_SEALS_2027[key]) {
+      return HIVE_SEALS_2027[key];
+    }
+  }
   return HIVE_SEALS[key] ?? HIVE_SEALS[HIVE_WIDE_SLUG];
+}
+
+/** Special minted 2027 Treasurer seal for Legacy HIVE or Tech HIVE. */
+export function hiveTreasurerSeal(slug?: string | null): number {
+  const key = (slug ?? '').trim().toLowerCase();
+  return HIVE_TREASURER_SEALS_2027[key] ?? HIVE_TREASURER_SEALS_2027.default;
 }
 
 /** A HIVE's emoji. Takes the community row, or nothing, and always answers. */

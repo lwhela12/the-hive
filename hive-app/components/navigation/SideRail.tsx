@@ -295,9 +295,31 @@ export const SideRail = memo(function SideRail({
   const [size, setSize] = useState<RailSize>(
     () => openingRailSize({ phone: isPhone, startBig })
   );
-  const big = size === 'big';
-  const medium = size === 'medium';
-  const small = size === 'small';
+  const [hoverExpanded, setHoverExpanded] = useState(false);
+  const preDeckSize = useRef<RailSize | null>(null);
+  const isPresentationRoute = pathname?.startsWith('/bumblebee-ball') ?? false;
+  const isEmbeddedPreview =
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('embed') === '1';
+
+  // SYAS-wide auto-collapse when opening wide presentation screens (e.g. Bumblebee Ball Meeting Helper).
+  useEffect(() => {
+    if (isPresentationRoute) {
+      if (preDeckSize.current === null) preDeckSize.current = size;
+      if (size !== 'small') setSize('small');
+      setHoverExpanded(false);
+    } else if (preDeckSize.current !== null) {
+      const restore = preDeckSize.current;
+      preDeckSize.current = null;
+      setSize(restore);
+    }
+  }, [isPresentationRoute]);
+
+  const effectiveSize: RailSize = !isPhone && hoverExpanded && size !== 'big' ? 'big' : size;
+  const big = effectiveSize === 'big';
+  const medium = effectiveSize === 'medium';
+  const small = effectiveSize === 'small';
 
   /**
    * Where the big drawer folds back to on a phone.
@@ -354,19 +376,33 @@ export const SideRail = memo(function SideRail({
   const isOwner = profile?.is_owner === true;
   const vintageKey = `${communityId ?? ''}:${profile?.id ?? ''}`;
   const [annualAdmin, setAnnualAdmin] = useState<{ key: string; allowed: boolean } | null>(null);
+  const [annualTreasurer, setAnnualTreasurer] = useState<{ key: string; isTreasurer: boolean } | null>(null);
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_HIVE_VINTAGE !== '2027') return;
     let active = true;
     setAnnualAdmin(null);
+    setAnnualTreasurer(null);
     if (!communityId || !profile?.id) return () => { active = false; };
     void (async () => {
       try {
-        const { data, error } = await (supabase as any).rpc('hive_vintage_is_admin', { p_community: communityId, p_vintage: 2027 });
-        if (active) setAnnualAdmin({ key: vintageKey, allowed: !error && data === true });
-      } catch { if (active) setAnnualAdmin({ key: vintageKey, allowed: false }); }
+        const [adminRes, treasRes] = await Promise.all([
+          (supabase as any).rpc('hive_vintage_is_admin', { p_community: communityId, p_vintage: 2027 }),
+          (supabase as any).rpc('hive_annual_treasurer', { p_community: communityId, p_vintage: 2027 }),
+        ]);
+        if (active) {
+          setAnnualAdmin({ key: vintageKey, allowed: !adminRes.error && adminRes.data === true });
+          setAnnualTreasurer({ key: vintageKey, isTreasurer: !treasRes.error && treasRes.data === profile.id });
+        }
+      } catch {
+        if (active) {
+          setAnnualAdmin({ key: vintageKey, allowed: false });
+          setAnnualTreasurer({ key: vintageKey, isTreasurer: false });
+        }
+      }
     })();
     return () => { active = false; };
   }, [communityId, profile?.id, vintageKey]);
+  const isAnnualTreasurer = annualTreasurer?.key === vintageKey && annualTreasurer.isTreasurer;
   const canSeeAdmin = process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
     ? annualAdmin?.key === vintageKey && annualAdmin.allowed
     : isAdmin || isOwner;
@@ -610,6 +646,19 @@ export const SideRail = memo(function SideRail({
    * size the person was actually at, the same as picking a destination does.
    */
   const phoneDrawer = isPhone && big;
+  if (isEmbeddedPreview) return null;
+
+  const webHoverProps =
+    Platform.OS === 'web' && !isPhone
+      ? ({
+          onMouseEnter: () => {
+            if (size !== 'big') setHoverExpanded(true);
+          },
+          onMouseLeave: () => {
+            if (hoverExpanded) setHoverExpanded(false);
+          },
+        } as object)
+      : null;
 
   return (
     <>
@@ -631,6 +680,7 @@ export const SideRail = memo(function SideRail({
         />
       ) : null}
       <View
+        {...webHoverProps}
         style={{
           // The rail keeps its own width and the phone's hardware gets its own
           // strip beside it, so a landscape notch takes space from the edge
@@ -664,14 +714,14 @@ export const SideRail = memo(function SideRail({
         }}
       >
         {process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? <>
-          <View style={{alignItems:big?'flex-end':'center',paddingHorizontal:big?14:0,marginBottom:8}}>
-            <Pressable onPress={()=>changeSize(NEXT_SIZE[size])} accessibilityRole="button" accessibilityLabel={SIZE_STEP[size]} {...(Platform.OS==='web'?({title:SIZE_STEP[size]} as object):null)} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.16)'}}>
+          <View style={{alignItems:big?'flex-end':'center',paddingHorizontal:big?14:0,marginBottom:2}}>
+            <Pressable onPress={()=>changeSize(NEXT_SIZE[size])} accessibilityRole="button" accessibilityLabel={SIZE_STEP[size]} {...(Platform.OS==='web'?({title:SIZE_STEP[size]} as object):null)} style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.16)'}}>
               <Ionicons name={small?'chevron-forward':'chevron-back'} size={16} color="#fff"/>
             </Pressable>
           </View>
-          <View accessible accessibilityLabel="The HIVE" style={{alignItems:'center',justifyContent:'center',marginBottom:12,gap:4}}>
-            <Image source={hiveSeal(null)} style={{width:40,height:40}} contentFit="contain" accessibilityIgnoresInvertColors/>
-            {!small&&<Text style={{fontFamily:'Lato_700Bold',fontSize:big?16:10,color:'#fff',textAlign:'center'}}>The HIVE</Text>}
+          <View accessible accessibilityLabel={isAnnualTreasurer ? `${hiveDisplayName(community?.name)} Treasurer 2027` : `${hiveDisplayName(community?.name)} 2027`} style={{alignItems:'center',justifyContent:'center',marginBottom:8,gap:3}}>
+            <Image source={hiveSeal(community?.slug ?? null, { vintage: 2027, role: isAnnualTreasurer ? 'treasurer' : 'member' })} style={{width:48,height:48}} contentFit="contain" accessibilityIgnoresInvertColors/>
+            {!small&&<Text style={{fontFamily:'Lato_700Bold',fontSize:big?14:10,color:'#fff',textAlign:'center'}}>{isAnnualTreasurer ? '2027 Treasurer' : `${hiveDisplayName(community?.name)} · 2027`}</Text>}
           </View>
         </> : <>
         {/* The name sits at the very top with the size button beside it, rather

@@ -127,4 +127,4 @@ export function parseCreed(text: string): CreedLine[] {
 }
 
 /** What the tick-box says. Short enough to read, which is the whole point. */
-export const CREED_AGREE_LABEL = 'I have read the creed and I am in.';
+export const CREED_AGREE_LABEL = 'I have read the ethos and I am in.';

@@ -2,8 +2,9 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = readFileSync(path.join(ROOT, 'lib/checkIns.ts'), 'utf8');
 
 const yearDecks = source.match(/const YEAR_QUESTIONS_BY_SLUG:[\s\S]*?\n};/)?.[0] ?? '';

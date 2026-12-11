@@ -165,7 +165,7 @@ function VintageBoardsRoute() {
   const boardKey = board === 'help' || board === 'approved' || board === 'discussion' ? board : undefined;
   if(requestedCommunity && (loading || (canSwitch && requestedCommunity!==communityId && !switchFailed)))return <ActivityIndicator accessibilityLabel="Opening HIVE"/>;
   if(requestedCommunity && (!canSwitch || switchFailed))return <View style={{padding:24}}><Text>This HIVE is not available to your account. Choose an accessible HIVE to continue.</Text></View>;
-  return <SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}:${replyId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} initialReplyId={boardKey && postId ? replyId ?? undefined : undefined} />;
+  return <SafeAreaView style={{ flex: 1, backgroundColor: '#f8f3e8' }} edges={['top']}><AppHeader title="Boards" /><SharedBoardsEntry key={`${boardKey ?? ''}:${postId ?? ''}:${replyId ?? ''}`} vintage={2027} initialBoard={boardKey} initialPostId={boardKey ? postId ?? undefined : undefined} initialReplyId={boardKey && postId ? replyId ?? undefined : undefined} /></SafeAreaView>;
 }
 
 function LegacyBoardScreen({ reach = 'hive' }: { reach?: BoardReach }) {

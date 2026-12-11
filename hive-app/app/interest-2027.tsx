@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Linking,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {supabase} from '../lib/supabase';
 import {router} from 'expo-router';
+import {markAppArrived} from '../components/ui/ThinkingBee';
 type Area='legacy'|'tech';
 type Turnstile={render:(node:HTMLElement,options:Record<string,unknown>)=>string;reset:(id:string)=>void;remove:(id:string)=>void};
 declare global {interface Window {turnstile?:Turnstile}}
@@ -11,6 +12,7 @@ const control={borderWidth:1,borderColor:'#b8a987',borderRadius:9,padding:12,min
 export default function AnnualInterest(){
  const [area,setArea]=useState<Area>('legacy'),[name,setName]=useState(''),[email,setEmail]=useState(''),[message,setMessage]=useState(''),[token,setToken]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState<'received'|'closed'|null>(null),[widgetAttempt,setWidgetAttempt]=useState(0);
  const widget=useRef<string|null>(null),inFlight=useRef(false);
+ useEffect(()=>{const frame=requestAnimationFrame(markAppArrived);return()=>cancelAnimationFrame(frame)},[]);
  useEffect(()=>{if(!enabled||Platform.OS!=='web'||typeof document==='undefined')return;let active=true,script=document.querySelector<HTMLScriptElement>('script[data-hive-turnstile]');let timeout:ReturnType<typeof setTimeout>|null=null;
   const render=()=>{if(!active||widget.current||!window.turnstile)return;const node=document.getElementById('hive-annual-interest-challenge');if(!node)return;try{widget.current=window.turnstile.render(node,{sitekey:siteKey,action:'hive-2027-interest',callback:(value:string)=>{if(active){setToken(value);setError('')}},'expired-callback':()=>{if(active)setToken('')},'error-callback':()=>{if(active){setToken('');setError('Verification could not load. Please try again.')}return true}})}catch{if(active)setError('Verification could not load. Please try again.')}};
   const failed=()=>{if(active){if(!window.turnstile)script?.remove();setError('Verification could not load. Please try again.')}};

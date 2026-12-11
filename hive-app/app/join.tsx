@@ -633,7 +633,7 @@ export default function JoinScreen() {
               read it without leaving. */}
           <View className="bg-white rounded-2xl p-5 shadow-sm mb-4">
             <Text style={{ fontFamily: 'LibreBaskerville_700Bold', color: inviteAccent }} className="text-lg mb-1">
-              The HIVE Creed
+              The HIVE Ethos
             </Text>
             <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/60 text-sm mb-3">
               Every HIVE runs on the same handful of promises.
@@ -733,7 +733,7 @@ export default function JoinScreen() {
             className="py-4 rounded-xl items-center mb-3 active:opacity-80"
           >
             <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-white text-lg">
-              {submitting ? 'Joining...' : agreedToCreed ? 'Accept & Join' : 'Agree to the creed first'}
+              {submitting ? 'Joining...' : agreedToCreed ? 'Accept & Join' : 'Agree to the ethos first'}
             </Text>
           </Pressable>
 

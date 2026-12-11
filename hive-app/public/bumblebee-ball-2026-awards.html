@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The 2026 Bumblebee Ball — Printable Wax-Seal Certificates &amp; Envelope Slips</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #F8F4E6;
+      --paper: #FFFDF7;
+      --gold: #BD9348;
+      --gold-deep: #795817;
+      --gold-soft: rgba(189, 147, 72, 0.35);
+      --ink: #2C2721;
+      --muted: #655947;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Lato', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #241E17;
+      color: var(--ink);
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1A1510;
+      color: #FFFDF7;
+      border-bottom: 1px solid rgba(189, 147, 72, 0.4);
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toolbar h1 {
+      margin: 0;
+      font-family: 'Libre Baskerville', Georgia, serif;
+      font-size: 16px;
+      color: #F6E2B3;
+    }
+
+    .toolbar p {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: #CFC4B0;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(189, 147, 72, 0.55);
+      background: rgba(189, 147, 72, 0.16);
+      color: #FFFDF7;
+      font-family: 'Lato', sans-serif;
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .btn.active {
+      background: #F6E2B3;
+      color: #1A1510;
+      border-color: #F6E2B3;
+    }
+
+    .btn.primary {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #FFFFFF;
+    }
+
+    .btn:hover { filter: brightness(1.08); }
+
+    .sheets {
+      padding: 28px 16px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .sheet {
+      width: 11in;
+      height: 8.5in;
+      background: var(--cream);
+      padding: 0.4in;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+      position: relative;
+      display: flex;
+    }
+
+    body.cardstock-mode .sheet,
+    body.cardstock-mode .frame,
+    body.cardstock-mode .slip {
+      background: #FFFFFF;
+    }
+
+    .frame {
+      flex: 1;
+      background: var(--paper);
+      border: 2.5px solid var(--gold);
+      padding: 0.4in 0.58in 0.36in;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .frame::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border: 1px solid var(--gold-soft);
+      pointer-events: none;
+    }
+
+    .corner {
+      position: absolute;
+      font-size: 18px;
+      color: var(--gold);
+      line-height: 1;
+      user-select: none;
+    }
+    .corner.tl { top: 14px; left: 18px; }
+    .corner.tr { top: 14px; right: 18px; }
+    .corner.bl { bottom: 14px; left: 18px; }
+    .corner.br { bottom: 14px; right: 18px; }
+
+    .cert-header {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--gold-deep);
+      margin: 0 0 6px;
+    }
+
+    .ball-title {
+      font-family: 'Libre Baskerville', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .divider {
+      width: 120px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      margin: 10px auto 0;
+    }
+
+    .cert-body {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      padding: 0 0.2in;
+    }
+
+    .presented {
+      font-size: 11.5px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+
+    .recipient {
+      font-family: 'Libre Baskerville', Georgia, serif;
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0 0 8px;
+      line-height: 1.12;
+    }
+
+    .award-title {
+      font-family: 'Libre Baskerville', Georgia, serif;
+      font-style: italic;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold-deep);
+      margin: 0 0 12px;
+    }
+
+    .stat-pill {
+      display: inline-block;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: #FBF1D9;
+      border: 1px solid rgba(189, 147, 72, 0.55);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--gold-deep);
+      margin: 0 0 14px;
+    }
+
+    body.cardstock-mode .stat-pill { background: transparent; }
+
+    .bullets {
+      list-style: none;
+      padding: 0;
+      margin: 0 auto;
+      max-width: 8in;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bullets li {
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--ink);
+      padding-left: 18px;
+      position: relative;
+    }
+
+    .bullets li::before {
+      content: '✦';
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+      font-size: 11px;
+      top: 2px;
+    }
+
+    .cert-footer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 0 0.1in 0.02in;
+    }
+
+    .sig-block {
+      width: 2.75in;
+      text-align: center;
+    }
+
+    .sig-line {
+      border-bottom: 1px solid rgba(44, 39, 33, 0.45);
+      height: 26px;
+      margin-bottom: 5px;
+      font-family: 'Libre Baskerville', Georgia, serif;
+      font-style: italic;
+      font-size: 14.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 3px;
+    }
+
+    .sig-label {
+      font-size: 10.5px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .wax-target {
+      width: 1.3in;
+      height: 1.3in;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(189, 147, 72, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      color: var(--gold-deep);
+    }
+
+    body.hide-wax-ring .wax-target {
+      border-color: transparent;
+      color: transparent;
+    }
+
+    .wax-target .bee { font-size: 19px; line-height: 1; margin-bottom: 4px; }
+    .wax-target span { font-size: 8px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; line-height: 1.3; }
+
+    /* Sealed-Envelope Reader Slips Mode (2 per US Letter Landscape sheet, cut down center) */
+    .slip-sheet {
+      width: 11in;
+      height: 8.5in;
+      background: var(--cream);
+      padding: 0.35in;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.3in;
+    }
+
+    .slip {
+      background: var(--paper);
+      border: 2px solid var(--gold);
+      padding: 0.35in 0.36in;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .slip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--gold-soft); padding-bottom: 10px; }
+    .slip-tag { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold-deep); }
+    .slip-reader { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #241E17; color: #F6E2B3; letter-spacing: 1px; text-transform: uppercase; }
+    .slip-award { font-family: 'Libre Baskerville', Georgia, serif; font-size: 17px; font-weight: 700; color: var(--ink); margin: 14px 0 10px; text-align: center; }
+    .slip-bullets { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .slip-bullets li { font-size: 13px; line-height: 1.45; color: var(--ink); padding-left: 16px; position: relative; }
+    .slip-bullets li::before { content: '•'; position: absolute; left: 0; color: var(--gold-deep); font-weight: 700; }
+    .slip-reveal { border-top: 1.5px dashed var(--gold); padding-top: 14px; text-align: center; }
+    .slip-reveal-label { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+    .slip-winner { font-family: 'Libre Baskerville', Georgia, serif; font-size: 26px; font-weight: 700; color: var(--gold-deep); margin: 0 0 6px; }
+    .slip-hand { font-size: 11px; color: var(--muted); margin: 0; }
+
+    [contenteditable="true"]:focus {
+      outline: 2px solid var(--gold);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    @page {
+      size: letter landscape;
+      margin: 0;
+    }
+
+    @media print {
+      body { background: #FFFFFF !important; }
+      .toolbar { display: none !important; }
+      .sheets { padding: 0; gap: 0; }
+      .sheet, .slip-sheet {
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet:last-child, .slip-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div>
+      <h1>✨ The 2026 Bumblebee Ball — 11 Wax-Seal Certificates &amp; Envelope Reader Slips</h1>
+      <p>Click any line to edit inline before printing. Toggle between Full Certificates (11 pages) and Envelope Reader Slips (Nat ↔ Izzy, 2 per page).</p>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="viewCerts" type="button">📜 Nice Certificates (11)</button>
+      <button class="btn" id="viewSlips" type="button">✉️ Envelope Reader Slips (11)</button>
+      <button class="btn" id="toggleCardstock" type="button">Cream Cardstock Mode: OFF</button>
+      <button class="btn" id="toggleWax" type="button">Wax Seal Ring: ON</button>
+      <button class="btn primary" type="button" onclick="window.print()">🖨️ Print Current View</button>
+    </div>
+  </header>
+
+  <main class="sheets" id="sheets"></main>
+
+  <script>
+    const AWARDS = [
+      {
+        order: '#1',
+        reader: 'Nat',
+        presenter: 'Nat hands certificate & resin bee',
+        name: 'Isabelle Star',
+        title: 'The Creative Cockpit & Chaos-to-Clarity Award',
+        stat: '32 Daily Swarms (#2!) · 39 Skills Planted · 19 Actions Done · 3 Wishes Fulfilled',
+        bullets: [
+          'Inspired dozens of HIVE app upgrades with fearless product feedback (earned an official Buzz bouquet bow!).',
+          'Transformed a spare bedroom into the legendary Creative Cockpit Studio with spreadsheets, power tools & the whole HIVE.',
+          'Filed an End-of-Month check-in early from Hawaii, gifted Nat adorable bee keychains & mushy bookmarks, and opened tonight’s Ball with live stand-up comedy!'
+        ],
+        note: '2026 Resin Bee Keepsake'
+      },
+      {
+        order: '#1B (Bonus)',
+        reader: 'Nat',
+        presenter: 'Hand to Izzy to take home to her Mom!',
+        name: 'Izzy’s Mom',
+        title: 'The Most Supportive Onlooker Award',
+        stat: '100% Newsletter Devotion · Honorary HIVE Cheerleader of 2026',
+        bullets: [
+          'Personally asked to be added to the HIVE mailing list so she could follow every adventure.',
+          'Avid reader of every monthly dispatch from afar and a glowing cheerleader in our corner all year long.',
+          'Thank you from the bottom of our hearts for loving and cheering on our whole HIVE!'
+        ],
+        note: 'Bonus Onlooker Keepsake'
+      },
+      {
+        order: '#2',
+        reader: 'Izzy',
+        presenter: 'Nat hands certificate & resin bee',
+        name: 'Infiniti Eaglin',
+        title: 'The Fearless Day-1 Jump & Showstopper Award',
+        stat: '7 HD Wishes Shared · 12 Skills Planted · 2 Wishes Granted · 100% Heart',
+        bullets: [
+          'Bravely volunteered to be Queen Bee at your very first OG HIVE meeting.',
+          'Nat’s big “Doomsday” project was getting Sharon registered — you did long day trips gallivanting all over with Nat to sort it out (literally wouldn’t have happened without you!).',
+          'Watched Passion Vine during travels, teamed up on Box o’ Beanies, and brought down the house with tonight’s surprise pole showcase!'
+        ],
+        note: '2026 Resin Bee Keepsake'
+      },
+      {
+        order: '#3',
+        reader: 'Nat',
+        presenter: 'Izzy hands certificate & resin bee',
+        name: 'Charlee Shae',
+        title: 'The Global-Send & Skill-Garden Queen Award',
+        stat: '47 Skills Planted (#2!) · 25 Daily Swarms · 5 Wishes Granted · 30+ Global Sends',
+        bullets: [
+          'Inaugural February Queen Bee: blasted 30+ international casting submissions in under a week & launched CharleeShae.com.',
+          'Dazzled us at Circus Couture, auditioned for Cirque, and brought power tools to build Izzy’s studio.',
+          'Thank you for always being such a big support in Nat’s life — sad to miss you at monthly HIVE meetings, can’t wait to craft, sip cocktails & talk consciousness at Last Day Libations!'
+        ],
+        note: '2026 Founding Bee Send-Off'
+      },
+      {
+        order: '#4',
+        reader: 'Izzy',
+        presenter: 'Nat hands certificate & resin bee',
+        name: 'Oliver Parkinson',
+        title: 'The Muscle, Money & Tap-Dancing Wish-Granter Award',
+        stat: '7 Wishes Granted (Tied #1!) · $750 Honey Pot Guarded · 24 Skills Planted',
+        bullets: [
+          'OG HIVE’s inaugural Treasurer and resident Beefcake / Chemist / Trapeze Porter — tied for #1 Wish-Granter!',
+          'Turned your HIVE wish to learn tap dancing into months of tap lessons together!',
+          'Brought muscle & power tools to Izzy’s studio, sanded 50 years of paint off a Land Cruiser, and faithfully hung Brittany’s flamingo!'
+        ],
+        note: '2026 Founding Bee Send-Off'
+      },
+      {
+        order: '#5',
+        reader: 'Nat',
+        presenter: 'Izzy hands certificate & resin bee',
+        name: 'Brittany Rucci',
+        title: 'The Golden Brow Fairy & Heart-of-the-Hangs Award',
+        stat: '20 Replies · 18 Reactions · 3 Wishes Fulfilled · 12+ Brag-Board Wedding Photos',
+        bullets: [
+          'The exact reason OG HIVE pivoted from a strict start into Hummdingers, fun, connection, creativity & monthly HIVE Hangs!',
+          'Hosted Vision Board & 3MIQ Craft Night, blessed Charlee’s brows, and pulled off a magical September wedding with fairy lights.',
+          'Sad to miss you at monthly HIVE meetings — can’t wait to craft, sip cocktails & talk consciousness with you at Last Day Libations!'
+        ],
+        note: '2026 Founding Bee Send-Off'
+      },
+      {
+        order: '#6',
+        reader: 'Izzy',
+        presenter: 'Nat hands certificate & resin bee',
+        name: 'Sara Cee',
+        title: 'The Queen of Doomsday & Grounding Heart Award',
+        stat: '3 Wishes Fulfilled · 4 Wishes Granted · 8 Actions Done · 100% IRL Heart',
+        bullets: [
+          'Literally keeps Nat & Lucas alive and their house running — groceries, meal prep & house-sitting whenever they travel (and now plant/puppy-sits for Charlee & Ollie too!).',
+          'Boxed up leftover engagement-party Paymon’s food for unhoused neighbors, sparking our whole HIVE Help Meal Train spirit.',
+          'Brought calm grounding magic to Izzy’s studio, conquered Europe, and christened September “Doomsday”!'
+        ],
+        note: '2026 Resin Bee Keepsake'
+      },
+      {
+        order: '#7',
+        reader: 'Nat',
+        presenter: 'Izzy hands certificate & resin bee',
+        name: 'Meghan Campbell',
+        title: 'The Fastest Jump-In-With-Both-Feet Award',
+        stat: 'Dual-HIVE Dynamo (OG + Tech) · 2 Wishes Granted Fast · 1 Guitar Miracle',
+        bullets: [
+          'Joined in August and jumped straight into BOTH OG HIVE and Tech HIVE — even dialing in remotely from abroad with barely a bar of signal.',
+          'Borrowed Nat’s guitar and accidentally broke a 20-year curse to finally get it restrung!',
+          'Brought breathwork, AI brilliance, and instant sisterhood warmth straight into the room.'
+        ],
+        note: '2026 Resin Bee Keepsake'
+      },
+      {
+        order: '#8',
+        reader: 'Izzy',
+        presenter: 'Live on Remote Video (Mailed to WA!)',
+        name: 'Nic Munson',
+        title: 'The Ninja Spreadsheet & Long-Distance Heartbeat Award',
+        stat: '1,100 Miles Away · 23 Replies (#2!) · 21 Reactions (#2!) · 9 Wishes (#2!)',
+        bullets: [
+          'Secretly orchestrated Lucas’s Vegas proposal to Nat with ninja spreadsheets and rallied the whole village.',
+          'Introduced Scrum retrospectives to OG HIVE and donated mountains of yarn for Box o’ Beanies.',
+          'Zoomed in faithfully from Washington all year — officially named “the most supportive human of all time.”'
+        ],
+        note: 'Mailed to Mukilteo with Love'
+      },
+      {
+        order: '#9',
+        reader: 'Nat',
+        presenter: 'Izzy hands certificate & resin bee',
+        name: 'Lucas Whelan',
+        title: 'The Grand Beekeeper & 162k-Line Vibe-Coder Award',
+        stat: '7 Wishes Granted (Tied #1!) · 31 Actions Done (#2!) · 162,500+ Lines of Code',
+        bullets: [
+          'Built the entire HIVE engine from scratch, taught Nat to code, and served as our official Beekeeper.',
+          'Hauled two carloads of donations to Nevada SPCA with Jovi and Leo in his bee costume.',
+          'Matched sweaters with Belvedere, tied for #1 Wish-Granter, and pulled off the surprise engagement of the year!'
+        ],
+        note: '2026 Resin Bee Keepsake'
+      },
+      {
+        order: '#10 (Surprise)',
+        reader: 'Izzy & Lucas',
+        presenter: 'Izzy & Lucas present Surprise Finale!',
+        name: 'Nat Walstead',
+        title: 'The Founder Who Actually Did The Thing Award',
+        stat: '162,500+ Lines of Code · 12 Newsletters · 155 Daily Swarms · ~3,500 Cups of Tea',
+        bullets: [
+          'Refused to let an Asimov-inspired dream collect dust — turned it into OG HIVE, Tech HIVE & Saved You a Seat Studios.',
+          'Finished your novel (A Pandemic Loop), learned to code on a broken ankle, made Leo’s bee costume & created custom HIVE swag (hoodies, mugs, notebooks, tees & more).',
+          'Poured real bees in resin for all of us and built a whole galaxy where everyone has a seat!'
+        ],
+        note: 'Queen Bee Resin Keepsake'
+      }
+    ];
+
+    const container = document.getElementById('sheets');
+    let currentView = 'certs';
+
+    function render() {
+      container.innerHTML = '';
+      if (currentView === 'certs') {
+        AWARDS.forEach((award, idx) => {
+          const sheet = document.createElement('section');
+          sheet.className = 'sheet';
+          sheet.innerHTML = `
+            <div class="frame">
+              <span class="corner tl" aria-hidden="true">⬡</span>
+              <span class="corner tr" aria-hidden="true">⬡</span>
+              <span class="corner bl" aria-hidden="true">⬡</span>
+              <span class="corner br" aria-hidden="true">⬡</span>
+
+              <div class="cert-header">
+                <p class="eyebrow">OG HIVE · YEAR ONE CELEBRATION (2026)</p>
+                <h2 class="ball-title">✨ The 2026 Bumblebee Ball Awards ✨</h2>
+                <div class="divider"></div>
+              </div>
+
+              <div class="cert-body">
+                <p class="presented">Proudly Presented To</p>
+                <h3 class="recipient" contenteditable="true">${award.name}</h3>
+                <p class="award-title" contenteditable="true">${award.title}</p>
+                <div class="stat-pill" contenteditable="true">${award.stat}</div>
+                <ul class="bullets">
+                  ${award.bullets.map((b) => `<li contenteditable="true">${b}</li>`).join('')}
+                </ul>
+              </div>
+
+              <div class="cert-footer">
+                <div class="sig-block">
+                  <div class="sig-line" contenteditable="true">December 20, 2026</div>
+                  <div class="sig-label">Las Vegas, Nevada</div>
+                </div>
+
+                <div class="sig-block">
+                  <div class="sig-line" contenteditable="true">${idx === 10 ? 'Lucas & Your 2026 OG HIVE' : 'Nat & Lucas · HIVE'}</div>
+                  <div class="sig-label">${award.note}</div>
+                </div>
+
+                <div class="wax-target" title="Press 25mm / 1-inch bee wax seal here">
+                  <div class="bee">🐝</div>
+                  <span>Press Wax<br/>Bee Seal Here</span>
+                </div>
+              </div>
+            </div>
+          `;
+          container.appendChild(sheet);
+        });
+      } else {
+        for (let i = 0; i < AWARDS.length; i += 2) {
+          const pair = AWARDS.slice(i, i + 2);
+          const sheet = document.createElement('section');
+          sheet.className = 'slip-sheet';
+          sheet.innerHTML = pair.map((award) => `
+            <article class="slip">
+              <div>
+                <div class="slip-top">
+                  <span class="slip-tag">Envelope ${award.order} · Bumblebee Ball 2026</span>
+                  <span class="slip-reader">Reader: ${award.reader}</span>
+                </div>
+                <h3 class="slip-award" contenteditable="true">🏆 ${award.title}</h3>
+                <ul class="slip-bullets">
+                  <li contenteditable="true"><strong>Stats:</strong> ${award.stat}</li>
+                  ${award.bullets.map((b) => `<li contenteditable="true">${b}</li>`).join('')}
+                </ul>
+              </div>
+              <div class="slip-reveal">
+                <p class="slip-reveal-label">And the 2026 Award Goes To…</p>
+                <h4 class="slip-winner" contenteditable="true">✨ ${award.name} ✨</h4>
+                <p class="slip-hand">${award.presenter}</p>
+              </div>
+            </article>
+          `).join('');
+          container.appendChild(sheet);
+        }
+      }
+    }
+
+    render();
+
+    const btnCerts = document.getElementById('viewCerts');
+    const btnSlips = document.getElementById('viewSlips');
+    btnCerts.addEventListener('click', () => {
+      currentView = 'certs';
+      btnCerts.classList.add('active');
+      btnSlips.classList.remove('active');
+      render();
+    });
+    btnSlips.addEventListener('click', () => {
+      currentView = 'slips';
+      btnSlips.classList.add('active');
+      btnCerts.classList.remove('active');
+      render();
+    });
+
+    const btnCardstock = document.getElementById('toggleCardstock');
+    btnCardstock.addEventListener('click', () => {
+      const on = document.body.classList.toggle('cardstock-mode');
+      btnCardstock.textContent = `Cream Cardstock Mode: ${on ? 'ON (Ink-Saver)' : 'OFF'}`;
+    });
+
+    const btnWax = document.getElementById('toggleWax');
+    btnWax.addEventListener('click', () => {
+      const hidden = document.body.classList.toggle('hide-wax-ring');
+      btnWax.textContent = `Wax Seal Ring: ${hidden ? 'HIDDEN' : 'ON'}`;
+    });
+  </script>
+</body>
+</html>

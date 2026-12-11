@@ -46,6 +46,12 @@ export type NavDestination = {
   gate: NavGate;
   /** This destination belongs only to the specified annual experience. */
   vintageOnly?: number;
+  /** Hide this destination in the specified annual experiences (e.g. retired 2026 surfaces). */
+  vintageHidden?: number[];
+  /** Override label/shortLabel/emoji for a specific annual experience without altering 2026. */
+  vintageLabel?: Partial<Record<number, string>>;
+  vintageShortLabel?: Partial<Record<number, string>>;
+  vintageEmoji?: Partial<Record<number, string>>;
   /** Which live count rides on it, if any. */
   badge?: 'dms';
   /** A rule above this item in the rail, to group things loosely. */
@@ -111,10 +117,10 @@ export type NavDestination = {
 export const NAV_DESTINATIONS: NavDestination[] = [
   // Home means the home of wherever you are standing: your HIVE's page inside a
   // HIVE, and the HIVE-Wide landing above them.
-  { key: 'home', label: 'Home', emoji: '🏠', route: '/hive', gate: 'everyone', atWholeHive: 'wide', wideRoute: '/hive-wide' },
+  { key: 'home', label: 'Home', emoji: '🏠', route: '/hive', gate: 'everyone', atWholeHive: 'wide', wideRoute: '/hive-wide', vintageLabel: { 2027: 'Dashboard' }, vintageShortLabel: { 2027: 'Dashboard' } },
   // Clive knows one HIVE's people, wishes and history. There is no version of
   // him that speaks for all three at once, so he steps out at Whole HIVE.
-  { key: 'clive', label: 'Clive', emoji: '✨', route: '/', gate: 'everyone', atWholeHive: 'hidden' },
+  { key: 'clive', label: 'Clive', emoji: '✨', route: '/', gate: 'everyone', atWholeHive: 'hidden', vintageHidden: [2027] },
   { key: 'members', label: 'Members', emoji: '👥', route: '/members', gate: 'everyone', atWholeHive: 'wide' },
   // Out of HIVE-Wide (Nat 2026-08-03). Shared boards answered a real problem
   // yesterday — Announcements, HIVE Approved and the helper log existed three
@@ -138,12 +144,12 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   // shared HIVE-Wide room (migration 139) — since every other room and DM
   // belongs to a single HIVE, but `messages.tsx` already knew how to show
   // exactly that one room and nothing else, so no `wideRoute` is needed.
-  { key: 'messages', label: 'Messages', emoji: '💌', route: '/messages', gate: 'everyone', badge: 'dms', atWholeHive: 'wide' },
+  { key: 'messages', label: 'Messages', emoji: '💌', route: '/messages', gate: 'everyone', badge: 'dms', atWholeHive: 'wide', vintageHidden: [2027] },
   // Every HIVE's next meeting is already on the Whole HIVE page itself, and the
   // meetings screen is where you CREATE one — which has no all-HIVEs meaning.
   { key: 'meetings', label: 'Meetings', emoji: '🗓️', route: '/meetings', gate: 'everyone', atWholeHive: 'hidden' },
   { key: 'things-we-know', label: 'Things We Know', shortLabel: 'Things', emoji: '📚', route: '/things-we-know', gate: 'everyone', atWholeHive: 'hidden', vintageOnly: 2027 },
-  { key: 'meeting-helper', label: 'Meeting Helper', emoji: '🎬', shortLabel: 'Helper', route: '/meeting-helper', gate: 'everyone', atWholeHive: 'hidden' },
+  { key: 'meeting-helper', label: 'Meeting Helper', emoji: '🎬', shortLabel: 'Helper', route: '/meeting-helper', gate: 'everyone', atWholeHive: 'hidden', vintageLabel: { 2027: 'Calendar' }, vintageShortLabel: { 2027: 'Calendar' }, vintageEmoji: { 2027: '📅' } },
   // Real money, belonging to one HIVE. It is already switched off for Tech.
   { key: 'honey-pot', label: 'Honey Pot', emoji: '🍯', route: '/honey-pot', gate: 'everyone', atWholeHive: 'hidden' },
   /**
@@ -160,7 +166,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
    * Wide."* Which is what it does — the newsletter lives in exactly two places,
    * here and the public site, and this is a door to the first one.
    */
-  { key: 'buzz', label: 'The Buzz', emoji: '📰', route: '/buzz', gate: 'everyone', atWholeHive: 'same' },
+  { key: 'buzz', label: 'The Buzz', emoji: '📰', route: '/buzz', gate: 'everyone', atWholeHive: 'same', vintageHidden: [2027] },
   // Out of HIVE-Wide for now, at Nat's call (2026-08-03). Your profile is the
   // same page wherever you stand, so having it up there too was a second door
   // to one room while the HIVE-Wide idea is still settling.
@@ -225,9 +231,17 @@ export function visibleDestinations(opts: {
 }): NavDestination[] {
   return NAV_DESTINATIONS.filter((d) => {
     if (d.vintageOnly !== undefined && d.vintageOnly !== opts.vintage) return false;
+    if (opts.vintage !== undefined && d.vintageHidden?.includes(opts.vintage)) return false;
     if (d.gate === 'owner') return opts.isOwner;
     if (d.gate === 'admin') return opts.isAdmin || opts.isOwner;
     return true;
+  }).map((d) => {
+    if (opts.vintage === undefined) return d;
+    const label = d.vintageLabel?.[opts.vintage] ?? d.label;
+    const shortLabel = d.vintageShortLabel?.[opts.vintage] ?? d.shortLabel;
+    const emoji = d.vintageEmoji?.[opts.vintage] ?? d.emoji;
+    if (label === d.label && shortLabel === d.shortLabel && emoji === d.emoji) return d;
+    return { ...d, label, shortLabel, emoji };
   });
 }
 
@@ -371,7 +385,9 @@ export function activeKeyForPath(pathname: string | null | undefined): string | 
   // as of 2026-08-19, so it lights up as itself and names itself in the footer,
   // exactly like every other page — and `meeting-helper.tsx` dropped the deep
   // crumb it used to add, which would now say its own name twice.
-  if (pathname.startsWith('/monthly-tuneup') || pathname.startsWith('/arrival-board')) return 'meetings';
+  if (pathname.startsWith('/monthly-tuneup') || pathname.startsWith('/arrival-board') || pathname.startsWith('/vintage-meeting-guide') || pathname.startsWith('/bumblebee-ball')) return 'meetings';
+  if (pathname.startsWith('/vintage-event')) return 'meeting-helper';
+  if (pathname.startsWith('/vintage-profile')) return 'profile';
   if (pathname.startsWith(HIVE_WIDE_ROUTE)) return 'hive-wide';
   let best: NavDestination | null = null;
   for (const d of [...NAV_DESTINATIONS, ADMIN_DESTINATION]) {

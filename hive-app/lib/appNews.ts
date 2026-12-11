@@ -66,10 +66,10 @@ export const APP_NEWS: AppNewsEntry[] = [
   {
     id: '2026-08-21-the-creed-reads-like-a-creed',
     date: '2026-08-21',
-    title: 'The Creed has three new lines, and reads like a list again',
-    detail: 'New members agree to the HIVE Creed before joining. You can read it on the public site or on the HIVE-Wide board from any HIVE.',
+    title: 'The Ethos has three new lines, and reads like a list again',
+    detail: 'New members agree to the HIVE Ethos before joining. You can read it on the public site or on the HIVE-Wide board from any HIVE.',
     href: { pathname: '/board' },
-    action: 'Read the creed',
+    action: 'Read the ethos',
     newsletterEligible: true,
   },
   {
@@ -329,10 +329,10 @@ export const APP_NEWS: AppNewsEntry[] = [
   {
     id: '2026-08-17-the-creed',
     date: '2026-08-17',
-    title: 'Every HIVE has a creed now, and you agree to it on the way in',
+    title: 'Every HIVE has an ethos now, and you agree to it on the way in',
     detail: 'A handful of promises the same for all of us — ask out loud, help when you can, say thank you more than feels necessary, what is said here stays here, campsite rules. It is a board you can reach from any HIVE, and you can reply to it and argue with a line. New members tick a box to accept it before they can join.',
     href: { pathname: '/board' },
-    action: 'Read the creed',
+    action: 'Read the ethos',
   },
   {
     id: '2026-08-17-deck-on-a-phone',

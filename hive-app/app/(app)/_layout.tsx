@@ -146,7 +146,7 @@ export default function AppLayout() {
    * pages have an opinion at all.
    */
   useEffect(() => {
-    if (loading || !session) return;
+    if (loading || !session || process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027') return;
     const place = placeForRoute(pathname);
     // The page is honest either way — leave the choice exactly as it is.
     if (place === 'either') return;
@@ -708,6 +708,13 @@ export default function AppLayout() {
           name="admin"
           options={{
             title: 'Admin',
+            href: null,
+          }}
+        />
+        <Tabs.Screen
+          name="bumblebee-ball"
+          options={{
+            title: 'Bumblebee Ball',
             href: null,
           }}
         />

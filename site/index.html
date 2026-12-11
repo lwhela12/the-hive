@@ -3,35 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HIVE — a small community that grants each other's wishes</title>
-<meta name="description" content="A HIVE is a small group built on high-definition wishing: work out what you actually want, say it out loud, and let the people around you grant it. The first one meets in Las Vegas; there are more of them now.">
+<title>HIVE — Legacy HIVE &amp; Tech HIVE</title>
+<meta name="description" content="A collective sharing skills, time, connections and resources to help each other and our community. Meet Legacy HIVE and Tech HIVE.">
 <meta name="theme-color" content="#f6f4e5">
 <link rel="canonical" href="https://the-hive.app/">
-<!-- Member sign in crosses to a different site, so the browser has to look up a
-     new name and open a new secure connection before it can ask for a single
-     byte. On a phone that is most of the pause between the tap and anything
-     happening, and it is all dead time — this page just sits there.
-
-     These two lines get that work done while somebody is still reading, so the
-     tap starts with the connection already open. Nothing is downloaded and
-     nothing is faked: the cream page stays exactly as it is until the members'
-     app has a screen of its own to show. (2026-08-06) -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"HIVE","url":"https://the-hive.app/"}</script>
 <link rel="dns-prefetch" href="https://app.the-hive.app">
 <link rel="preconnect" href="https://app.the-hive.app">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<!-- The name that lands under the icon when this is saved to a home screen.
-     Without it the phone falls back to <title>, and the whole "HIVE — a small
-     community that grants each other's wishes" tried to fit under one icon
-     (Nat 2026-08-03). The <title> stays long on purpose: it is what search
-     results and the browser tab show, and it earns its length there. -->
 <meta name="apple-mobile-web-app-title" content="HIVE">
 <meta name="application-name" content="HIVE">
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
-<meta property="og:title" content="HIVE — a small community that grants each other's wishes">
-<meta property="og:description" content="High-definition wishing: work out what you actually want, say it out loud, and let the people around you grant it.">
+<meta property="og:title" content="HIVE — Legacy HIVE &amp; Tech HIVE">
+<meta property="og:description" content="Share what you know, get help with what you need and give back together. Meet Legacy HIVE and Tech HIVE.">
 <meta property="og:url" content="https://the-hive.app/">
 <meta property="og:image" content="https://the-hive.app/share.jpg">
 <meta property="og:site_name" content="HIVE">
@@ -44,430 +31,642 @@
 @font-face{font-family:'Lato';font-style:normal;font-weight:700;font-display:swap;src:url(assets/lato-normal-700.woff2) format('woff2')}
 
 :root{
-  --cream:#f6f4e5; --paper:#fffdf5; --parchment:#fdf8ec; --selected:#fdf3dc;
-  --gold:#bd9348; --goldlight:#dec181; --deepgold:#8a6a2f;
-  --charcoal:#313130; --label:#8e7a5e; --softink:#a09274;
+  --cream:#f6f4e5;
+  --paper:#fffdf5;
+  --parchment:#fbf6e8;
+  --honeywash:#f3e7cb;
+  --sand:#ede0c4;
+  --gold:#bd9348;
+  --goldlight:#dec181;
+  --deepgold:#7a5b24;
+  --charcoal:#313130;
+  --body:#524f49;
+  --label:#736149;
+  --softink:#8d7b60;
+  --navy:#011f46;
+  --navyhover:#0c3163;
+  --signal:#2f82c2;
+  --mist:#edf4fb;
+  --mistdeep:#dfecf8;
   --serif:'Libre Baskerville',Georgia,serif;
   --sans:'Lato',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 }
+
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
-body{margin:0;background:var(--cream);color:var(--charcoal);font-family:var(--sans);
-  line-height:1.68;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+body{
+  margin:0;
+  background:var(--cream);
+  color:var(--charcoal);
+  font-family:var(--sans);
+  line-height:1.68;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
 img{max-width:100%;display:block}
 a{color:inherit}
-:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px;border-radius:3px}
-
-/* ---------- the warm air ---------- */
-.air{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
-  background:
-    radial-gradient(ellipse 120% 70% at 50% -10%, #fffdf5 0%, rgba(255,253,245,0) 62%),
-    radial-gradient(ellipse 80% 50% at 88% 18%, rgba(222,193,129,.30) 0%, rgba(222,193,129,0) 60%),
-    radial-gradient(ellipse 70% 50% at 6% 78%, rgba(189,147,72,.13) 0%, rgba(189,147,72,0) 60%),
-    linear-gradient(178deg, #fffdf5 0%, #f9f6e9 46%, #f2eedb 100%)}
-.air canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#comb{opacity:.5}
-
-/* ---------- shell ---------- */
-.wrap{max-width:1000px;margin:0 auto;padding-left:26px;padding-right:26px}
-.topbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;
-  padding:10px clamp(14px,3vw,30px);
-  background:rgba(255,253,245,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-bottom:1px solid rgba(189,147,72,.22)}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
-.brand .bs{width:34px;height:26px;flex:none;background:url(assets/bee-sm.webp) center/contain no-repeat}
-.brand b{font-family:var(--serif);font-weight:700;font-size:1rem;letter-spacing:.06em;color:var(--charcoal)}
-.nav{display:flex;gap:4px;flex:1;justify-content:center;flex-wrap:wrap}
-.nav a{text-decoration:none;font-size:.85rem;color:var(--label);padding:8px 12px;border-radius:999px;transition:all .16s}
-.nav a:hover{color:var(--charcoal);background:rgba(189,147,72,.12)}
-.login{flex:none;text-decoration:none;font-size:.85rem;font-weight:700;padding:9px 18px;border-radius:999px;
-  background:var(--gold);color:#fffdf5;white-space:nowrap;transition:transform .16s,box-shadow .16s}
-.login:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(189,147,72,.36)}
-/* A phone never hovers, so on a phone this button had no way of showing that
-   the tap landed — and the next site takes a moment to arrive, so the page just
-   sat there looking untouched. This says "yes, heard you" and nothing more. */
-.login:active{transform:translateY(0) scale(.97);background:var(--deepgold)}
-.menubtn,.drawer{display:none}
-
-/* ---------- type ---------- */
-h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margin:0}
-.eyebrow{font-family:var(--sans);font-weight:700;font-size:.7rem;letter-spacing:.22em;
-  text-transform:uppercase;color:var(--gold);margin:0 0 14px}
-
-/* ---------- hero ---------- */
-.hero{text-align:center;padding:44px 0 6px}
-.seal{width:min(230px,48vw);aspect-ratio:1;margin:0 auto 22px;
-  background:url(assets/seal.webp) center/contain no-repeat;
-  filter:drop-shadow(0 10px 26px rgba(138,106,47,.18))}
-.acro{font-family:var(--serif);font-weight:700;font-size:clamp(2rem,5.6vw,3.3rem);
-  line-height:1;letter-spacing:.02em;margin:0 0 6px;color:var(--charcoal)}
-.hero h1{font-size:clamp(1.45rem,3.7vw,2.3rem);line-height:1.18;margin:0 auto 12px;
-  max-width:22ch;font-weight:700;text-wrap:balance}
-.hero h1 em{font-style:normal;color:var(--gold)}
-.tag{font-family:var(--serif);font-weight:700;font-size:clamp(.98rem,2.2vw,1.18rem);
-  color:var(--charcoal);margin:0 auto;max-width:44ch;line-height:1.45;text-wrap:balance}
-.tag em{font-style:italic;color:var(--deepgold)}
-.opening{font-size:clamp(1.02rem,2.2vw,1.16rem);color:#5c5a54;margin:0 auto;
-  max-width:58ch;text-align:center;text-wrap:pretty;line-height:1.7}
-.trio{list-style:none;margin:26px auto 0;max-width:none;text-align:left;padding:0}
-/* the dark card in the middle of the page — the month is the heart of it */
-.trio.honeybox{background:linear-gradient(160deg,#4a3927,#392b1c);
-  border:1px solid rgba(222,193,129,.30);border-radius:18px;
-  padding:6px clamp(24px,3.4vw,36px);
-  box-shadow:0 18px 44px rgba(58,43,28,.24)}
-/* the name sits in its own column, so the width goes to the sentence */
-.trio li{display:grid;grid-template-columns:186px 1fr;gap:26px;align-items:start;
-  padding:20px 0;border-bottom:1px solid rgba(222,193,129,.20);font-size:.99rem;color:#e7ddc8}
-.trio li:last-child{border-bottom:0}
-.trio b{font-family:var(--serif);color:var(--goldlight);font-size:1.08rem;line-height:1.4}
-@media (max-width:760px){.trio li{grid-template-columns:1fr;gap:5px}}
-.hero h1{font-size:clamp(1.9rem,4.8vw,3rem);line-height:1.16;margin:0 auto 16px;max-width:17ch;text-wrap:balance}
-.hero h1 em{font-style:italic;color:var(--deepgold)}
-.hero .sub{color:#5c5a54;font-size:1.08rem;margin:0 auto 30px;max-width:50ch;text-wrap:pretty}
-.btn{display:inline-flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:1rem;
-  padding:15px 30px;border-radius:999px;transition:transform .18s,box-shadow .18s,background .18s}
-.btn i{font-style:normal;transition:transform .18s}
-.btn:hover i{transform:translateX(3px)}
-.btn.solid{background:var(--gold);color:#fffdf5;box-shadow:0 8px 22px rgba(189,147,72,.28)}
-.btn.solid:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(189,147,72,.42)}
-
-/* ---------- panels ---------- */
-.panel{background:linear-gradient(168deg,var(--paper),var(--parchment));
-  border:1px solid rgba(189,147,72,.24);border-radius:20px;padding:clamp(28px,5vw,46px);
-  box-shadow:0 16px 44px rgba(138,106,47,.09)}
-.sec{padding:38px 0 0;text-align:center}
-.sec h2{font-size:clamp(1.5rem,3.6vw,2.15rem);line-height:1.2;margin:0 auto 14px;max-width:20ch;text-wrap:balance}
-
-/* ---------- origin ---------- */
-.origin{padding:40px 0 0}
-.origin .panel{text-align:left}
-.origin blockquote{margin:0 0 20px;padding:0 0 0 20px;border-left:3px solid var(--goldlight);
-  font-family:var(--serif);font-style:italic;font-size:clamp(1.06rem,2.4vw,1.3rem);
-  line-height:1.55;color:var(--deepgold)}
-.origin p{color:#5c5a54;margin:0 0 14px;font-size:1rem}
-.origin p:last-child{margin-bottom:0}
-.origin strong{color:var(--charcoal)}
-
-
-/* ---------- H.I.V.E. spelled out ---------- */
+:focus-visible{outline:2.5px solid var(--deepgold);outline-offset:3px;border-radius:4px}
 .sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
   margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.letters{padding:40px 0 0}
-.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;text-align:left;
-  background:linear-gradient(160deg,#fdf3dc,#f5e8c8);
-  border:1px solid rgba(189,147,72,.34);border-radius:18px;
-  padding:clamp(24px,3.4vw,36px);
-  box-shadow:0 14px 34px rgba(138,106,47,.10)}
-.lt p.big{font-family:var(--serif);font-weight:400;font-size:clamp(1.6rem,3.4vw,2.3rem);
-  line-height:1;margin:0 0 12px;color:var(--gold)}
-.lt p.big b{font-weight:700;font-size:1.62em;line-height:.8;color:var(--charcoal)}
-.lt p{margin:0;font-size:.94rem;color:#5c5a54;line-height:1.6}
-.creedintro{max-width:66ch;margin:0 auto 22px;color:#5c5a54;font-size:1rem;
-  line-height:1.7;text-wrap:pretty}
-.creedbox{max-width:760px;margin:0 auto;text-align:left;
-  background:linear-gradient(160deg,#4a3927,#392b1c);
-  border:1px solid rgba(222,193,129,.30);border-radius:18px;
-  padding:clamp(24px,4vw,38px);box-shadow:0 18px 44px rgba(58,43,28,.24)}
-.creedbox h3{color:var(--goldlight);font-size:clamp(1.15rem,2.6vw,1.45rem);margin-bottom:13px}
-.creedtext{color:#f2ead9;font-family:var(--serif);
-  font-size:clamp(.98rem,2.2vw,1.1rem);line-height:1.6;margin:0}
-.creedtext.loading{color:#cbbfa9;font-family:var(--sans);font-size:.94rem}
-.creedstamp{color:#d9bd83;font-style:italic;font-size:.88em;margin:0 0 22px}
-.creedrule{color:#f2ead9;font-weight:700;margin:18px 0 0}
-.creeddetail{color:#d8c9b1;font-style:italic;margin:4px 0 0}
-.creedfootnote{color:#bcae99;font-family:var(--sans);font-size:.72rem;
-  line-height:1.55;margin:28px 0 0}
-.creedfootnote::before{content:'* ';color:var(--goldlight)}
-.alone{font-family:var(--serif);font-style:italic;font-size:clamp(1.1rem,2.6vw,1.4rem);
-  color:var(--deepgold);text-align:center;margin:30px auto 0;max-width:30ch;line-height:1.5}
 
-/* ---------- newsletter form ---------- */
+/* ---------- sunlit air + honeycomb + bees ---------- */
+.air{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(ellipse 115% 65% at 50% -8%, #fffdf6 0%, rgba(255,253,246,0) 64%),
+    radial-gradient(ellipse 72% 48% at 88% 16%, rgba(222,193,129,.28) 0%, rgba(222,193,129,0) 60%),
+    radial-gradient(ellipse 68% 48% at 8% 74%, rgba(189,147,72,.14) 0%, rgba(189,147,72,0) 60%),
+    linear-gradient(180deg, #fcf9ee 0%, #f6f4e5 52%, #f1ecd8 100%);
+}
+.air canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#comb{opacity:.48}
 
-#subscribe input{font-family:var(--sans);font-size:1rem;color:var(--charcoal);background:#fff;
-  border:1px solid rgba(189,147,72,.45);border-radius:999px;padding:14px 20px;min-width:min(300px,80vw)}
-#subscribe input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(189,147,72,.16)}
-#subscribe input::placeholder{color:#a09274}
-#subscribe button{border:0;cursor:pointer;font-family:var(--sans)}
-
-.formnote.good{color:#5a7d3a}
-
-#subscribe input{font-family:var(--sans);font-size:.98rem;color:var(--charcoal);background:#fff;
-  border:1px solid rgba(189,147,72,.45);border-radius:999px;padding:13px 18px;width:100%}
-#subscribe input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(189,147,72,.16)}
-#subscribe input::placeholder{color:#a09274}
-#subscribe button{border:0;cursor:pointer;font-family:var(--sans);justify-content:center;padding:13px 22px}
-
-.formnote.good{color:#5a7d3a}
-
-
-/* ---------- the comb: flat-top cells in a zigzag strip ---------- */
-.comb{--hw:min(164px,14vw);display:flex;justify-content:center;align-items:flex-start;
-  margin:30px auto 0;padding-bottom:calc(var(--hw)*.44)}
-.cell{width:var(--hw);height:calc(var(--hw)*.866);flex:none;appearance:none;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  padding:0 calc(var(--hw)*.17);text-align:center;text-decoration:none;border:0;
-  clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);
-  /* clip-path eats a border, so the outline is the same hexagon drawn as artwork
-     behind the fill — the clip trims its outer half, leaving a clean inner line */
-  --stroke:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='25,0 75,0 100,50 75,100 25,100 0,50' fill='none' stroke='%238a6a2f' stroke-opacity='.85' stroke-width='2.6'/%3E%3C/svg%3E");
-  --edge:drop-shadow(0 3px 7px rgba(138,106,47,.16));
-  background:var(--stroke) center/100% 100% no-repeat,linear-gradient(160deg,#f8ebcd,#eeddb1);
-  color:var(--charcoal);font-family:var(--sans);
-  filter:var(--edge);
-  transition:background .18s,transform .18s}
-.cell+.cell{margin-left:calc(var(--hw)*-.25)}
-.cell:nth-child(even){transform:translateY(calc(var(--hw)*.433))}
-.cell:hover{background:var(--stroke) center/100% 100% no-repeat,linear-gradient(160deg,#fdf6e6,#e7d19c)}
-.cell:nth-child(even):hover{transform:translateY(calc(var(--hw)*.433)) scale(1.03)}
-.cell:nth-child(odd):hover{transform:scale(1.03)}
-/* Dark gold means "this one is open". Nothing wears it on arrival — all five
-   cells start in the light gold and the panels stay shut (Nat 2026-08-06: "they
-   should start out none deployed. Just light golden, not already selected.
-   That's what happens when you select one, it gets dark golden & drops down").
-   It hangs off aria-expanded rather than a class of its own, so the fill and
-   the panel are the same fact: press the open cell again, aria-expanded goes
-   back to false, and the cell returns to the light gold with its panel. */
-.cell[aria-expanded="true"]{background:linear-gradient(160deg,var(--gold),#a87f37);color:#fffdf5}
-.cell[aria-expanded="true"] .sub{color:rgba(255,253,245,.82)}
-.cell .lab{font-family:var(--serif);font-weight:700;font-size:.98rem;line-height:1.15}
-.cell .sub{font-size:.72rem;color:#7d6a4f;line-height:1.25;text-wrap:balance}
-.cell:focus-visible{outline:none;filter:var(--edge) drop-shadow(0 0 2px var(--gold)) drop-shadow(0 0 3px var(--gold))}
-
-/* ---------- the panel under it ---------- */
-/* With every panel shut, the zigzag of cells is the last thing in the section,
-   and the hexagons end on a ragged line — the dropped ones hang a half-cell
-   below the others. The section carries its own floor so that ragged edge has
-   air under it instead of the footer's hairline rule. It reads as generosity
-   under an open panel too. */
-#involved{padding-bottom:24px}
-.panels{max-width:640px;margin:6px auto 0}
-/* The panel reads as one centred block, agreeing with the hexagon buttons
-   sitting above it — the paragraph, the empty states and the gold call to
-   action all land on the same centre line. (Nat 2026-08-06, testing on her
-   phone: the words and the "See the swag" button were hard against the left
-   edge under centred buttons, so the whole block looked lopsided.)
-   The exceptions are listed a few rules down. */
-.pane{background:var(--paper);border:1px solid rgba(189,147,72,.24);border-radius:18px;
-  padding:26px 24px;text-align:center;box-shadow:0 14px 36px rgba(138,106,47,.09)}
-.pane[hidden]{display:none}
-/* text-wrap:pretty keeps a single word off the last line, which is the thing
-   that makes centred prose look accidental. */
-.pane p{margin:0 0 14px;font-size:.97rem;color:#5c5a54;line-height:1.65;text-wrap:pretty}
-.pane p:last-child{margin-bottom:0}
-/* What keeps its left edge, and why: a form's labels belong on the corner of
-   the box they name, typed text starts where a cursor starts, a quote hangs off
-   its gold rule, and a newsletter is long enough to actually read. Each of
-   those is a bordered box of its own, so it still holds the centre line as an
-   object while its words begin at the left. */
-.pane .f,.pane blockquote,.buzzlist{text-align:left}
-.pane input,.pane textarea{text-align:left}
-.pane blockquote{margin:0 0 14px;padding:0 0 0 18px;border-left:3px solid var(--goldlight);
-  font-family:var(--serif);font-style:italic;font-size:1.04rem;line-height:1.5;color:var(--deepgold)}
-.pane .cash{font-family:var(--serif);font-size:1.16rem;color:var(--charcoal);margin:0 0 14px}
-.pane .cash a{color:var(--deepgold);text-decoration:none;border-bottom:2px solid rgba(189,147,72,.45)}
-.pane .cash a:hover{border-color:var(--deepgold)}
-.pane .btn{margin-top:4px}
-.pane p.none{color:var(--label);font-style:italic;font-size:.9rem}
-/* Upcoming public events, pulled live from the members' app. */
-.evlist{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
-.evlist li{background:rgba(189,147,72,.07);border:1px solid rgba(189,147,72,.2);
-  border-radius:14px;padding:12px 16px}
-.evwhen{display:block;font-size:.76rem;font-weight:700;letter-spacing:.08em;
-  text-transform:uppercase;color:var(--deepgold);margin-bottom:3px}
-.evwhat{display:block;font-family:var(--serif);font-size:1.06rem;color:var(--charcoal)}
-.evwhere{display:block;font-size:.86rem;color:var(--label);margin-top:2px}
-.evnote{display:block;font-size:.9rem;line-height:1.5;color:var(--charcoal);margin-top:6px}
-.evlink{display:inline-block;font-size:.9rem;font-weight:700;color:var(--deepgold);
-  text-decoration:none;border-bottom:1px solid rgba(189,147,72,.5);margin-top:8px}
-.evlink:hover{border-color:var(--deepgold)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
-.f label{font-size:.8rem;font-weight:700;color:var(--charcoal);letter-spacing:.02em}
-.pane input,.pane textarea,.pane select{font-family:var(--sans);font-size:.97rem;color:var(--charcoal);background:#fff;
-  border:1px solid rgba(189,147,72,.42);border-radius:12px;padding:11px 14px;width:100%;min-height:46px}
-.pane textarea{resize:vertical;min-height:96px;line-height:1.55}
-.pane select{appearance:none;-webkit-appearance:none;cursor:pointer;text-align:left;padding-right:40px;
-  background-image:linear-gradient(45deg,transparent 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,transparent 50%);
-  background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
-.pane input:focus,.pane textarea:focus,.pane select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(189,147,72,.16)}
-.f label .opt{font-weight:400;color:var(--label)}
-.f label .opt[hidden]{display:none}
-#contact.done .f,#contact.done .row2,#contact.done .btn{display:none}
-#contact.done .formnote{font-family:var(--serif);font-size:1.08rem;color:var(--deepgold)}
-.hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important}
-
-#subscribe input{flex:1 1 220px;border-radius:999px}
-#subscribe button,#contact button{border:0;cursor:pointer;font-family:var(--sans)}
-
-.formnote.good{color:#5a7d3a}
-footer p.alone{font-family:var(--serif);font-style:italic;font-size:1.02rem;color:var(--deepgold);
-  margin:0 auto 18px;max-width:34ch}
-
-@media (max-width:760px){
-  /* Two columns, and grid-auto-rows:1fr makes both rows the height of the
-     tallest cell, so the four cards read as one block rather than two pairs
-     that happen to sit above each other. */
-  .comb{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;padding-bottom:0;--hw:auto}
-  /* stacked cards on a phone: a real border does the job, so drop the hexagon artwork */
-  .cell{width:auto;height:auto;clip-path:none;border-radius:14px;padding:18px 14px!important;
-    --stroke:linear-gradient(transparent,transparent);
-    border:1px solid rgba(138,106,47,.42);filter:none;box-shadow:0 3px 8px rgba(138,106,47,.10)}
-  .cell:focus-visible{filter:none;box-shadow:0 0 0 3px var(--gold)}
-  .cell+.cell{margin-left:0}
-  .cell:nth-child(even),.cell:nth-child(even):hover,.cell:nth-child(odd):hover{transform:none}
-  /* Five cells: two rows of two plus one odd cell left over, so the last one
-     stretches across the bottom rather than sitting alone in a half-empty row. */
-  .cell:last-child{grid-column:1/-1}
-  .row2{grid-template-columns:1fr}
+/* ---------- layout shell & alternating sunlit bands ---------- */
+.wrap{max-width:1060px;margin:0 auto;padding-left:28px;padding-right:28px}
+.band{position:relative;padding:64px 0;scroll-margin-top:68px}
+#legacy-h,#tech-h{scroll-margin-top:110px}
+.band-ivory{
+  background:rgba(255,253,245,.92);
+  border-top:1px solid rgba(189,147,72,.24);
+  border-bottom:1px solid rgba(189,147,72,.24);
+}
+.band-honey{
+  background:linear-gradient(180deg, rgba(244,232,202,.94) 0%, rgba(238,223,187,.96) 100%);
+  border-bottom:1px solid rgba(189,147,72,.28);
+}
+.band-cream{
+  background:rgba(246,244,229,.84);
+}
+.band-footer{
+  background:linear-gradient(180deg, #efe2c6 0%, #e9d9b6 100%);
+  border-top:1px solid rgba(189,147,72,.38);
 }
 
+/* ---------- sticky header ---------- */
+.topbar{
+  position:sticky;top:0;z-index:80;
+  display:flex;align-items:center;gap:14px;
+  padding:10px clamp(16px,3.2vw,34px);
+  background:rgba(255,253,245,.88);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(189,147,72,.26);
+}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none;min-height:44px}
+.brand .bs{width:34px;height:26px;flex:none;background:url(assets/bee-sm.webp) center/contain no-repeat}
+.brand b{font-family:var(--serif);font-weight:700;font-size:1.02rem;letter-spacing:.08em;color:var(--charcoal)}
+.nav{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.nav a{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 15px;border-radius:999px;
+  text-decoration:none;font-size:.88rem;font-weight:700;color:var(--label);
+  transition:color .16s,background .16s;
+}
+.nav a:hover{color:var(--charcoal);background:rgba(189,147,72,.14)}
+.login{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:9px 20px;border-radius:999px;
+  text-decoration:none;font-size:.86rem;font-weight:700;white-space:nowrap;
+  background:var(--gold);color:#231e16;
+  box-shadow:0 4px 14px rgba(189,147,72,.24);
+  transition:transform .16s,box-shadow .16s,background .16s,color .16s;
+}
+.login:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(189,147,72,.36)}
+.login:active{transform:translateY(0) scale(.97);background:var(--deepgold);color:#fffdf5}
+.menubtn,.drawer{display:none}
+
+/* ---------- typography & buttons ---------- */
+h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margin:0}
+.eyebrow{
+  font-family:var(--sans);font-weight:700;font-size:.72rem;
+  letter-spacing:.22em;text-transform:uppercase;color:var(--deepgold);
+  margin:0 0 12px;
+}
+.sec-head{text-align:center;max-width:680px;margin:0 auto 38px}
+.sec-head h2{
+  font-size:clamp(1.65rem,3.4vw,2.35rem);line-height:1.18;
+  margin:0 auto 12px;text-wrap:balance;
+}
+.sec-head p.lead{
+  margin:0 auto;font-size:1.02rem;line-height:1.68;color:var(--body);text-wrap:pretty;
+}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:11px 22px;border-radius:999px;border:0;
+  text-decoration:none;font-family:var(--sans);font-weight:700;font-size:.94rem;
+  cursor:pointer;white-space:nowrap;
+  transition:transform .16s,box-shadow .16s,background .16s,border-color .16s,color .16s;
+}
+.btn .action-arrow{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none;transition:transform .16s}
+.btn:hover .action-arrow{transform:translateX(3px)}
+.btn.solid{background:var(--gold);color:#231e16;box-shadow:0 6px 18px rgba(189,147,72,.26)}
+.btn.solid:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(189,147,72,.38)}
+.btn.solid:active{transform:scale(.98);background:var(--deepgold);color:#fffdf5}
+.btn.navy{background:var(--navy);color:#fffdf5;box-shadow:0 6px 18px rgba(1,31,70,.20)}
+.btn.navy:hover{transform:translateY(-1px);background:var(--navyhover);box-shadow:0 10px 24px rgba(1,31,70,.28)}
+.btn.navy:active{transform:scale(.98)}
+.btn.navy:focus-visible{outline-color:var(--signal)}
+.btn.outline{
+  background:var(--paper);color:var(--charcoal);
+  border:1.5px solid rgba(189,147,72,.58);
+  box-shadow:0 4px 14px rgba(138,106,47,.08);
+}
+.btn.outline:hover{transform:translateY(-1px);border-color:var(--deepgold);background:#fff}
+.btn:disabled{opacity:.6;cursor:wait;transform:none}
+
+/* ---------- hero ---------- */
+.hero{
+  text-align:center;
+  padding:52px 0 58px;
+}
+.seal-stage{
+  position:relative;
+  width:min(216px,46vw);
+  aspect-ratio:1;
+  margin:0 auto 22px;
+  display:grid;
+  place-items:center;
+}
+.seal-stage::before{
+  content:"";position:absolute;inset:-32px;border-radius:50%;
+  background:radial-gradient(circle, rgba(255,253,245,.92) 34%, rgba(222,193,129,.16) 60%, rgba(222,193,129,0) 76%);
+  z-index:-1;
+}
+.seal{
+  width:100%;height:100%;
+  background:url(assets/seal.webp) center/contain no-repeat;
+  filter:drop-shadow(0 12px 26px rgba(138,106,47,.18));
+}
+.acro{
+  font-family:var(--serif);font-weight:700;
+  font-size:clamp(2.2rem,5.2vw,3.35rem);
+  line-height:1;letter-spacing:.06em;margin:0 0 10px;color:var(--charcoal);
+}
+.hero .eyebrow{margin-bottom:18px;letter-spacing:.24em}
+.hero h1{
+  font-size:clamp(1.75rem,4vw,2.75rem);line-height:1.15;
+  margin:0 auto 16px;max-width:20ch;text-wrap:balance;
+}
+.hero h1 em{font-style:italic;color:var(--deepgold)}
+.hero-lead{
+  max-width:54ch;margin:0 auto 28px;
+  font-size:clamp(1rem,1.9vw,1.12rem);line-height:1.68;color:var(--body);text-wrap:pretty;
+}
+.hero-doors{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:12px;
+}
+.door-pill{
+  display:inline-flex;align-items:center;gap:9px;
+  min-height:46px;padding:10px 20px;border-radius:999px;
+  text-decoration:none;font-size:.92rem;font-weight:700;
+  transition:transform .16s,box-shadow .16s,background .16s;
+}
+.door-pill .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.door-pill.legacy{
+  background:linear-gradient(135deg, #fbf0d9, #f5e2bc);
+  border:1px solid rgba(189,147,72,.52);
+  color:#3c2d12;
+  box-shadow:0 6px 18px rgba(138,106,47,.10);
+}
+.door-pill.legacy .dot{background:var(--gold)}
+.door-pill.legacy:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(138,106,47,.18)}
+.door-pill.tech{
+  background:linear-gradient(135deg, #edf4fb, #dfecf8);
+  border:1px solid rgba(47,130,194,.42);
+  color:var(--navy);
+  box-shadow:0 6px 18px rgba(1,31,70,.08);
+}
+.door-pill.tech .dot{background:var(--navy)}
+.door-pill.tech:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(1,31,70,.16)}
+.door-pill.tech:focus-visible{outline-color:var(--signal)}
+
+/* ---------- two branches ---------- */
+.hive-options{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:24px;
+}
+.hive-option{
+  display:flex;flex-direction:column;text-align:left;
+  background:var(--paper);
+  border:1px solid rgba(189,147,72,.34);
+  border-radius:22px;
+  overflow:hidden;
+  box-shadow:0 16px 40px rgba(138,106,47,.09);
+  transition:transform .2s,box-shadow .2s;
+}
+.hive-option:hover{transform:translateY(-2px);box-shadow:0 22px 48px rgba(138,106,47,.13)}
+.hive-option.tech{
+  border-color:rgba(1,31,70,.22);
+  box-shadow:0 16px 40px rgba(1,31,70,.07);
+}
+.hive-option.tech:hover{box-shadow:0 22px 48px rgba(1,31,70,.12)}
+
+.branch-banner{
+  display:flex;align-items:center;gap:18px;
+  padding:22px 26px;
+  background:linear-gradient(135deg, #fbf0d9 0%, #f4e1ba 100%);
+  border-bottom:1px solid rgba(189,147,72,.28);
+}
+.hive-option.tech .branch-banner{
+  background:linear-gradient(135deg, var(--mist) 0%, var(--mistdeep) 100%);
+  border-bottom-color:rgba(47,130,194,.24);
+}
+.branch-seal{
+  width:78px;height:78px;flex:none;border-radius:50%;
+  object-fit:contain;
+  filter:drop-shadow(0 6px 14px rgba(49,49,48,.14));
+}
+.branch-titles{min-width:0}
+.branch-titles h3{
+  font-family:var(--serif);font-size:1.45rem;line-height:1.2;margin:0 0 8px;
+  color:var(--charcoal);
+}
+.hive-option.tech .branch-titles h3{color:var(--navy)}
+.branch-pills{display:flex;flex-wrap:wrap;gap:6px}
+.branch-pill{
+  display:inline-flex;align-items:center;
+  padding:3px 10px;border-radius:999px;
+  font-size:.73rem;font-weight:700;letter-spacing:.03em;
+  background:rgba(255,253,245,.82);
+  border:1px solid rgba(189,147,72,.38);
+  color:#5b441b;
+}
+.hive-option.tech .branch-pill{
+  background:rgba(255,255,255,.84);
+  border-color:rgba(47,130,194,.32);
+  color:var(--navy);
+}
+
+.branch-body{
+  display:flex;flex-direction:column;flex:1;
+  padding:24px 26px 26px;
+}
+.branch-lead{
+  font-size:1.01rem;line-height:1.58;font-weight:700;
+  color:var(--charcoal);margin:0 0 18px;
+}
+.hive-option.tech .branch-lead{color:#122947}
+.branch-list{
+  list-style:none;margin:0 0 24px;padding:0;flex:1;
+  display:flex;flex-direction:column;gap:12px;
+}
+.branch-list li{
+  position:relative;padding-left:22px;
+  font-size:.94rem;line-height:1.6;color:var(--body);
+}
+.branch-list li::before{
+  content:"";position:absolute;left:0;top:8px;
+  width:10px;height:10px;
+  background:var(--gold);
+  clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);
+}
+.hive-option.tech .branch-list li::before{background:var(--signal)}
+.branch-list strong{color:var(--charcoal)}
+
+/* inline branch interest form */
+.branch-interest{
+  margin-top:auto;
+  padding-top:18px;
+  border-top:1px solid rgba(189,147,72,.22);
+  text-align:left;
+}
+.hive-option.tech .branch-interest{border-top-color:rgba(47,130,194,.20)}
+.branch-interest [hidden]{display:none!important}
+.branch-interest label{
+  display:block;font-size:.82rem;font-weight:700;letter-spacing:.03em;
+  color:var(--label);margin-bottom:8px;
+}
+.hive-option.tech .branch-interest label{color:#2c4a70}
+.interest-row{
+  display:flex;gap:10px;align-items:stretch;
+}
+.branch-interest input{
+  flex:1 1 180px;min-width:0;min-height:46px;
+  padding:11px 16px;border-radius:999px;
+  border:1.5px solid rgba(189,147,72,.46);
+  background:#fff;color:var(--charcoal);
+  font:inherit;font-size:.96rem;
+  transition:border-color .16s,box-shadow .16s;
+}
+.branch-interest input:focus{
+  outline:none;border-color:var(--deepgold);
+  box-shadow:0 0 0 3px rgba(189,147,72,.18);
+}
+.hive-option.tech .branch-interest input{border-color:rgba(1,31,70,.28)}
+.hive-option.tech .branch-interest input:focus{
+  border-color:var(--signal);
+  box-shadow:0 0 0 3px rgba(47,130,194,.18);
+}
+.branch-interest button{flex:none}
+.branch-interest .interest-status{
+  margin:12px 0 0;font-size:.92rem;line-height:1.5;font-weight:700;color:var(--deepgold);
+}
+.hive-option.tech .branch-interest .interest-status{color:var(--navy)}
+.branch-interest .interest-status:empty{display:none}
+
+.interest-note{
+  text-align:center;font-size:.86rem;color:var(--label);margin:18px auto 0;
+}
+
+/* ---------- Last Day Libations spotlight ---------- */
+.libations{
+  position:relative;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:22px;
+  text-align:left;
+  margin-top:28px;
+  padding:26px 30px;
+  border-radius:20px;
+  background:linear-gradient(135deg, #fbf3e2 0%, #f5e5c6 100%);
+  border:1px solid rgba(189,147,72,.42);
+  box-shadow:inset 0 0 0 5px rgba(255,253,245,.55), 0 12px 30px rgba(138,106,47,.08);
+}
+.libations-mark{
+  width:52px;height:52px;border-radius:16px;
+  display:grid;place-items:center;flex:none;
+  background:var(--paper);
+  border:1px solid rgba(189,147,72,.38);
+  color:var(--deepgold);
+  box-shadow:0 6px 16px rgba(138,106,47,.10);
+}
+.libations-mark svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.libations .kicker{
+  display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--deepgold);margin:0 0 4px;
+}
+.libations h3{font-family:var(--serif);font-size:1.28rem;margin:0 0 6px;color:var(--charcoal)}
+.libations p{font-size:.94rem;line-height:1.6;color:var(--body);margin:0}
+
+/* ---------- H.I.V.E. editorial typography ---------- */
+.letters-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0;
+}
+.lt{
+  padding:8px 26px 8px;
+  border-left:1px solid rgba(138,106,47,.26);
+  text-align:left;
+}
+.lt:first-child{border-left:0;padding-left:0}
+.lt:last-child{padding-right:0}
+.lt-letter{
+  display:block;
+  font-family:var(--serif);font-weight:700;
+  font-size:clamp(3.1rem,5.2vw,4.3rem);
+  line-height:.9;
+  color:rgba(138,106,47,.34);
+  margin:0 0 10px;
+}
+.lt h3{
+  font-family:var(--serif);font-size:1.18rem;line-height:1.25;
+  color:var(--charcoal);margin:0 0 8px;
+}
+.lt p{margin:0;font-size:.94rem;line-height:1.65;color:var(--body)}
+
+/* ---------- The HIVE Ethos (daylight editorial parchment) ---------- */
+.ethos-card{
+  max-width:860px;margin:0 auto;
+  background:var(--paper);
+  border:1px solid rgba(189,147,72,.44);
+  border-radius:22px;
+  padding:clamp(22px,3.6vw,34px);
+  box-shadow:inset 0 0 0 6px var(--paper), inset 0 0 0 7px rgba(189,147,72,.26), 0 16px 40px rgba(138,106,47,.09);
+}
+.ethos-preview{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
+  margin-bottom:20px;
+}
+.ethos-chip{
+  display:inline-flex;align-items:center;
+  padding:7px 16px;border-radius:999px;
+  background:var(--parchment);
+  border:1px solid rgba(189,147,72,.32);
+  font-family:var(--serif);font-style:italic;font-size:.94rem;
+  color:var(--deepgold);
+}
+.ethosbox{text-align:left}
+.ethosbox summary{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  min-height:48px;padding:10px 22px;margin:0 auto;width:fit-content;
+  border-radius:999px;
+  background:linear-gradient(135deg, #fbf0d9, #f5e2bc);
+  border:1px solid rgba(189,147,72,.48);
+  color:var(--charcoal);font-family:var(--serif);font-weight:700;font-size:1.02rem;
+  cursor:pointer;list-style:none;
+  transition:transform .16s,box-shadow .16s,background .16s;
+}
+.ethosbox summary:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(138,106,47,.16)}
+.ethosbox summary::-webkit-details-marker{display:none}
+.ethos-chevron{
+  width:9px;height:9px;border-right:2px solid var(--deepgold);border-bottom:2px solid var(--deepgold);
+  transform:rotate(45deg) translateY(-2px);flex:none;transition:transform .18s;
+}
+.ethosbox[open] .ethos-chevron{transform:rotate(225deg) translateY(-1px)}
+.ethos-list{
+  margin-top:26px;padding-top:26px;
+  border-top:1px solid rgba(189,147,72,.28);
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px 28px;
+}
+.ethos-list.loading{display:block;text-align:center;color:var(--label);font-size:.95rem}
+.ethos-item{
+  padding:14px 16px;border-radius:14px;
+  background:var(--parchment);
+  border:1px solid rgba(189,147,72,.20);
+}
+.ethos-rule{
+  font-family:var(--serif);font-weight:700;font-size:1.02rem;
+  line-height:1.4;color:var(--charcoal);margin:0;
+}
+.ethos-detail{
+  font-size:.92rem;line-height:1.58;color:var(--body);margin:5px 0 0;
+}
+.ethos-stamp{
+  grid-column:1/-1;margin:0;text-align:center;
+  font-family:var(--serif);font-style:italic;font-size:.9rem;color:var(--deepgold);
+}
+.ethos-footnote{
+  grid-column:1/-1;margin:6px 0 0;padding-top:14px;
+  border-top:1px solid rgba(189,147,72,.22);
+  font-size:.82rem;line-height:1.6;color:var(--label);
+}
+.ethos-footnote::before{content:'* ';color:var(--gold);font-weight:700}
+
+/* ---------- Say hello 2-column split + community proof ---------- */
+.hello-split{
+  display:grid;
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+  gap:36px;
+  align-items:start;
+}
+.hello-intro{text-align:left}
+.hello-intro h2{
+  font-size:clamp(1.7rem,3.4vw,2.3rem);line-height:1.18;margin:0 0 12px;
+}
+.hello-intro p{
+  font-size:1rem;line-height:1.68;color:var(--body);margin:0 0 22px;max-width:42ch;
+}
+.community-frame{
+  margin:0;
+  background:var(--parchment);
+  border:1px solid rgba(189,147,72,.32);
+  border-radius:18px;
+  padding:10px;
+  box-shadow:0 12px 30px rgba(138,106,47,.10);
+}
+.community-frame img{
+  width:100%;height:auto;border-radius:12px;
+}
+.community-frame figcaption{
+  padding:10px 6px 2px;
+  font-size:.82rem;font-weight:700;letter-spacing:.03em;color:var(--label);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.community-frame figcaption span{color:var(--deepgold)}
+
+.hello-card{
+  padding:28px;text-align:left;
+  background:var(--parchment);
+  border:1px solid rgba(189,147,72,.32);
+  border-radius:20px;
+  box-shadow:0 14px 36px rgba(138,106,47,.08);
+}
+.hello-card label{
+  display:block;margin:0 0 15px;font-weight:700;font-size:.86rem;color:var(--charcoal);
+}
+.hello-card input,.hello-card select,.hello-card textarea{
+  display:block;width:100%;min-height:46px;margin-top:6px;
+  padding:10px 14px;border:1.5px solid rgba(189,147,72,.44);border-radius:12px;
+  background:#fff;color:var(--charcoal);font:inherit;font-weight:400;font-size:.97rem;
+  transition:border-color .16s,box-shadow .16s;
+}
+.hello-card select{
+  appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:38px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--deepgold) 50%),linear-gradient(135deg,var(--deepgold) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;
+  background-size:6px 6px,6px 6px;background-repeat:no-repeat;
+}
+.hello-card input:focus,.hello-card select:focus,.hello-card textarea:focus{
+  outline:none;border-color:var(--deepgold);
+  box-shadow:0 0 0 3px rgba(189,147,72,.18);
+}
+.hello-card textarea{min-height:112px;resize:vertical}
+.hello-card .hello-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hello-card .hello-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.hello-card .hello-status{min-height:1.4em;margin:12px 0 0;font-size:.92rem;font-weight:700;color:var(--deepgold)}
+.hello-card #hello-optional{font-weight:400;color:var(--label)}
+
 /* ---------- footer ---------- */
-footer{margin-top:60px;border-top:1px solid rgba(189,147,72,.24);padding:28px 0 36px;text-align:center}
-footer p{margin:0 0 9px;font-size:.86rem;color:var(--label);line-height:1.55}
-/* The quote right above already says HIVE, so the footer names the place and stops.
-   Nat, 2026-08-06: "ditch HIVE here, it's redundant." The 18px under the quote and
-   the 20px above the Saved You a Seat line are what hold the spacing now. */
-footer a{color:var(--deepgold);text-decoration:none;border-bottom:1px solid rgba(189,147,72,.4)}
-footer a:hover{border-color:var(--deepgold)}
-footer .cross{margin:20px auto 0;max-width:none;width:fit-content;white-space:nowrap;overflow-x:auto;padding:8px 26px;border-radius:999px;font-size:.8rem;
-  background:rgba(189,147,72,.08);border:1px solid rgba(189,147,72,.22);text-wrap:pretty}
-footer .cross b{font-family:var(--serif);color:var(--charcoal)}
-footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
+footer{padding:44px 0 48px;text-align:center}
+footer p.alone{
+  font-family:var(--serif);font-style:italic;font-size:1.12rem;line-height:1.55;
+  color:var(--deepgold);margin:0 auto 20px;max-width:34ch;
+}
+.footer-links{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 18px;
+}
+.studio-link{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 18px;border-radius:999px;
+  text-decoration:none;font-size:.86rem;font-weight:700;color:var(--charcoal);
+  background:rgba(255,253,245,.72);
+  border:1px solid rgba(189,147,72,.38);
+  transition:background .16s,border-color .16s;
+}
+.studio-link:hover{background:#fffdf5;border-color:var(--deepgold)}
+footer p.copy{margin:0;font-size:.82rem;color:var(--label)}
 
-.totop{position:fixed;z-index:70;right:16px;bottom:max(16px,env(safe-area-inset-bottom));
+/* ---------- back to top ---------- */
+.totop{
+  position:fixed;z-index:70;right:18px;bottom:max(18px,env(safe-area-inset-bottom));
   width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
-  color:var(--deepgold);background:rgba(255,253,245,.94);border:1px solid rgba(189,147,72,.45);
-  box-shadow:0 8px 24px rgba(138,106,47,.22);font-size:1.15rem;line-height:1;
-  opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .2s,transform .2s,background .2s,color .2s}
+  color:var(--deepgold);background:rgba(255,253,245,.95);
+  border:1.5px solid rgba(189,147,72,.48);
+  box-shadow:0 8px 24px rgba(138,106,47,.20);font-size:1.15rem;line-height:1;
+  opacity:0;pointer-events:none;transform:translateY(10px);
+  transition:opacity .2s,transform .2s,background .2s,color .2s;
+}
 .totop.show{opacity:1;pointer-events:auto;transform:translateY(0)}
-.totop:hover{background:var(--gold);color:#fffdf5}
+.totop:hover{background:var(--gold);color:#231e16}
 
+/* ---------- responsive ---------- */
+@media (max-width:920px){
+  .hive-options{grid-template-columns:1fr}
+  .libations{grid-template-columns:auto minmax(0,1fr);gap:16px}
+  .libations .btn{grid-column:1/-1;justify-self:start}
+  .letters-grid{grid-template-columns:1fr 1fr;gap:28px 26px}
+  .lt{border-left:0;padding:0}
+  .hello-split{grid-template-columns:1fr;gap:26px}
+}
 @media (max-width:820px){
   .nav{display:none}
-  .lgrid{grid-template-columns:1fr 1fr;gap:22px}
-  .menubtn{display:grid;place-items:center;position:relative;flex:none;width:42px;height:42px;padding:0;
-    color:var(--charcoal);background:var(--paper);border:1px solid rgba(189,147,72,.4);
-    border-radius:50%;cursor:pointer}
-  .menubtn span{position:absolute;width:18px;height:1.6px;background:currentColor;border-radius:2px;transition:transform .22s,opacity .18s}
+  .menubtn{
+    display:grid;place-items:center;position:relative;flex:none;
+    width:44px;height:44px;padding:0;
+    color:var(--charcoal);background:var(--paper);
+    border:1px solid rgba(189,147,72,.44);border-radius:50%;cursor:pointer;
+  }
+  .menubtn span{
+    position:absolute;width:18px;height:1.8px;background:currentColor;border-radius:2px;
+    transition:transform .22s,opacity .18s;
+  }
   .menubtn span:first-child{transform:translateY(-5.5px)}
   .menubtn span:last-child{transform:translateY(5.5px)}
   .menubtn[aria-expanded="true"] span:first-child{transform:rotate(45deg)}
   .menubtn[aria-expanded="true"] span:nth-child(2){opacity:0}
   .menubtn[aria-expanded="true"] span:last-child{transform:rotate(-45deg)}
   .brand{margin-right:auto}
-  .login{padding:8px 15px;font-size:.8rem}
-  .drawer{display:block;position:fixed;z-index:75;inset:0;visibility:hidden;background:rgba(49,49,48,0);
-    transition:background .22s,visibility 0s linear .22s}
+  .drawer{
+    display:block;position:fixed;z-index:75;inset:0;visibility:hidden;
+    background:rgba(49,49,48,0);transition:background .22s,visibility 0s linear .22s;
+  }
   .drawer.open{visibility:visible;background:rgba(49,49,48,.42);transition-delay:0s}
-  .drawerpanel{width:min(84vw,320px);height:100%;padding:max(80px,calc(env(safe-area-inset-top) + 74px)) 24px 30px;
-    background:linear-gradient(165deg,var(--paper),var(--parchment));border-right:1px solid rgba(189,147,72,.3);
-    box-shadow:16px 0 44px rgba(138,106,47,.22);transform:translateX(-102%);transition:transform .24s;overflow-y:auto}
+  .drawerpanel{
+    width:min(84vw,320px);height:100%;
+    padding:max(84px,calc(env(safe-area-inset-top) + 74px)) 24px 30px;
+    background:linear-gradient(165deg,var(--paper),var(--parchment));
+    border-right:1px solid rgba(189,147,72,.32);
+    box-shadow:16px 0 44px rgba(138,106,47,.22);
+    transform:translateX(-102%);transition:transform .24s;overflow-y:auto;
+  }
   .drawer.open .drawerpanel{transform:translateX(0)}
-  .drawerpanel p.t{margin:0 0 16px;font-family:var(--sans);font-weight:700;font-size:.66rem;
-    letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
-  .drawerpanel a{display:block;padding:14px 0;text-decoration:none;font-family:var(--serif);
-    font-size:1.1rem;color:var(--charcoal);border-bottom:1px solid rgba(189,147,72,.22)}
+  .drawerpanel p.t{
+    margin:0 0 16px;font-family:var(--sans);font-weight:700;font-size:.68rem;
+    letter-spacing:.22em;text-transform:uppercase;color:var(--deepgold);
+  }
+  .drawerpanel a{
+    display:flex;align-items:center;min-height:48px;padding:12px 0;
+    text-decoration:none;font-family:var(--serif);font-size:1.1rem;color:var(--charcoal);
+    border-bottom:1px solid rgba(189,147,72,.22);
+  }
   body.menu-open{overflow:hidden}
 }
-@media (max-width:620px){
+@media (max-width:640px){
   .wrap{padding-left:18px;padding-right:18px}
-  /* Phones: same words, less air. Every section should land inside a screen
-     rather than asking for a scroll to finish a thought (Nat 2026-08-01). */
-  .sec{padding-top:26px}
-  .sec h2{font-size:1.38rem;margin-bottom:7px}
-  .eyebrow{margin-bottom:8px;font-size:.64rem}
-  .letters{padding-top:26px}
-  .lgrid{gap:14px;padding:18px 16px}
-  .lt p.big{font-size:1.3rem;margin-bottom:4px}
-  .lt p{font-size:.82rem;line-height:1.45}
-  .trio.honeybox{padding:0 16px}
-  .trio li{padding:11px 0;font-size:.86rem;line-height:1.55}
-  .trio b{font-size:.95rem}
-  .comb{margin-top:16px;gap:8px}
-  .cell{padding:12px 10px!important}
-  .cell .lab{font-size:.86rem}
-  .cell .sub{font-size:.64rem}
-  .panels{margin-top:12px}
-  .pane{padding:18px 16px}
-  .pane p{font-size:.87rem;line-height:1.5;margin-bottom:9px}
-  .pane .f label{font-size:.75rem}
-  .pane input,.pane textarea{font-size:.9rem;padding:9px 12px}
-  .pane textarea{min-height:76px}
-  .buzzbody{font-size:.86rem;line-height:1.55}
-  .seal{width:min(150px,34vw);margin-bottom:14px}
-  .acro{font-size:1.9rem}
-  .hero{padding-bottom:6px}
-  .steps,.steps.three,.chapter,.doors{grid-template-columns:1fr}
-  .lgrid{grid-template-columns:1fr 1fr;gap:20px}
-  .hero{padding:34px 0 12px}
-  .sec,.origin,.join{padding-top:38px}
+  .band{padding:44px 0}
+  .hero{padding:36px 0 42px}
+  .seal-stage{width:min(164px,42vw);margin-bottom:16px}
+  .hero .eyebrow{font-size:.64rem;letter-spacing:.14em}
+  .branch-banner{padding:18px 18px;gap:14px}
+  .branch-seal{width:64px;height:64px}
+  .branch-body{padding:20px 18px 22px}
+  .interest-row{flex-direction:column}
+  .interest-row input{flex:0 0 auto;width:100%}
+  .interest-row button{width:100%}
+  .libations{grid-template-columns:1fr;padding:22px 20px;gap:14px}
+  .libations .btn{width:100%}
+  .letters-grid{grid-template-columns:1fr;gap:22px}
+  .ethos-list{grid-template-columns:1fr;gap:12px}
+  .hello-card{padding:20px}
+  .hello-card .hello-row{grid-template-columns:1fr;gap:0}
+  .login{padding:8px 15px;font-size:.82rem}
 }
-
-/* On a phone the email box takes the full width and the button drops onto its
-   own line — justify-content keeps that button under the middle of the box
-   rather than tucked into the left corner. */
-#subscribe{display:flex;flex-direction:row;flex-wrap:wrap;gap:10px;margin:0;align-items:center;
-  justify-content:center}
-#subscribe input{flex:1 1 220px;border-radius:999px}
-#subscribe button,#contact button{border:0;cursor:pointer;font-family:var(--sans)}
-.formnote{flex-basis:100%;margin:0 0 10px;font-size:.86rem;color:var(--label);min-height:1.2em}
-
-/* The Buzz — past newsletters, readable without signing up */
-.buzz{margin-top:22px;padding-top:18px;border-top:1px solid rgba(189,147,72,.28)}
-.buzzhead{font-family:var(--sans);font-weight:700;font-size:.7rem;letter-spacing:.2em;
-  text-transform:uppercase;color:var(--gold);margin:0 0 12px}
-/* Same shape as The Buzz inside the app — gold cap, serif title, a quiet meta
-   line, a chevron that turns. Nat, 2026-08-03: "can we make it look more like
-   this... not in color, but in style?" So the structure is borrowed and the
-   palette stays cream; the app's version of this list is on space-black.
-
-   Everything starts CLOSED. It used to open the newest one on load, and the
-   newest one is the longest — "starting that one really long one is really
-   overwhelming". A wall of text is a worse first impression than a tidy list. */
-.buzzlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.buzzlist details{background:var(--paper);border:1px solid rgba(189,147,72,.22);
-  border-top:3px solid var(--goldlight);border-radius:14px;padding:14px 18px;
-  transition:border-color .18s ease,box-shadow .18s ease}
-.buzzlist details:hover{border-color:rgba(189,147,72,.42)}
-.buzzlist details[open]{box-shadow:0 2px 14px rgba(189,147,72,.1)}
-.buzzlist summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;
-  gap:14px;align-items:flex-start}
-.buzzlist summary::-webkit-details-marker{display:none}
-.buzztitle{font-family:var(--serif);font-size:1.04rem;line-height:1.4;color:var(--charcoal);
-  display:block}
-.buzzmeta{font-family:var(--sans);font-size:.78rem;color:var(--label);display:block;margin-top:3px}
-/* The chevron points down when closed and up when open, like the app's. */
-.buzzchev{flex:none;width:15px;height:15px;margin-top:5px;border-right:2px solid var(--gold);
-  border-bottom:2px solid var(--gold);transform:rotate(45deg);transform-origin:center;
-  transition:transform .2s ease}
-.buzzlist details[open] .buzzchev{transform:rotate(-135deg)}
-.buzzlist details[open] summary{margin-bottom:12px}
-.buzzbody{font-size:.94rem;line-height:1.68;color:#5c5a54;margin:0;
-  padding-top:12px;border-top:1px solid rgba(189,147,72,.18)}
-.buzzbody h3{font-family:var(--serif);font-size:1.14rem;line-height:1.45;color:var(--charcoal);
-  margin:24px 0 8px}
-.buzzbody h3:first-child{margin-top:0}
-.buzzbody p{margin:0 0 12px}
-.buzzbody .buzzlabel{font-size:.78rem;line-height:1.45;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--deepgold);font-weight:700;margin:18px 0 7px}
-.buzzbody .buzzitem{display:flex;gap:9px;margin:0 0 7px;padding-left:3px}
-.buzzbody .buzzmarker{color:var(--deepgold);font-weight:700;flex:none}
-.buzzbody blockquote{margin:16px 0 4px;padding:2px 0 2px 14px;border-left:3px solid var(--goldlight);
-  font-family:var(--serif);font-style:italic;color:var(--charcoal)}
-.buzzbody .buzzby{font-size:.82rem;color:var(--label);padding-left:17px;margin-bottom:12px}
-.buzzbody a.buzzurl{color:var(--deepgold);overflow-wrap:anywhere}
-
-/* the bee comes along to the shop */
-.swagbtn .swagbee{width:26px;height:20px;flex:none;
-  background:url(assets/bee-sm.webp) center/contain no-repeat}
-/* the tie-dye proof that the swag is real (Nat's own mirror shot, added 2026-08-12) */
-.swagpic{display:block;width:min(300px,82%);margin:0 auto 16px;border-radius:14px;
-  box-shadow:0 12px 30px rgba(138,106,47,.16)}
-.pane blockquote cite{display:block;margin-top:8px;font-style:normal;font-size:.84rem;
-  color:var(--label);letter-spacing:.02em}
-.pane .tolink{color:var(--deepgold);border-bottom:1px solid rgba(189,147,72,.45);text-decoration:none}
-.formnote.good{color:#5a7d3a}
 </style>
 </head>
 <body>
@@ -478,10 +677,9 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
   <button class="menubtn" id="menubtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
   <a class="brand" href="#top"><span class="bs" role="img" aria-label="HIVE bee"></span><b>HIVE</b></a>
   <nav class="nav" aria-label="Main">
-    <a href="#letters">What HIVE means</a>
-    <a href="#creed">The Creed</a>
-    <a href="#meet">How we meet</a>
-    <a href="#involved">Get involved</a>
+    <a href="#hives">Find your HIVE</a>
+    <a href="#ethos">The Ethos</a>
+    <a href="#hello">Say hello</a>
   </nav>
   <a class="login" href="https://app.the-hive.app/login">Member sign in</a>
 </header>
@@ -489,245 +687,350 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
 <div class="drawer" id="drawer" aria-hidden="true">
   <nav class="drawerpanel" aria-label="Menu">
     <p class="t">HIVE</p>
-    <a href="#letters">What HIVE means</a>
-    <a href="#creed">The Creed</a>
-    <a href="#meet">How we meet</a>
-    <a href="#involved">Get involved</a>
-    <a href="https://app.the-hive.app/login">Member sign in &rarr;</a>
+    <a href="#hives">Find your HIVE</a>
+    <a href="#ethos">The Ethos</a>
+    <a href="#hello">Say hello</a>
+    <a href="https://app.the-hive.app/login">Member sign in</a>
   </nav>
 </div>
 
 <header class="hero wrap" id="top">
-  <div class="seal" role="img" aria-label="HIVE — human, insight, vision, execution"></div>
+  <div class="seal-stage">
+    <div class="seal" role="img" aria-label="HIVE — human, insight, vision, execution"></div>
+  </div>
   <p class="acro">H.I.V.E.</p>
+  <p class="eyebrow">Human &middot; Insight &middot; Vision &middot; Execution</p>
   <h1>Architects of <em>Collective Abundance</em></h1>
-  <p class="tag">Where brilliant minds don&rsquo;t just network&mdash;<em>they build.</em></p>
+  <p class="hero-lead">A collective sharing skills, time, connections and resources to help each other and our community.</p>
+  <div class="hero-doors">
+    <a class="door-pill legacy" href="#legacy-h"><span class="dot" aria-hidden="true"></span>Legacy HIVE</a>
+    <a class="door-pill tech" href="#tech-h"><span class="dot" aria-hidden="true"></span>Tech HIVE</a>
+  </div>
 </header>
 
-<section class="letters wrap" id="letters" aria-labelledby="letters-h">
-  <h2 id="letters-h" class="sr">What HIVE stands for</h2>
-  <div class="lgrid">
-    <div class="lt"><p class="big"><b>H</b>uman</p><p>Inspired by Isaac Asimov&rsquo;s Trap Door Spider Society, Natalie Walstead took the idea and modernised it for a faster world.</p></div>
-    <div class="lt"><p class="big"><b>I</b>nsight</p><p>A hurdle for you might be someone else&rsquo;s hobby. An insurmountable mountain for you might be somebody&rsquo;s Tuesday.</p></div>
-    <div class="lt"><p class="big"><b>V</b>ision</p><p>The first HIVE started in Las Vegas. There are more of them now, each with its own goal, schedule and cadence. One Creed holds them together.</p></div>
-    <div class="lt"><p class="big"><b>E</b>xecution</p><p>We meet to work out what to do, and then we actually do it. Join in person or virtually, and catch up in the app.</p></div>
-  </div>
-</section>
+<main>
 
-<section class="sec wrap" id="meet" aria-labelledby="meet-h">
-  <p class="eyebrow">How it works</p>
-  <h2 id="meet-h">Three parts to a HIVE</h2>
-  <ul class="trio honeybox">
-    <li><b>HIVE Meeting</b><span>We meet on whatever rhythm suits us &mdash; weekly for some,
-      monthly for others &mdash; and work on each other&rsquo;s HDs: high-definition wishes,
-      sharpened in a Humdinger session until somebody can grant them. In person, on a call, or
-      catch up after.</span></li>
-    <li><b>HIVE Help</b><span>Every HIVE picks something to give back to. A shelter donation,
-      trash grabbed on a walk, fifteen minutes of kindness &mdash; anything that leaves you,
-      someone else, or the world one percent better. No act is too tiny.</span></li>
-    <li><b>HIVE Hang</b><span>Time for each other beyond the work, because you can&rsquo;t pour
-      from an empty cup. A night out for one HIVE, a networking event for another. Each decides
-      its own.</span></li>
-  </ul>
-</section>
+<section class="band band-ivory" id="hives" aria-labelledby="hives-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">2027 Vintage</p>
+      <h2 id="hives-h">Two branches. Find your people.</h2>
+    </div>
 
-<section class="sec wrap" id="involved" aria-labelledby="inv-h">
-  <!-- The eyebrow welcomes and the heading says what to do, so the two lines
-       carry different weight. It used to be "Want to get involved?" over "Come
-       find us", which asked the question and answered it with the same words
-       the nav link already used (Nat 2026-08-06: "instead of 'come find us' it
-       should be 'get involved' or 'get connected'"). "The door's open" is the
-       line the Vision letter higher up the page already uses, and the heading
-       now matches the "Get involved" link that brings you here. -->
-  <p class="eyebrow">The door&rsquo;s open</p>
-  <h2 id="inv-h">Get involved</h2>
-
-  <!-- Five doors, all shut. These were marked up as a tablist until 2026-08-06,
-       when the cells stopped arriving pre-selected. A tablist promises a screen
-       reader that exactly one tab is always chosen and that the arrow keys walk
-       between them; with nothing chosen on arrival, and Tab being what has
-       always moved between these cells, that promise was false. They are what
-       they behave like: five buttons that each open a panel, each saying
-       whether its panel is open. Tab reaches all five, in the order they are
-       read, whether or not one is open — and pressing the open one shuts it,
-       which a tablist has no way to express. -->
-  <div class="comb" role="group" aria-label="Ways to get involved">
-    <button class="cell" type="button" id="t-message" aria-controls="p-message" aria-expanded="false">
-      <span class="lab">Message us</span><span class="sub">Say hello</span></button>
-    <button class="cell" type="button" id="t-news" aria-controls="p-news" aria-expanded="false">
-      <span class="lab">Newsletter</span><span class="sub">Once a month</span></button>
-    <button class="cell" type="button" id="t-events" aria-controls="p-events" aria-expanded="false">
-      <span class="lab">Upcoming Events</span><span class="sub">See what&rsquo;s coming up</span></button>
-    <button class="cell" type="button" id="t-origin" aria-controls="p-origin" aria-expanded="false">
-      <span class="lab">Backstory</span><span class="sub">Thanks, Asimov</span></button>
-    <button class="cell" type="button" id="t-swag" aria-controls="p-swag" aria-expanded="false">
-      <span class="lab">HIVE swag</span><span class="sub">Wear the bee</span></button>
-  </div>
-
-  <div class="panels">
-    <div class="pane" id="p-message" role="region" aria-labelledby="t-message" hidden>
-      <p>Something you wish HIVE had, a question, a hello, or a hand up to join one of the HIVEs.
-        This is the door for all of it.</p>
-      <form id="contact" novalidate>
-        <div class="row2">
-          <div class="f"><label for="cname">Name</label>
-            <input id="cname" name="name" type="text" autocomplete="name" required></div>
-          <div class="f"><label for="cmail">Email</label>
-            <input id="cmail" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+    <div class="hive-options">
+      <article class="hive-option" aria-labelledby="legacy-h">
+        <div class="branch-banner">
+          <img class="branch-seal" src="assets/legacy-hive-2027.png" width="156" height="156" alt="Legacy HIVE 2027 seal">
+          <div class="branch-titles">
+            <h3 id="legacy-h">Legacy HIVE</h3>
+            <div class="branch-pills">
+              <span class="branch-pill">Capped at 10</span>
+              <span class="branch-pill">2027 Vintage</span>
+              <span class="branch-pill">~4 hrs / mo</span>
+            </div>
+          </div>
         </div>
-        <div class="f"><label for="ctopic">How can we help?</label>
-          <select id="ctopic" name="topic">
-            <option value="wish">Wishlist: something I&rsquo;d love to see</option>
-            <option value="question">A question</option>
-            <option value="hello">Just saying hello</option>
-          </select></div>
-        <div class="f"><label for="cmsg">Message <span class="opt" id="copt">(optional)</span></label>
-          <textarea id="cmsg" name="message" rows="4"></textarea></div>
-        <!-- The bot trap. It used to be name="company", which was a mistake:
-             the field is hidden by being parked off-screen rather than removed,
-             so browsers still treat it as real — and "company" is one of the
-             names Chrome fills from a saved address profile. Anyone with
-             autofill on tripped their own trap and the form went silent on
-             them (Nat, 2026-08-03, first thing she tested). The name now means
-             nothing to any autofill heuristic. -->
-        <input class="hp" type="text" name="hive-jar" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="formnote" id="cnote" role="status" aria-live="polite"></p>
-        <button class="btn solid" type="submit">Send <i>&rarr;</i></button>
-      </form>
+        <div class="branch-body">
+          <p class="branch-lead">Our original HIVE is becoming Legacy HIVE: deeper connections, personal goals and helping each other get unstuck.</p>
+          <ul class="branch-list">
+            <li>Legacy HIVE is capped at 10 members: Nat, Lucas and up to eight others, with the same members throughout our 2027 vintage.</li>
+            <li>January sets our goals and structure. From February through November, our Queen Bee focus centres on one member each month.</li>
+            <li>About four hours a month: two for our meeting and two for helping each other or our community.</li>
+            <li><strong>HIVE Help</strong> continues beyond our circle: giving our time, skills and resources to support local causes, care for our neighborhoods and lend a hand where it can make a difference.</li>
+          </ul>
+          <form class="branch-interest" data-hive-interest="default" method="post" novalidate>
+            <label for="default-email">Interested in Legacy HIVE?</label>
+            <div class="interest-row">
+              <input id="default-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+              <button class="btn solid" type="submit">I&rsquo;m interested <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+            </div>
+            <p class="interest-status" role="status" aria-live="polite"></p>
+          </form>
+          <noscript><a class="btn outline" href="/api/interested?hive=default">Open the Legacy HIVE interest form</a></noscript>
+        </div>
+      </article>
+
+      <article class="hive-option tech" aria-labelledby="tech-h">
+        <div class="branch-banner">
+          <img class="branch-seal" src="assets/tech-hive-2027.png" width="156" height="156" alt="Tech HIVE 2027 seal">
+          <div class="branch-titles">
+            <h3 id="tech-h">Tech HIVE</h3>
+            <div class="branch-pills">
+              <span class="branch-pill">Open Builders</span>
+              <span class="branch-pill">Rolling</span>
+              <span class="branch-pill">App + Meetups</span>
+            </div>
+          </div>
+        </div>
+        <div class="branch-body">
+          <p class="branch-lead">Build, learn and test what we&rsquo;re making together.</p>
+          <ul class="branch-list">
+            <li>A community for curious people who build, experiment and learn with technology.</li>
+            <li>Share projects, explore how we use tech and help each other test ideas, with conversations continuing in the app between meetings.</li>
+            <li>Bring what you know, ask what you need and help someone else take their next step.</li>
+          </ul>
+          <form class="branch-interest" data-hive-interest="tech" method="post" novalidate>
+            <label for="tech-email">Interested in Tech HIVE?</label>
+            <div class="interest-row">
+              <input id="tech-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+              <button class="btn navy" type="submit">I&rsquo;m interested <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+            </div>
+            <p class="interest-status" role="status" aria-live="polite"></p>
+          </form>
+          <noscript><a class="btn outline" href="/api/interested?hive=tech">Open the Tech HIVE interest form</a></noscript>
+        </div>
+      </article>
     </div>
 
-    <div class="pane" id="p-news" role="region" aria-labelledby="t-news" hidden>
-      <p>Once a month: what we worked on and what got granted.</p>
-      <form id="subscribe" novalidate>
-        <label class="sr" for="email">Your email</label>
-        <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
-        <button class="btn solid" type="submit">Sign me up <i>&rarr;</i></button>
-        <p class="formnote" id="subnote" role="status" aria-live="polite"></p>
-      </form>
+    <p class="interest-note">These are expressions of interest, not automatic membership or an event RSVP.</p>
 
-      <!-- Read one before you commit to getting them. -->
-      <div class="buzz" id="buzz" hidden>
-        <p class="buzzhead">Have a read first</p>
-        <ul class="buzzlist" id="buzzlist"></ul>
+    <aside class="libations" aria-labelledby="libations-h">
+      <div class="libations-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg>
       </div>
-      <p class="none" id="buzznone" hidden></p>
-    </div>
-
-    <div class="pane" id="p-events" role="region" aria-labelledby="t-events" hidden>
-      <ul class="evlist" id="evlist" hidden></ul>
-      <p class="none" id="evnone"></p>
-    </div>
-
-    <div class="pane" id="p-origin" role="region" aria-labelledby="t-origin" hidden>
-      <p>The <strong>Trap Door Spiders</strong> were real: a New York dinner club that met one
-        Friday a month, a dozen of them, each host bringing a guest. Asimov was elected in 1970 and
-        turned them into the <strong>Black Widowers</strong> &mdash; stories where a guest arrives
-        with a problem he can&rsquo;t solve and leaves with an answer none of them had alone.</p>
-      <p>Natalie Walstead built on it: the same idea, a faster world, tools that keep it going
-        between meetings, and more than one kind of table.</p>
-    </div>
-
-    <div class="pane" id="p-swag" role="region" aria-labelledby="t-swag" hidden>
-      <img class="swagpic" src="assets/swag-tiedye.webp" width="675" height="900"
-        loading="lazy" alt="Nat in the mirror in the HIVE tie-dye hoodie, with matching tie-dye socks">
-      <p>Mugs, journals, canvas totes, shirts &mdash; we put the bee on all of it and made a batch
-        for everyone. It doesn&rsquo;t fund anything or mean anything. It&rsquo;s just cool. More designs
-        on the way.</p>
-      <a class="btn solid swagbtn" href="https://www.etsy.com/shop/TheNatEffect?section_id=50656212">
-        <span class="swagbee" role="img" aria-label="HIVE bee"></span>See the swag <i>&rarr;</i></a>
-    </div>
-
+      <div>
+        <span class="kicker">Also from our table</span>
+        <h3 id="libations-h">Last Day Libations</h3>
+        <p>Not a tech person or can&rsquo;t commit to a monthly meet-up, but still love connecting? Don&rsquo;t worry, my lil&rsquo; creatives, we have something for you too! Join us for cocktails, crafts and conversations about consciousness at Passion Vine. Our first gathering is planned for the end of January 2027. Tap the quill on the LDL site to add your name.</p>
       </div>
-</section>
-
-<section class="sec wrap" id="creed" aria-labelledby="creed-h">
-  <p class="eyebrow">Different HIVEs. One promise.</p>
-  <h2 id="creed-h">The HIVE Creed</h2>
-  <p class="creedintro">Every HIVE makes its own shape. One may gather around personal wishes,
-    another around ideas its members are building, and another around one shared goal. Each chooses
-    its own people, schedule and cadence. The Creed is what makes all of them HIVE.</p>
-  <div class="creedbox">
-    <h3>What every HIVE agrees to</h3>
-    <div class="creedtext loading" id="creedtext" aria-live="polite">Bringing the Creed in from the HIVE&hellip;</div>
+      <a class="btn outline" href="https://lastdaylibations.com/">Explore Last Day Libations <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </aside>
   </div>
 </section>
 
-<footer class="wrap">
-  <!-- Two lines, centred, with the break written in. Nat, 2026-08-06: "i think
-       those should be 2 lines, centered." A written-in break lands in the same
-       place on a phone and on a laptop; left to wrap on its own it went where
-       the screen width happened to put it, which on a wide one was nowhere at
-       all. The 34ch max-width above is wider than either line, so neither one
-       wraps again underneath it. -->
-  <p class="alone">&ldquo;Alone you&rsquo;re a bee.<br>Together, we&rsquo;re the H.I.V.E.&rdquo;</p>
-  <p>Las Vegas, Nevada</p>
-  <p class="cross"><b>Like what you see?</b> We build custom websites and software too —
-    get yours at <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>.</p>
-  <p class="copy">&copy; 2026 Saved You a Seat Studios. All rights reserved.</p>
+<section class="band band-honey" id="letters" aria-labelledby="letters-h">
+  <div class="wrap">
+    <h2 id="letters-h" class="sr">What HIVE stands for</h2>
+    <div class="letters-grid">
+      <div class="lt">
+        <span class="lt-letter" aria-hidden="true">H</span>
+        <h3>Human</h3>
+        <p>The person comes first. We make room for different minds, experiences and ways of seeing the world.</p>
+      </div>
+      <div class="lt">
+        <span class="lt-letter" aria-hidden="true">I</span>
+        <h3>Insight</h3>
+        <p>Different perspectives reveal possibilities we would miss on our own.</p>
+      </div>
+      <div class="lt">
+        <span class="lt-letter" aria-hidden="true">V</span>
+        <h3>Vision</h3>
+        <p>We turn our ideas and goals into shared plans for the year ahead. One Ethos guides how we show up for each other.</p>
+      </div>
+      <div class="lt">
+        <span class="lt-letter" aria-hidden="true">E</span>
+        <h3>Execution</h3>
+        <p>We meet to work out what to do, and then we actually do it. Join in person or virtually, and catch up in the app.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band band-cream" id="ethos" aria-labelledby="ethos-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Different HIVEs. One promise.</p>
+      <h2 id="ethos-h">The HIVE Ethos</h2>
+      <p class="lead">Legacy and Tech make different kinds of progress. Our Ethos is the shared promise about how we treat each other and work together.</p>
+    </div>
+
+    <div class="ethos-card">
+      <div class="ethos-preview" aria-hidden="true">
+        <span class="ethos-chip">Ask out loud.</span>
+        <span class="ethos-chip">Lead with love.</span>
+        <span class="ethos-chip">Campsite rules.</span>
+      </div>
+      <details class="ethosbox" id="ethos-details">
+        <summary>Read the full Ethos <span class="ethos-chevron" aria-hidden="true"></span></summary>
+        <div class="ethos-list loading" id="ethostext" aria-live="polite">Bringing the Ethos in from the HIVE&hellip;</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="band band-ivory" id="hello" aria-labelledby="hello-h">
+  <div class="wrap">
+    <div class="hello-split">
+      <div class="hello-intro">
+        <p class="eyebrow">The door&rsquo;s open</p>
+        <h2 id="hello-h">Say hello</h2>
+        <p>A wish you&rsquo;d love to see, a question about a HIVE, or just a quick hello &mdash; it goes straight to Nat.</p>
+        <figure class="community-frame">
+          <img src="assets/2026-09-nevada-spca-donation-day.jpg" width="1200" height="800" alt="HIVE Help donation drop-off at the Nevada SPCA with a dog wearing a bumblebee costume">
+          <figcaption><span>HIVE Help</span> Nevada SPCA Donation Day</figcaption>
+        </figure>
+      </div>
+
+      <form class="hello-card" id="hello-form" action="/api/hello" method="post">
+        <div class="hello-row">
+          <label>Name<input name="name" autocomplete="name" maxlength="200" required></label>
+          <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        </div>
+        <label>How can we help?
+          <select name="topic" required>
+            <option value="" selected disabled>Choose a reason</option>
+            <option value="wish">Wishlist: something I&rsquo;d love to see</option>
+            <option value="question">A question or site feedback</option>
+            <option value="hello">Just saying hello</option>
+          </select>
+        </label>
+        <label>Message <span id="hello-optional">(optional for hello)</span><textarea name="message" maxlength="5000" rows="4"></textarea></label>
+        <label class="hello-trap" aria-hidden="true">Leave this empty<input name="hive-jar" tabindex="-1" autocomplete="off"></label>
+        <button class="btn solid" type="submit">Send <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        <p class="hello-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="band-footer">
+  <div class="wrap">
+    <p class="alone">&ldquo;Alone you&rsquo;re a bee.<br>Together, we&rsquo;re the H.I.V.E.&rdquo;</p>
+    <nav class="footer-links" aria-label="Footer links">
+      <a class="studio-link" href="/privacy.html">Privacy</a>
+      <a class="studio-link" href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>
+    </nav>
+    <p class="copy">Las Vegas, Nevada &middot; &copy; 2026 Saved You a Seat Studios</p>
+  </div>
 </footer>
 
-<button class="totop" id="totop" type="button" aria-label="Back to top">&#8593;</button>
+<button class="totop" id="totop" type="button" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></button>
 
-<script src="assets/newsletter-reader.js"></script>
+<script src="assets/public-hives.js"></script>
+<script src="assets/interest-forms.js?v=body-post" defer></script>
 <script>
 (function () {
-  "use strict";
+  var form = document.getElementById('hello-form');
+  var topic = form.elements.topic, message = form.elements.message;
+  var status = form.querySelector('.hello-status'), button = form.querySelector('button[type="submit"]');
+  function updateMessage() {
+    message.required = topic.value === 'wish' || topic.value === 'question';
+    document.getElementById('hello-optional').hidden = message.required;
+  }
+  topic.addEventListener('change', updateMessage);
+  updateMessage();
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (button.disabled || !form.reportValidity()) return;
+    button.disabled = true;
+    status.textContent = 'Sending\u2026';
+    try {
+      var response = await fetch('/api/hello', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+      });
+      var result = await response.json().catch(function () { return {}; });
+      if (!response.ok || !result.ok) throw new Error('not sent');
+      form.reset(); updateMessage();
+      status.textContent = 'Thanks \u2014 your message was sent.';
+    } catch (_) {
+      status.textContent = 'That did not go through. Your message is still here; please try again.';
+    } finally { button.disabled = false; }
+  });
+})();
+
+(function () {
+  'use strict';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- one live Creed, from the one page Nat edits in the app ---------- */
-  var creedText = document.getElementById('creedtext');
+  /* ---------- one live Ethos, from the one page Nat edits in the app ---------- */
+  var ethosText = document.getElementById('ethostext');
+  var FALLBACK_ETHOS = [
+    '**Ask out loud.**',
+    "Say what you're working on, where you're stuck, and what you need.",
+    '**Always be curious.**',
+    'Ask questions before you offer advice.',
+    '**Help when you can.**',
+    "We know that'll change month to month, and that's ok.",
+    '**Say thank you more than feels necessary.**',
+    'We all like to be appreciated. Say it out loud.',
+    "**Don't take it personally.**",
+    'Feedback is about the work. And when somebody brings you bad news, thank them \u2014 they did the hard thing.',
+    "**What's said here stays here.**",
+    'Until the person who said it decides otherwise.',
+    '**Come as you are.**',
+    'Everyone belongs in this room.',
+    '**Lead with love.**',
+    'Start warm. It costs nothing and it changes the room.',
+    '**Credit the person.**',
+    'Their name travels with their idea.',
+    '**If something here makes you money, share the wealth.**',
+    'An idea, an introduction, a piece of work \u2014 if it started in a HIVE and it pays, the people it came from share in it.',
+    '**Campsite rules.**',
+    "Treat this app, and everyone on it, the way you would treat a campsite. Leave it better than you found it. If it's messy, tidy it. If it's loose, tighten it. If it's broken, fix it.",
+    '---',
+    "Some of this comes from *The Culture Code* by Daniel Coyle: saying where you're stuck, thanking people more than feels necessary, and welcoming whoever brings the bad news. Campsite rules are Nat's own, out of the Core Principles she runs everything else on."
+  ].join('\n');
+
   function unmark(line) {
     return line.replace(/^\*\*/, '').replace(/\*\*$/, '').replace(/^\*/, '').replace(/\*$/, '').replace(/\*/g, '');
   }
-  function addCreedLine(kind, text) {
-    var p = document.createElement('p');
-    p.className = kind;
-    p.textContent = text;
-    creedText.appendChild(p);
-  }
-  function renderCreed(content) {
+
+  function renderEthos(content) {
     var lines = content.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
-    creedText.textContent = '';
+    ethosText.textContent = '';
+    var currentCard = null;
     lines.forEach(function (line) {
-      /* These words belong to the board's conversation door, not its public copy. */
-      if (line === '---' || line.indexOf('This page is the creed.') === 0) return;
+      if (line === '---' || line.indexOf('This page is the creed.') === 0 || line.indexOf('This page is the ethos.') === 0) return;
       if (line.indexOf('Some of this comes from') === 0) {
-        addCreedLine('creedfootnote', unmark(line));
+        currentCard = null;
+        var fn = document.createElement('p');
+        fn.className = 'ethos-footnote';
+        fn.textContent = unmark(line);
+        ethosText.appendChild(fn);
       } else if (/^\*\*.*\*\*$/.test(line)) {
-        addCreedLine('creedrule', unmark(line));
+        currentCard = document.createElement('div');
+        currentCard.className = 'ethos-item';
+        var rule = document.createElement('p');
+        rule.className = 'ethos-rule';
+        rule.textContent = unmark(line);
+        currentCard.appendChild(rule);
+        ethosText.appendChild(currentCard);
       } else if (/^\*.*\*$/.test(line)) {
-        addCreedLine('creedstamp', unmark(line));
+        currentCard = null;
+        var stamp = document.createElement('p');
+        stamp.className = 'ethos-stamp';
+        stamp.textContent = unmark(line);
+        ethosText.appendChild(stamp);
       } else {
-        addCreedLine('creeddetail', unmark(line));
+        var detail = document.createElement('p');
+        detail.className = 'ethos-detail';
+        detail.textContent = unmark(line);
+        if (currentCard) currentCard.appendChild(detail);
+        else ethosText.appendChild(detail);
       }
     });
-    creedText.classList.remove('loading');
+    ethosText.classList.remove('loading');
   }
+
   fetch('/api/creed', { headers: { Accept: 'application/json' } })
-    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) throw new Error('status'); return r.json(); })
     .then(function (j) {
-      if (!j || !j.creed || !j.creed.content) throw new Error('no creed');
-      renderCreed(j.creed.content);
+      if (!j || !j.creed || !j.creed.content) throw new Error('no ethos');
+      renderEthos(j.creed.content);
     })
     .catch(function () {
-      creedText.textContent = 'The Creed is taking a breath. Please try again in a moment.';
+      renderEthos(FALLBACK_ETHOS);
     });
 
-  /* ---------- the warm air: a breathing comb, and pollen on the light ---------- */
+  /* ---------- the warm air: honeycomb + pollen + wandering bees ---------- */
   var combC = document.getElementById('comb'), polC = document.getElementById('pollen');
   var comb = combC.getContext('2d'), pol = polC.getContext('2d');
-  var W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2), motes = [];
+  var W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2), motes = [], bees = [];
+  var rafId = 0;
 
   function paintComb() {
     comb.setTransform(dpr, 0, 0, dpr, 0, 0);
     comb.clearRect(0, 0, W, H);
-    var R = 46, h = Math.sqrt(3) / 2 * R;            /* flat-top hexagon lattice */
+    var R = 46, h = Math.sqrt(3) / 2 * R;
     comb.lineWidth = 1;
     for (var row = 0, y = -h; y < H + h * 2; y += h, row++) {
       for (var x = (row % 2 ? R * 1.5 : 0) - R * 1.5; x < W + R * 3; x += R * 3) {
-        /* fade the lattice out toward the middle so it never fights the words */
         var d = Math.abs(x - W / 2) / (W / 2);
-        var a = 0.05 + 0.11 * Math.min(1, d * 1.15);
+        var a = 0.04 + 0.10 * Math.min(1, d * 1.15);
         comb.strokeStyle = 'rgba(189,147,72,' + a.toFixed(3) + ')';
         comb.beginPath();
         for (var i = 0; i < 6; i++) {
@@ -742,26 +1045,19 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
 
   function seed() {
     motes = [];
-    var n = W < 700 ? 26 : 54;
+    var n = W < 700 ? 24 : 48;
     for (var i = 0; i < n; i++) {
       motes.push({
         x: Math.random() * W, y: Math.random() * H,
-        r: 0.7 + Math.random() * 1.9,
-        vx: 0.05 + Math.random() * 0.2,               /* drifts on the light, sideways */
+        r: 0.7 + Math.random() * 1.8,
+        vx: 0.05 + Math.random() * 0.18,
         bob: Math.random() * Math.PI * 2,
-        bobV: 0.004 + Math.random() * 0.011,
+        bobV: 0.004 + Math.random() * 0.01,
         ph: Math.random() * Math.PI * 2,
-        sp: 0.005 + Math.random() * 0.013
+        sp: 0.005 + Math.random() * 0.012
       });
     }
   }
-
-  /* ---------- and a few bees, wandering through the pollen ----------
-     Nat asked for these because she loves the flurries, so they live in the
-     same canvas and obey the same reduced-motion switch. Deliberately few and
-     slightly transparent: a bee crossing a sentence should be something you
-     notice a second time, not something you have to read around. */
-  var bees = [];
 
   function seedBees() {
     bees = [];
@@ -770,14 +1066,14 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
       bees.push({
         x: Math.random() * W,
         y: 60 + Math.random() * Math.max(60, H - 120),
-        sp: 0.20 + Math.random() * 0.26,              /* how fast it means it */
+        sp: 0.20 + Math.random() * 0.24,
         dir: Math.random() * Math.PI * 2,
         turn: (Math.random() - 0.5) * 0.012,
-        wob: Math.random() * Math.PI * 2,             /* the bob of real flight */
-        wobV: 0.020 + Math.random() * 0.022,
-        s: 7.5 + Math.random() * 4.5,
+        wob: Math.random() * Math.PI * 2,
+        wobV: 0.020 + Math.random() * 0.02,
+        s: 7.5 + Math.random() * 4,
         wing: Math.random() * Math.PI * 2,
-        a: 0.46 + Math.random() * 0.26
+        a: 0.44 + Math.random() * 0.24
       });
     }
   }
@@ -786,13 +1082,10 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
     var s = b.s;
     c.save();
     c.translate(b.x, b.y);
-    /* Lean into the direction of travel, but only a little — a bee banking at
-       the true angle looks like it is falling. And never fly upside down. */
     c.rotate(Math.atan2(Math.sin(b.dir) * 0.45, Math.abs(Math.cos(b.dir))));
     if (Math.cos(b.dir) < 0) c.scale(-1, 1);
     c.globalAlpha = b.a;
 
-    /* wings first, so the body sits over them */
     var wf = 0.45 + 0.55 * Math.abs(Math.sin(b.wing));
     c.fillStyle = 'rgba(255,255,255,0.62)';
     c.beginPath();
@@ -803,7 +1096,6 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
     c.ellipse(-s * 0.32, -s * 0.30 * wf, s * 0.42, s * 0.21 * wf, -0.55, 0, Math.PI * 2);
     c.fill();
 
-    /* body, then the stripes clipped inside it so they follow the curve */
     c.beginPath();
     c.ellipse(0, 0, s * 0.74, s * 0.45, 0, 0, Math.PI * 2);
     c.fillStyle = '#e0b45a';
@@ -815,12 +1107,10 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
     c.fillRect(-s * 0.10, -s * 0.5, s * 0.20, s);
     c.restore();
 
-    /* head */
     c.fillStyle = 'rgba(52,40,20,0.92)';
     c.beginPath();
     c.arc(s * 0.66, 0, s * 0.27, 0, Math.PI * 2);
     c.fill();
-
     c.restore();
   }
 
@@ -834,34 +1124,31 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
     });
     pol.setTransform(dpr, 0, 0, dpr, 0, 0);
     paintComb(); seed(); seedBees();
+    if (reduce) drawFrame();
   }
 
-  function frame() {
-    if (!W || !H) { requestAnimationFrame(frame); return; }
+  function drawFrame() {
+    if (!W || !H) return;
     pol.clearRect(0, 0, W, H);
     for (var i = 0; i < motes.length; i++) {
       var p = motes[i];
       if (!reduce) {
         p.x += p.vx; p.bob += p.bobV; p.ph += p.sp;
-        p.y += Math.sin(p.bob) * 0.17;
+        p.y += Math.sin(p.bob) * 0.16;
         if (p.x > W + 14) { p.x = -14; p.y = Math.random() * H; }
       }
       var tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(p.ph));
       var rr = p.r * (1 + tw * 0.35);
       var g = pol.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr * 5);
-      g.addColorStop(0, 'rgba(189,147,72,' + (0.40 * tw).toFixed(3) + ')');
-      g.addColorStop(0.35, 'rgba(222,193,129,' + (0.16 * tw).toFixed(3) + ')');
+      g.addColorStop(0, 'rgba(189,147,72,' + (0.38 * tw).toFixed(3) + ')');
+      g.addColorStop(0.35, 'rgba(222,193,129,' + (0.15 * tw).toFixed(3) + ')');
       g.addColorStop(1, 'rgba(222,193,129,0)');
       pol.fillStyle = g;
       pol.beginPath(); pol.arc(p.x, p.y, rr * 5, 0, Math.PI * 2); pol.fill();
     }
-
-    /* the bees, over the pollen rather than under it */
     for (var b = 0; b < bees.length; b++) {
       var e = bees[b];
       if (!reduce) {
-        /* A slow random walk on the heading, clamped, so they meander instead
-           of either flying straight or spinning on the spot. */
         e.turn += (Math.random() - 0.5) * 0.007;
         if (e.turn > 0.026) e.turn = 0.026;
         if (e.turn < -0.026) e.turn = -0.026;
@@ -877,14 +1164,31 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
       drawBee(pol, e);
     }
     pol.globalAlpha = 1;
-
-    requestAnimationFrame(frame);
   }
+
+  function tick() {
+    if (document.hidden || reduce) { rafId = 0; return; }
+    drawFrame();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startAir() {
+    if (reduce) { drawFrame(); return; }
+    if (!rafId && !document.hidden) rafId = requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    } else {
+      startAir();
+    }
+  });
 
   size();
   var rt;
   addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(size, 180); });
-  requestAnimationFrame(frame);
+  startAir();
 
   /* ---------- menu + back to top ---------- */
   var btn = document.getElementById('menubtn'), drawer = document.getElementById('drawer'),
@@ -905,419 +1209,6 @@ footer .copy{margin-top:16px;font-size:.76rem;color:var(--softink)}
   toTop.addEventListener('click', function () {
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   });
-
-  /* ---------- the comb: four doors, press to open, press again to shut ----------
-     The page arrives with all four shut. One open at a time: opening a cell
-     shuts whichever was open, and pressing the open one shuts it too, landing
-     back in exactly the state the page arrived in (Nat 2026-08-06: "if you
-     click it once, it expands, then you click it again and it unpresses").
-
-     Until then, pressing the open cell did nothing on purpose, to protect the
-     half-written message in the contact form from a stray second tap. A shut
-     panel keeps its <input> and <textarea> nodes — `hidden` plus
-     `.pane[hidden]{display:none}` takes it off the screen and leaves it in the
-     page — so every word typed is still there when the panel comes back, by
-     either route. That has always been true of opening a different cell; it is
-     now true of shutting one directly as well.
-
-     `aria-expanded` is the single source of truth here: the dark gold fill is a
-     CSS rule hanging off it, so the fill leaves the moment the panel does. */
-  var cells = [].slice.call(document.querySelectorAll('.comb .cell[aria-controls]'));
-  function showPane(id){
-    cells.forEach(function(c){
-      c.setAttribute('aria-expanded', c.getAttribute('aria-controls') === id ? 'true' : 'false');
-    });
-    [].forEach.call(document.querySelectorAll('.pane'), function(p){
-      p.hidden = p.id !== id;
-    });
-  }
-  /* ---------- keeping the hexagons still ----------
-     Get involved is the last section on the page, so a panel that shuts takes
-     its height out of the very bottom. There is nothing underneath to give way,
-     so the browser drags the whole page's scroll position up to match — and the
-     hexagon slides down the screen, out from under the thumb that just pressed
-     it. Measured on a phone-sized screen with the tallest panel (Message us):
-     376px of slide, which is half a screen.
-
-     So the page is held tall enough to stand where we were standing: empty room
-     on the bottom of <body>, exactly as much as was lost. It is cream under a
-     footer that has no floor of its own, so it reads as room rather than as a
-     gap, and it is gone before anyone counts it — the moment a scroll makes it
-     stop holding anything up, it shrinks by that much. Trimming room that is
-     already below the bottom of the screen moves nothing on it. */
-  var roomPx = 0;
-  function roomTo(px){
-    roomPx = Math.max(0, Math.round(px));
-    document.body.style.paddingBottom = roomPx ? roomPx + 'px' : '';
-  }
-  /* How tall the page would be with none of that room held. */
-  function naturalHeight(){ return document.documentElement.scrollHeight - roomPx; }
-  function trimRoom(){
-    if(roomPx) roomTo(window.pageYOffset + window.innerHeight - naturalHeight());
-  }
-  addEventListener('scroll', trimRoom, { passive: true });
-  addEventListener('resize', trimRoom);
-
-  cells.forEach(function(c){
-    c.addEventListener('click', function(){
-      var id = c.getAttribute('aria-controls');
-      var closing = c.getAttribute('aria-expanded') === 'true';
-
-      /* Where we are standing, and where this hexagon sits on the screen. */
-      var wasY = window.pageYOffset;
-      var before = c.getBoundingClientRect().top;
-
-      showPane(closing ? null : id);
-
-      /* Hold the room, then put the screen back so the hexagon has not moved.
-         This runs on every press, not only on a shut: swapping a tall panel for
-         a short one loses height the same way.
-
-         behavior must be 'instant'. 'auto' means "whatever the stylesheet asks
-         for", and this stylesheet asks html for scroll-behavior:smooth — so
-         'auto' animates, the correction lands a few frames later, and the trim
-         on the next line reads a scroll position that has not moved yet and
-         takes the room straight back out. This is a correction, and a
-         correction that glides is a lurch. */
-      roomTo(wasY + window.innerHeight - naturalHeight());
-      var drift = c.getBoundingClientRect().top - before;
-      if (Math.abs(drift) > 0.5) window.scrollBy({ top: drift, left: 0, behavior: 'instant' });
-      trimRoom();
-    });
-  });
-
-  /* ---------- the one form: posts to api/hello ---------- */
-  var cform = document.getElementById('contact'), cnote = document.getElementById('cnote'),
-      copt = document.getElementById('copt'), NEEDS_MESSAGE = { wish: true, question: true };
-  function chint(){ copt.hidden = !!NEEDS_MESSAGE[cform.topic.value]; }
-  cform.topic.addEventListener('change', chint);
-  chint();
-  cform.addEventListener('submit', function(e){
-    e.preventDefault();
-    var d = new FormData(cform);
-    var name = (d.get('name')||'').toString().trim();
-    var mail = (d.get('email')||'').toString().trim();
-    var msg  = (d.get('message')||'').toString().trim();
-    var topic = (d.get('topic')||'').toString();
-    cnote.className = 'formnote';
-    if(!name){ cnote.textContent = 'Please add your name.'; cform.name.focus(); return; }
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ cnote.textContent = 'That email doesn\u2019t look right.'; cform.email.focus(); return; }
-    if(NEEDS_MESSAGE[topic] && !msg){ cnote.textContent = 'Please add a line so we know what you mean.'; cform.message.focus(); return; }
-    var cbtn = cform.querySelector('button'), clabel = cbtn.innerHTML;
-    cbtn.disabled = true; cbtn.textContent = 'Sending\u2026';
-    cnote.textContent = '';
-    fetch('/api/hello', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name:name, email:mail, topic:topic, message:msg, 'hive-jar':(d.get('hive-jar')||'').toString()})
-    }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
-      return {ok:r.ok && j.ok, body:j};
-    }); }).then(function(res){
-      cbtn.disabled = false; cbtn.innerHTML = clabel;
-      if(!res.ok){
-        var m = res.body && res.body.error;
-        if(!m || m === 'send_failed' || m === 'not_configured') m = 'That didn\u2019t go through. Please try again in a moment.';
-        cnote.textContent = m;
-        return;
-      }
-      cform.reset();
-      cform.classList.add('done');
-      cnote.className = 'formnote good';
-      cnote.textContent = 'Got it. I\u2019ll write back.';
-    }).catch(function(){
-      cbtn.disabled = false; cbtn.innerHTML = clabel;
-      cnote.textContent = 'That didn\u2019t go through. Please try again in a moment.';
-    });
-  });
-
-  /* newsletter — the list lives in the database now, rather than in an inbox */
-  var sub = document.getElementById('subscribe'), note = document.getElementById('subnote');
-  sub.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = document.getElementById('email').value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
-      note.className = 'formnote';
-      note.textContent = 'That email doesn’t look quite right — mind checking it?';
-      return;
-    }
-    note.className = 'formnote';
-    note.textContent = 'Signing you up…';
-    fetch('/api/subscribe', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: v })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; });
-    }).then(function (j) {
-      if (!j.subscribed) throw new Error(j.reason || 'failed');
-      sub.reset();
-      note.className = 'formnote good';
-      note.textContent = 'You’re on the list — the next one goes out at the start of the month.';
-    }).catch(function () {
-      note.className = 'formnote';
-      note.textContent = 'That didn’t save. Try again in a moment, or say hello on the message form.';
-    });
-  });
-
-  /* Month names. The Buzz dates its newsletters with these, so they stay live
-     whatever happens to the events block below. */
-  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
-  /* Upcoming public events, pulled live from the members' app via
-     /api/events. Dates arrive as plain YYYY-MM-DD and get split by hand,
-     because handing that string to new Date() reads it as UTC midnight and
-     shows the day before. */
-  var DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-
-  function asDate(s) {
-    var p = String(s || '').split('-');
-    if (p.length !== 3) return null;
-    var d = new Date(+p[0], +p[1] - 1, +p[2]);
-    return isNaN(d) ? null : d;
-  }
-  function clock(t) {
-    var p = String(t || '').split(':');
-    if (p.length < 2) return '';
-    var h = +p[0], m = p[1], ampm = h < 12 ? 'am' : 'pm';
-    h = h % 12; if (!h) h = 12;
-    return h + (m === '00' ? '' : ':' + m) + ampm;
-  }
-  function whenText(ev) {
-    var s = asDate(ev.date), e = asDate(ev.end);
-    if (!s) return '';
-    var head = MON[s.getMonth()] + ' ' + s.getDate();
-    if (e && e > s) return head + ' – ' + MON[e.getMonth()] + ' ' + e.getDate();
-    var t = clock(ev.time);
-    return DAY[s.getDay()] + ', ' + head + (t ? ' · ' + t : '');
-  }
-
-  var evList = document.getElementById('evlist'), evNone = document.getElementById('evnone');
-
-  function line(cls, text) {
-    var el = document.createElement('span');
-    el.className = cls;
-    el.textContent = text;
-    return el;
-  }
-
-  fetch('/api/events', { headers: { Accept: 'application/json' } })
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      var evs = (j && j.events) || [];
-      if (!evs.length) {
-        // An empty calendar is the most likely thing a stranger sees, so it is
-        // the line doing the most work on this panel. It used to just report
-        // the absence; now it invites (Nat 2026-08-03: "not a member of the
-        // HIVE but still want to jive with us?").
-        evNone.textContent = 'Not in a HIVE but still want to jive with us? Public HIVE outings '
-          + 'land here — check back later for fresh honey.';
-        return;
-      }
-      evs.forEach(function (ev) {
-        var li = document.createElement('li');
-        li.appendChild(line('evwhen', whenText(ev)));
-        li.appendChild(line('evwhat', ev.title || 'An event'));
-        // An event can be publicly visible and still keep its address to
-        // itself — the public_events view hands back a null location for a
-        // meeting that only invited members can attend (Nat 2026-08-06). Each
-        // line is added only when there is something to say, so a missing
-        // address leaves no lonely pin, no blank row and no gap: the card is
-        // simply one line shorter. The trim covers a location that is there in
-        // the database but is only spaces.
-        var where = (ev.location || '').trim();
-        if (where) li.appendChild(line('evwhere', '📍 ' + where));
-        var note = (ev.description || '').trim();
-        if (/^https:\/\/\S+$/.test(note)) {
-          var eventLink = document.createElement('a');
-          eventLink.className = 'evlink';
-          eventLink.href = note;
-          eventLink.textContent = /wedding/i.test(ev.title || '') ? 'Wedding website →' : 'Event details →';
-          li.appendChild(eventLink);
-        } else if (note) {
-          li.appendChild(line('evnote', note));
-        }
-        evList.appendChild(li);
-      });
-      evList.hidden = false;
-      evNone.hidden = true;
-    })
-    .catch(function () {
-      evNone.textContent = 'The calendar is having a moment — the newsletter has these too.';
-    });
-
-  /* The Buzz — past newsletters, so a stranger can read one before deciding
-     whether they want them arriving by email. */
-  var buzzWrap = document.getElementById('buzz'),
-      buzzList = document.getElementById('buzzlist'),
-      buzzNone = document.getElementById('buzznone');
-
-  function buzzDate(iso) {
-    var d = new Date(iso);
-    return isNaN(d) ? '' : MON[d.getMonth()] + ' ' + d.getFullYear();
-  }
-
-  /* Every HIVE, by slug, straight from the app's own records. A newsletter's
-     [[BUTTON:x]] marker resolves against this — so a HIVE created tomorrow
-     gets a working button with its own name and colour, and nobody edits this
-     file. `og` is accepted as an alias because the newsletters wrote it that
-     way long before anyone knew OG's real slug is `default`. */
-  var HIVES = {};
-  function hiveButton(token) {
-    var hive = HIVES[token] || (token === 'og' ? HIVES['default'] : null);
-    if (!hive) return null;
-    return {
-      hive: hive.slug,
-      colour: hive.colour,
-      label: "I'm interested in " + hive.name
-    };
-  }
-
-  fetch('/api/hives', { headers: { Accept: 'application/json' } })
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      ((j && j.hives) || []).forEach(function (h) { HIVES[h.slug] = h; });
-    })
-    .catch(function () { /* a marker renders as nothing rather than as a broken button */ })
-    .then(function () { return fetch('/api/newsletters', { headers: { Accept: 'application/json' } }); })
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      var list = (j && j.newsletters) || [];
-      if (!list.length) return;
-
-      list.forEach(function (n) {
-        var li = document.createElement('li');
-        var det = document.createElement('details');
-        // Deliberately no `open`. Every one starts shut so the section reads as
-        // a short list you choose from, not one enormous newsletter with some
-        // headings underneath it (Nat 2026-08-03).
-
-        var sum = document.createElement('summary');
-
-        var head = document.createElement('span');
-
-        var title = document.createElement('span');
-        title.className = 'buzztitle';
-        title.textContent = n.title || 'Newsletter';
-
-        // Date, and how big a thing they are opening. The length is the useful
-        // half: it is the difference between "I'll read that now" and being
-        // ambushed by two thousand words.
-        var meta = document.createElement('span');
-        meta.className = 'buzzmeta';
-        var words = (n.content || '').trim().split(/\s+/).filter(Boolean).length;
-        var minutes = Math.max(1, Math.round(words / 220));
-        meta.textContent = buzzDate(n.date) + (words ? ' · ' + minutes + ' min read' : '');
-
-        head.appendChild(title);
-        head.appendChild(meta);
-
-        var chev = document.createElement('span');
-        chev.className = 'buzzchev';
-        chev.setAttribute('aria-hidden', 'true');
-
-        sum.appendChild(head);
-        sum.appendChild(chev);
-
-        var body = document.createElement('div');
-        body.className = 'buzzbody';
-        /* A line reading [[BUTTON:tech]] is a join button, not prose — the
-           same marker the email and the app render. Text stays textContent
-           (never innerHTML); only the known markers become anchors. */
-        /* Which HIVEs exist is a question for the database, never a list in
-           this file. Nat, 2026-08-14: "don't reword it for three, just reword
-           it for multiple, that way we don't have to keep going and adding it
-           every time we make a change." HIVES is filled by /api/hives on load;
-           until it answers, a marker simply renders as nothing rather than as
-           a broken button. The marker may name a HIVE by slug — [[BUTTON:show]]
-           — or say [[BUTTON:og]], which is what the newsletters already wrote
-           before OG's real slug (`default`) was ever public. */
-        /* A line reading [[IMAGE:https://…|alt]] is a photograph, the same
-           marker the email and the app render (LETTER_IMAGE in the app's
-           newsletter screen). https only: this string is written by hand and
-           comes out the other side as an src. */
-        function appendInline(parent, value) {
-          String(value || '').split(/(\*\*[^*\n]+\*\*|https?:\/\/[^\s]+)/g).forEach(function (part) {
-            if (!part) return;
-            if (part.slice(0, 2) === '**' && part.slice(-2) === '**') {
-              var strong = document.createElement('strong');
-              strong.textContent = part.slice(2, -2);
-              parent.appendChild(strong);
-            } else if (/^https?:\/\/\S+$/.test(part)) {
-              var link = document.createElement('a');
-              link.className = 'buzzurl';
-              link.href = part;
-              link.textContent = part;
-              parent.appendChild(link);
-            } else {
-              parent.appendChild(document.createTextNode(part));
-            }
-          });
-        }
-
-        HiveNewsletter.readLetter(n.content || '').forEach(function (block) {
-          var piece = block.text || '';
-          var pic = /^\[\[IMAGE:(https:\/\/[^\]|\s]+)(?:\|([^\]]*))?\]\]$/.exec(piece.trim());
-          if (pic) {
-            var figure = document.createElement('span');
-            figure.style.cssText = 'display:block;text-align:center;padding:14px 0;';
-            var img = document.createElement('img');
-            img.src = pic[1];
-            img.alt = (pic[2] || '').trim();
-            img.loading = 'lazy';
-            img.style.cssText = 'max-width:100%;height:auto;border-radius:12px;display:inline-block;';
-            figure.appendChild(img);
-            body.appendChild(figure);
-            return;
-          }
-          var m = /^\[\[BUTTON:([a-z0-9-]+)\]\]$/.exec(piece.trim());
-          var btn = m && hiveButton(m[1]);
-          if (btn) {
-            var wrap = document.createElement('span');
-            wrap.style.cssText = 'display:block;text-align:center;padding:14px 0 6px;';
-            var a = document.createElement('a');
-            a.href = '/api/interested?hive=' + encodeURIComponent(btn.hive);
-            a.textContent = btn.label + ' \u2192';
-            a.style.cssText = 'display:inline-block;background:' + btn.colour +
-              ';color:#fffdf5;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 24px;';
-            wrap.appendChild(a);
-            body.appendChild(wrap);
-          } else if (piece) {
-            var element;
-            if (block.kind === 'heading') element = document.createElement('h3');
-            else if (block.kind === 'quote') element = document.createElement('blockquote');
-            else element = document.createElement('p');
-
-            if (block.kind === 'label') element.className = 'buzzlabel';
-            if (block.kind === 'attribution') {
-              element.className = 'buzzby';
-              piece = '— ' + piece;
-            }
-            if (block.kind === 'bullet' || block.kind === 'numbered' || block.kind === 'dated') {
-              element.className = 'buzzitem';
-              var marker = document.createElement('span');
-              marker.className = 'buzzmarker';
-              marker.textContent = block.kind === 'bullet' ? '•'
-                : block.kind === 'numbered' ? block.marker + '.'
-                : block.when + ':';
-              element.appendChild(marker);
-              var itemText = document.createElement('span');
-              appendInline(itemText, piece);
-              element.appendChild(itemText);
-            } else {
-              appendInline(element, piece);
-            }
-            body.appendChild(element);
-          }
-        });
-
-        det.appendChild(sum);
-        det.appendChild(body);
-        li.appendChild(det);
-        buzzList.appendChild(li);
-      });
-
-      buzzWrap.hidden = false;
-    })
-    .catch(function () { /* the sign-up form still works on its own */ });
-
   addEventListener('scroll', function () {
     toTop.classList.toggle('show', (window.scrollY || document.documentElement.scrollTop) > 420);
   }, { passive: true });

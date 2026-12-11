@@ -361,7 +361,9 @@ function RootLayoutInner() {
   }, []);
   const routePlace = placeForRoute(pathname);
   const wholeHive =
-    routePlace === 'wide' ? true : routePlace === 'hive' ? false : wholeHiveChoice;
+    process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027'
+      ? false
+      : routePlace === 'wide' ? true : routePlace === 'hive' ? false : wholeHiveChoice;
   const topChrome = wholeHive ? HIVE_WIDE_HEADER : hiveAccent(community);
   const statusBarStyle = luminance(topChrome) < 0.45 ? 'light' : 'dark';
 

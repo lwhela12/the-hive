@@ -66,6 +66,9 @@ export function PathFooter() {
 
   const activeKey = activeKeyForPath(pathname);
   const page = [...NAV_DESTINATIONS, ADMIN_DESTINATION].find((d) => d.key === activeKey);
+  const pageLabel = page
+    ? (process.env.EXPO_PUBLIC_HIVE_VINTAGE === '2027' ? page.vintageLabel?.[2027] : undefined) ?? page.label
+    : null;
 
   /**
    * Every named step is a door, including one that matches the current route.
@@ -103,8 +106,8 @@ export function PathFooter() {
         { label: 'Newsletter', onPress: stepTo('/admin') },
         { label: 'Newsletter Draft' },
       ]
-    : page
-      ? [{ label: page.label, onPress: pagePress ?? stepTo(page.route) }]
+    : page && pageLabel
+      ? [{ label: pageLabel, onPress: pagePress ?? stepTo(page.route) }]
       : [];
 
   const items: Crumb[] = [
