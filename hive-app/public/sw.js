@@ -77,8 +77,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never touch cross-origin requests (Supabase, CDNs, etc.)
+  // Never touch cross-origin requests (Supabase, CDNs, etc.) or server API/SSO handoffs
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sso') return;
 
   // ── Static assets (content-hashed JS/CSS/fonts/images) ──────────────────
   // These URLs contain a hash so they never change — safe to cache forever.

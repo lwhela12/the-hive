@@ -51,7 +51,7 @@
       "destination": "/hoodie-studio/index.html"
     },
     {
-      "source": "/((?!_expo/|assets/|.*\\.[a-zA-Z0-9]+$).*)",
+      "source": "/((?!api/|_expo/|assets/|.*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
     }
   ]

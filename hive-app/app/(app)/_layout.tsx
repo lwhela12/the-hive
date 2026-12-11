@@ -13,6 +13,7 @@ import { PathTrailProvider } from '../../lib/hooks/usePathTrail';
 import { CelebrationOverlay } from '../../components/ui/CelebrationOverlay';
 import { HivePicker } from '../../components/hive/HivePicker';
 import { SideRail } from '../../components/navigation';
+import { StudioUmbrellaRail } from '../../components/navigation/StudioUmbrellaRail';
 import { getLastAppPathAsync, getLastAppTabName, saveLastAppPath } from '../../lib/navigationState';
 import { placeForRoute } from '../../lib/navigation';
 import { currentReturnTo } from '../../lib/authReturnTo';
@@ -314,6 +315,7 @@ export default function AppLayout() {
           fighting that would mean rebuilding navigation instead of re-dressing
           it (Nat 2026-08-03). */}
       <View style={{ flex: 1, flexDirection: 'row' }}>
+      <StudioUmbrellaRail />
       {!useImmersiveProfileGarden ? (
         <SideRail
           startBig={railStartsBig}

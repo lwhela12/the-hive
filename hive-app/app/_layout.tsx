@@ -74,7 +74,7 @@ type Arriving = 'space' | 'door' | 'hive';
 function headingTo(): Arriving {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return 'hive';
   const path = window.location.pathname;
-  if (path === '/login' || path === '/callback') return 'door';
+  if (path === '/login' || path === '/callback' || path === '/sso') return 'door';
   try {
     if (isWholeHiveSelected()) return 'space';
     if (hasConfirmedHive()) return 'hive';
@@ -400,7 +400,7 @@ function RootLayoutInner() {
   }, [fontError]);
   const fontsSettled = fontsLoaded || !!fontError || fontWaitOver;
 
-  const atTheDoor = pathname === '/login' || pathname === '/callback';
+  const atTheDoor = pathname === '/login' || pathname === '/callback' || pathname === '/sso';
 
   // -------------------------------------------------------------------------
   // The last one out turns the splash off.
@@ -971,6 +971,7 @@ function RootLayoutInner() {
                 A Stack.Screen naming a route that has no folder throws at
                 runtime, so the line went with it. */}
             <Stack.Screen name="join" />
+            <Stack.Screen name="sso" />
           </Stack>
         </ThemeProvider>
       </AuthContext.Provider>
