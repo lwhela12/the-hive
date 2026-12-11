@@ -318,9 +318,9 @@ try {
   assert.ok(techDash.includes('TECH HIVE'), 'Header must switch to TECH HIVE');
   assert.ok(!techDash.includes('Draft February Love Week kickoff note'), 'Legacy tasks must disappear in Tech HIVE');
   const hasTechNavy = await cdp.eval(`
-    return [...document.querySelectorAll('div')].some(el => getComputedStyle(el).backgroundColor === 'rgb(1, 31, 70)');
+    return [...document.querySelectorAll('div')].some(el => getComputedStyle(el).backgroundColor === 'rgb(34, 48, 66)');
   `);
-  assert.ok(hasTechNavy, 'Tech HIVE must wear Circuit Navy (#011F46) branding');
+  assert.ok(hasTechNavy, 'Tech HIVE must wear Deep Space Slate (#223042) branding');
   await cdp.screenshot('05-desktop-tech-dashboard');
 
   await cdp.clickText('Admin', { exact: true, last: true });

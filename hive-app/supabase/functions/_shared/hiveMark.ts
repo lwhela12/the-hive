@@ -85,14 +85,13 @@ const HIVE_MARKS: Record<string, HiveMark> = {
   // OG HIVE still carries `default` from before there was more than one HIVE.
   // Its seal is the cream-and-gold one.
   default: DEFAULT_MARK,
-  // Tech HIVE — the little robot, Circuit Navy (#011F46, brand guidelines
-  // September 2026), and the circuit-board seal.
+  // Tech HIVE — Deep Space Slate (#223042) & Brushed Steel (#586C82), 2027 Twin Crest palette.
   tech: {
     emoji: '🤖',
-    accent: '#011f46',
-    companion: '#2f82c2',
-    logo: `${LOGO_BASE}/tech-hive.png`,
-    logoFormal: `${LOGO_BASE}/tech-hive-formal.png`,
+    accent: '#223042',
+    companion: '#586c82',
+    logo: `${LOGO_BASE}/tech-hive-2027.png`,
+    logoFormal: `${LOGO_BASE}/tech-hive-2027-formal.png`,
   },
 };
 

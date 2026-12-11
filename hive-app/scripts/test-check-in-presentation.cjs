@@ -102,7 +102,7 @@ assert.ok(scopeBadge.includes('hiveTagMark(owner)'),'board and other HIVE labels
 assert.ok(reachPill.includes('hiveTagMark(owner)'),'wish labels use the shared tag-mark colour');
 const hiveBrand=fs.readFileSync('lib/hiveBrand.ts','utf8');
 assert.ok(hiveBrand.includes('hiveOnDark(slug)'),'small branch marks share the same Signal Blue and Curtain Violet used in the side rail');
-assert.ok(hiveBrand.includes("tech: { emoji: '🤖', accent: '#011f46', onDark: '#2f82c2' }"),'Tech small marks use the agreed Signal Blue hex');
+assert.ok(hiveBrand.includes("tech: { emoji: '🤖', accent: '#223042', onDark: '#586c82' }"),'Tech small marks use the agreed 2027 Brushed Steel hex');
 const pathFooter=fs.readFileSync('components/navigation/PathFooter.tsx','utf8');
 assert.ok(pathFooter.includes('hiveTagMark(community)'),'the permanent path footer uses the shared small-mark colour');
 const hiveHome=fs.readFileSync('app/(app)/hive.tsx','utf8');

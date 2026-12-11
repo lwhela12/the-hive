@@ -69,8 +69,8 @@ const HIVE_MARKS: Record<string, HiveMark> = {
   // branch whose DOMINANT half is the light one, so its mark on a rail is
   // Honey: the rail is deepened honey, and Ink on it is a hole.
   default: DEFAULT_MARK,
-  // Tech HIVE — the little robot. Circuit Navy over Signal Blue.
-  tech: { emoji: '🤖', accent: '#011f46', onDark: '#2f82c2' },
+  // Tech HIVE — Deep Space Slate (#223042) over Brushed Steel (#586C82), matching the 2027 Twin Crest Brand Guideline.
+  tech: { emoji: '🤖', accent: '#223042', onDark: '#586c82' },
 };
 
 /**

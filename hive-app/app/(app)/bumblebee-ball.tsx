@@ -75,9 +75,9 @@ const SLIDES: SlideKind[] = [
   { id: 'toast', group: 'Finale', label: `${13 + BALL_OG_AWARDS.length} · Final Toast & Photos`, kind: 'toast' },
 ];
 
-const GOLD = '#BD9348';
-const GOLD_DEEP = '#795817';
-const CREAM = '#F6F4E5';
+const GOLD = '#C99E49';
+const GOLD_DEEP = '#7B5418';
+const CREAM = '#FAF3E3';
 const PAPER = '#FFFDF7';
 const HONEY_WASH = '#FBF1D9';
 const INK = '#313130';

@@ -30,7 +30,7 @@ Legacy HIVE and Tech HIVE run from the **same 2027 codebase** (`hive-app/` built
   - Deep links carrying `?communityId=<id>` validate membership before rendering (`useVintageLinkedCommunity`, `VintageBoardsRoute`); unauthorized or revoked links fail closed without switching or leaking data.
 - **Distinct branding (no cross-bleed)**:
   - **Legacy HIVE**: Honey `#BD9348` / Ink `#313130` (warm daylight cream `#F6F4E5`).
-  - **Tech HIVE**: Circuit Navy `#011F46` / Signal Blue `#2F82C2`.
+  - **Tech HIVE**: Deep Space Slate `#223042` / Space-Gray Slate `#3E4A5A` / Brushed Steel `#586C82` + Antique Honey `#C99E49`.
   - No separate HIVE-Wide landing page in 2027; each planet renders its own `AppHeader` (`tone="hive"`) wearing its own colour and name, plus the shared `SideRail` listing only the member's active 2027 HIVEs.
 - **Shared boards with audience isolation**:
   - One `Boards` entry opens **HIVE Help**, **HIVE Approved**, and **Discussion**.

@@ -24,7 +24,7 @@ const STATUS_META: Record<
 > = {
   planned: { label: 'Planned', badgeBg: '#EFE9D9', badgeInk: '#5E4B27', stripe: '#BD9348' },
   open: { label: 'To do', badgeBg: '#F4EAD1', badgeInk: '#6C521A', stripe: '#BD9348' },
-  in_progress: { label: 'In progress', badgeBg: '#DCEBFA', badgeInk: '#0D4B7A', stripe: '#2F82C2' },
+  in_progress: { label: 'In progress', badgeBg: '#E4EBF2', badgeInk: '#223042', stripe: '#586C82' },
   waiting: { label: 'Waiting', badgeBg: '#F6E8CC', badgeInk: '#7A5415', stripe: '#C9963B' },
   blocked: { label: 'Blocked', badgeBg: '#F8DFDC', badgeInk: '#8A2D23', stripe: '#C25144' },
   done: { label: 'Done', badgeBg: '#DDEEE0', badgeInk: '#1F5E2B', stripe: '#3A8749' },
@@ -33,7 +33,7 @@ const STATUS_META: Record<
 const MEMBER_CHIP_TONES = [
   { bg: '#E6F4EA', border: '#9EC9AA', dot: '#2E7D45', ink: '#1E522E' },
   { bg: '#FDF0DF', border: '#E4BD89', dot: '#C47B2B', ink: '#7A4A12' },
-  { bg: '#E7F0FA', border: '#9CC0E4', dot: '#2F82C2', ink: '#124670' },
+  { bg: '#EDF1F5', border: '#B2C1D0', dot: '#586C82', ink: '#223042' },
   { bg: '#F2E9FA', border: '#C9AEE2', dot: '#7E54A8', ink: '#4F3070' },
   { bg: '#FBE9ED', border: '#E3AEB9', dot: '#BA4E66', ink: '#7B293C' },
 ];
@@ -63,8 +63,8 @@ export function TaskDashboard({ memberId, tasks, memberNames = {}, loadedAt, onR
   const isTech = community?.slug?.toLowerCase() === 'tech';
   const accent = hiveAccent(community);
   const palette = accentPalette(accent);
-  const activeBg = isTech ? '#011F46' : '#313130';
-  const activeBorder = isTech ? hiveOnDark('tech') : '#BD9348';
+  const activeBg = isTech ? '#223042' : '#2A221C';
+  const activeBorder = isTech ? hiveOnDark('tech') : '#C99E49';
   const activeText = '#FFFFFF';
   const wideBoard = width >= 960;
 
@@ -122,7 +122,7 @@ export function TaskDashboard({ memberId, tasks, memberNames = {}, loadedAt, onR
           borderWidth: 1,
           borderColor: '#E6DEC9',
           borderLeftWidth: 4,
-          borderLeftColor: isTech && task.status === 'open' ? '#2F82C2' : meta.stripe,
+          borderLeftColor: isTech && task.status === 'open' ? '#586C82' : meta.stripe,
           padding: 13,
           gap: 8,
           shadowColor: '#2B2418',
@@ -166,14 +166,14 @@ export function TaskDashboard({ memberId, tasks, memberNames = {}, loadedAt, onR
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 4,
-                backgroundColor: isTech ? '#EBF3FA' : '#FAF3E1',
+                backgroundColor: isTech ? '#EDF1F5' : '#FAF3E3',
                 borderRadius: 6,
                 paddingHorizontal: 8,
                 paddingVertical: 3,
               }}
             >
-              <Ionicons name="calendar-outline" size={12} color={isTech ? '#011F46' : '#7A5615'} />
-              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 11, color: isTech ? '#011F46' : '#7A5615' }}>
+              <Ionicons name="calendar-outline" size={12} color={isTech ? '#223042' : '#7B5418'} />
+              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 11, color: isTech ? '#223042' : '#7B5418' }}>
                 Due {formatDateMedium(task.dueDay)}
               </Text>
             </View>
@@ -473,7 +473,7 @@ export function TaskDashboard({ memberId, tasks, memberNames = {}, loadedAt, onR
               borderColor: selectedOwner === null ? activeBorder : '#DDD5C2',
             }}
           >
-            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12, color: selectedOwner === null ? (isTech ? '#011F46' : '#5E4210') : '#5B5346' }}>
+            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12, color: selectedOwner === null ? (isTech ? '#223042' : '#7B5418') : '#5B5346' }}>
               Everyone ({audienceTasks.length})
             </Text>
           </Pressable>

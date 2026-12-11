@@ -72,13 +72,13 @@ Deno.test('Tech recap buttons use the Tech HIVE brand pair', () => {
     ...meeting,
     hiveName: 'Tech HIVE',
     hiveSlug: 'tech',
-    hiveAccent: '#011f46',
+    hiveAccent: '#223042',
   }, 'https://app.example');
-  if (!html.includes('background:#011f46')) {
-    throw new Error('primary recap button is not Circuit Navy');
+  if (!html.includes('background:#223042')) {
+    throw new Error('primary recap button is not Deep Space Slate');
   }
-  if (!html.includes('background:#2f82c2')) {
-    throw new Error('secondary recap button is not Signal Blue');
+  if (!html.includes('background:#586c82')) {
+    throw new Error('secondary recap button is not Brushed Steel');
   }
 });
 

@@ -26,7 +26,7 @@ const COMMUNITIES = {
     id: TECH_ID,
     name: 'Tech HIVE',
     slug: 'tech',
-    accent_color: '#011F46',
+    accent_color: '#223042',
     honey_pot_enabled: true,
     max_share_scope: 'all_hives',
   },

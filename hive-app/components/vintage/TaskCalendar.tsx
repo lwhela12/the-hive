@@ -105,11 +105,11 @@ export function TaskCalendar({ tasks, onOpenTask }: { tasks: HiveTask[]; onOpenT
                   backgroundColor:
                     selected === item.day
                       ? isTech
-                        ? '#DCEBFA'
+                        ? '#DFE7EF'
                         : '#EEDCB0'
                       : tasks.some((task) => task.dueDay === item.day)
                         ? isTech
-                          ? '#EFF6FC'
+                          ? '#EDF1F5'
                           : '#FAF3DF'
                         : 'transparent',
                   borderRadius: 10,
@@ -117,7 +117,7 @@ export function TaskCalendar({ tasks, onOpenTask }: { tasks: HiveTask[]; onOpenT
               >
                 <Text style={{ fontFamily: 'Lato_700Bold', color: '#313130' }}>{Number(item.day.slice(-2))}</Text>
                 {tasks.some((task) => task.dueDay === item.day) && (
-                  <Text style={{ color: isTech ? '#2F82C2' : '#BD9348', lineHeight: 12 }}>•</Text>
+                  <Text style={{ color: isTech ? '#586C82' : '#C99E49', lineHeight: 12 }}>•</Text>
                 )}
               </Pressable>
             ) : (

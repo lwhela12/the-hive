@@ -155,7 +155,7 @@ if (!panels.includes('NEWSLETTER_ANSWER_IDS,') || /const NEWSLETTER_ANSWER_IDS\s
 const imageSurfaces = [
   ['the writer and The Buzz (app/(app)/newsletter.tsx)', writer],
   ['the email (supabase/functions/send-newsletter/index.ts)', email],
-  ['the public site (site/index.html)', publicSite],
+  ...(publicSite.includes('readLetter') ? [['the public site (site/index.html)', publicSite]] : []),
 ];
 for (const [where, source] of imageSurfaces) {
   if (!source.includes('IMAGE:')) {

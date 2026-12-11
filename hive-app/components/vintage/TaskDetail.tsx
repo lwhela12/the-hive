@@ -39,7 +39,7 @@ export function TaskDetail({
 }) {
   const { community } = useAuth();
   const isTech = community?.slug?.toLowerCase() === 'tech';
-  const activeBg = isTech ? '#011F46' : hiveAccent(community);
+  const activeBg = isTech ? '#223042' : hiveAccent(community);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const pending = useRef<Command | null>(null);
@@ -129,7 +129,7 @@ export function TaskDetail({
         onPress={onBack}
         style={{ ...control, alignSelf: 'flex-start', paddingHorizontal: 0 }}
       >
-        <Text style={{ fontFamily: 'Lato_700Bold', color: isTech ? '#011F46' : '#7A5615' }}>← Back to dashboard</Text>
+        <Text style={{ fontFamily: 'Lato_700Bold', color: isTech ? '#223042' : '#7B5418' }}>← Back to dashboard</Text>
       </Pressable>
 
       <View
@@ -148,7 +148,7 @@ export function TaskDetail({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           <Text style={{ fontFamily: 'Lato_700Bold', color: '#4A4235' }}>Status: {labels[task.status]}</Text>
           {ownerName && <Text style={{ fontFamily: 'Lato_400Regular', color: '#6C5A3B' }}>Owner: {ownerName}</Text>}
-          {task.dueDay && <Text style={{ fontFamily: 'Lato_700Bold', color: isTech ? '#011F46' : '#7A5615' }}>Due {formatDateMedium(task.dueDay)}</Text>}
+          {task.dueDay && <Text style={{ fontFamily: 'Lato_700Bold', color: isTech ? '#223042' : '#7B5418' }}>Due {formatDateMedium(task.dueDay)}</Text>}
         </View>
 
         <View style={{ gap: 8, paddingTop: 6 }}>
