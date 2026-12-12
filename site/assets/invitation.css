@@ -158,18 +158,18 @@ summary::-webkit-details-marker {display:none}
 }
 
 /* Inside the envelope */
-#letter {
+#letter,#wins-2026 {
   position:fixed; margin:auto; inset:0; border:1px solid var(--gold); padding:0;
   width:min(94vw,59rem,calc(100vw - 2 * var(--side))); max-width:none; max-height:calc(94dvh - var(--safe) - env(safe-area-inset-bottom));
   background:var(--parchment); color:var(--ink); overscroll-behavior:contain;
   box-shadow:0 10px 50px #0005;
 }
-#letter::backdrop {background:#131b28e8}
-html:has(#letter:modal) {overflow:hidden}
-#letter:not([open]):not(:target) {display:none}
-#letter:target:not([data-modal]) {display:block; position:relative; max-height:none; margin-block:var(--gutter)}
+dialog::backdrop {background:#131b28e8}
+html:has(dialog:modal) {overflow:hidden}
+dialog:not([open]):not(:target) {display:none}
+#letter:target:not([data-modal]),#wins-2026:target:not([data-modal]) {display:block; position:relative; max-height:none; margin-block:var(--gutter)}
 .correspondence {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
-#letter:modal .correspondence {max-height:inherit; overflow:auto; overscroll-behavior:contain}
+dialog:modal > div {max-height:inherit; overflow:auto; overscroll-behavior:contain}
 .frontispiece {position:relative; background:var(--slate)}
 .frontispiece img {position:absolute; width:100%; height:100%; object-fit:cover; object-position:50% 53%}
 .close-letter {
@@ -182,8 +182,34 @@ html:has(#letter:modal) {overflow:hidden}
 .letter-body h2 {font-size:clamp(1.65rem,3.1vw,2.4rem); margin-block:.4em .65em}
 .letter-body p:not(.eyebrow) {font-size:1.12rem; line-height:1.48; margin:1em 0; text-wrap:pretty}
 .letter-body p.valediction {font:italic 1.27rem/1.45 var(--serif); color:var(--honey)}
+.letter-actions {display:flex; align-items:center; flex-wrap:wrap; gap:.45rem 1.25rem}
+.insert-link {display:inline-flex; align-items:center; gap:.45em; min-height:46px; color:var(--honey); font-weight:700}
+.insert-link span {font-size:1.35em}
+
+/* The bee, close control and gold rule frame the scrollable second sheet. */
+#wins-2026 {padding:11px; outline:3px double var(--gold); outline-offset:-11px}
+#wins-2026:modal {display:flex; flex-direction:column; overflow:hidden}
+#wins-2026:modal .keepsake {max-height:none; min-height:0}
+.keepsake {padding:0 clamp(.85rem,4vw,2.9rem) clamp(1.3rem,2.6vw,2.2rem); scroll-padding-block:1rem}
+.keepsake header {text-align:center}
+.flourish {display:flex; flex:none; align-items:center; justify-content:center; gap:.9rem; margin:0 48px; min-height:3.45rem}
+.flourish::before,.flourish::after {content:""; width:min(6rem,14vw); height:1px; background:var(--gold)}
+.keepsake h2 {font-size:clamp(1.9rem,3.4vw,2.6rem); margin:.26em auto .5em}
+.wins {list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:2.25rem; counter-reset:win}
+.wins li {border-top:1px solid #c99e4999; counter-increment:win; position:relative; padding:.9rem 0 .9rem 2.55rem}
+.wins li::before {content:counter(win,decimal-leading-zero); position:absolute; left:0; top:1rem; font:italic 1.05rem/1.38 var(--serif); color:var(--honey)}
+.wins h3 {font-size:1.15rem; line-height:1.4; letter-spacing:-.025em; color:var(--honey); margin-bottom:.32em}
+.wins p {line-height:1.48; text-wrap:pretty}
+.keepsake .letter-actions {border-top:3px double var(--gold); padding-top:1.25rem; justify-content:center}
+@media (max-width:47rem) {
+  .wins {grid-template-columns:100%}
+  .wins li {padding-left:2rem}
+  .keepsake .eyebrow {font-size:.68rem; letter-spacing:.15em}
+  .keepsake header {padding-top:.45rem}
+  .keepsake .letter-actions {flex-direction:column}
+}
 @media (prefers-reduced-motion:no-preference) {
-  #letter:modal {animation:unfold .34s cubic-bezier(.2,.8,.25,1)}
+  dialog:modal {animation:unfold .34s cubic-bezier(.2,.8,.25,1)}
   @keyframes unfold {from {opacity:0; transform:translateY(20px) scale(.94) rotate(-1deg)}}
 }
 @container page (width < 61rem) {
@@ -288,6 +314,23 @@ form input[aria-invalid=true] {border-color:#a83816; background:#fff7f3}
 form [role=status]:not(:empty) {border-radius:.52rem; display:block; border-left:4px solid var(--accent,var(--honey)); background:var(--tint,var(--ivory)); padding:.8em 1em; margin-top:1rem; line-height:1.5; font-weight:700}
 .fallback {overflow-wrap:anywhere; padding-block:0 1rem}
 .terms {text-align:center; margin:1.65rem auto 0; color:#f6e5be; text-wrap:balance}
+.guide:not([data-view=both]) .terms {display:none}
+.interest-page {
+  background:var(--slate); min-height:100svh; display:grid; place-items:center;
+  padding:calc(var(--safe) + 1.5rem) calc(var(--side) + 1rem) calc(env(safe-area-inset-bottom) + 1.5rem);
+}
+.interest-page main {
+  width:min(100%,37rem); min-width:0; padding:clamp(1.25rem,5vw,2.6rem); text-align:center;
+  background:var(--parchment); outline:3px double var(--gold); outline-offset:-9px;
+}
+.interest-page img {margin-inline:auto}
+.interest-page h1 {font-size:clamp(1.65rem,4vw,2.2rem); margin:.6em 0}
+.interest-page form,.interest-page main > .btn {display:block; margin-top:1.25rem}
+.interest-page form[hidden] {display:none}
+.interest-page main > a:not(.btn) {display:inline-flex; align-items:center; min-height:46px; margin-top:.8rem; color:var(--honey)}
+.interest-page .interest-row {flex-direction:column}
+.interest-page .interest-row input {flex:auto}
+.interest-page .interest-row input[readonly] {background:var(--ivory); text-align:center}
 .guide[data-view=legacy],.guide[data-view=tech] {padding-top:clamp(1.5rem,3vw,3rem)}
 .guide:not([data-view=both]) .branches {grid-template-columns:minmax(0,1fr)}
 .commitment {margin-bottom:1.25rem; color:var(--accent); font-size:1rem; text-wrap:pretty}

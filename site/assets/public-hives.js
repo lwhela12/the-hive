@@ -5,8 +5,22 @@
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  root.HivePublic = api;
+  else root.HivePublic = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  // January 1 in Los Angeles, regardless of a visitor's (or server's) time zone.
+  const legacyCloseAt = Date.parse('2027-01-01T00:00:00-08:00');
+  const legacyClosedMessage = 'The 2027 Legacy HIVE interest list is closed. Tech HIVE welcomes interest year-round.';
+
+  function canonicalSlug(slug) {
+    return slug === 'og' || slug === 'legacy' ? 'default' : slug;
+  }
+
+  function interestClosed(slug, now = Date.now()) {
+    // A general newsletter signup would show in both Waiting folders.
+    // After rollover, ask for an explicit Tech choice instead of assuming one.
+    return (!slug || canonicalSlug(slug) === 'default') && now >= legacyCloseAt;
+  }
+
   function initialHives() {
     return {
       default: { slug: 'default', name: 'Legacy HIVE', colour: '#7b5418' },
@@ -21,13 +35,13 @@
   }
 
   function confirmationFor(slug) {
-    if (slug === 'default') return "Thanks! We received your interest in Legacy HIVE for 2027.";
-    if (slug === 'tech') return "Thanks! We received your interest in Tech HIVE.";
-    return "Thank you for your interest. Nat will be in touch.";
+    const branch = slug === 'default' ? '2027 Legacy HIVE' : labelFor(slug);
+    return 'You’re on the ' + branch + ' interest list. If Nat and Lucas invite you, they’ll email you at the address you shared.';
   }
 
   function buttonFor(token, hives) {
-    var slug = token === 'og' || token === 'legacy' ? 'default' : token;
+    var slug = canonicalSlug(token);
+    if (interestClosed(slug)) return null;
     var known = initialHives();
     var hive = hives && Object.prototype.hasOwnProperty.call(hives, slug) ? hives[slug] : null;
     if (!hive && Object.prototype.hasOwnProperty.call(known, slug)) hive = known[slug];
@@ -68,5 +82,6 @@
     }
   }
 
-  return { labelFor, initialHives, buttonFor, confirmationFor, newOperationId, requestJSON };
+  return { labelFor, initialHives, buttonFor, confirmationFor, canonicalSlug,
+    legacyCloseAt, legacyClosedMessage, interestClosed, newOperationId, requestJSON };
 });

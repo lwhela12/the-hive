@@ -9,6 +9,12 @@ This folder contains the public HIVE site. The static pages have no build step. 
 - `assets/interest-forms.js` and `assets/public-hives.js` submit interest to the existing endpoint. Legacy keeps its original `default` identifier. Tech uses `tech`. No member sessions or form drafts are stored by the page.
 - `assets/` also contains the 2027 branch seals and optimized WebP copies, locally served Libre Baskerville and Lato, the invitation artwork, and the existing donation day photo. `hive-gold-seal.jpg` is the public sharing image.
 
+## The 2027 invitation
+
+- **A seat at the table** answers "Why HIVE?" The wax seal opens the origin letter. A second sheet, `#wins-2026`, shows a selection of public results for the Bumblebee Ball. Both lead back to the two branches. The sheet uses the published February, March, May, August and September 2026 recaps. Never fetch a member's wish or a meeting transcript in the browser.
+- **Find your HIVE** answers "Which branch suits me?" The Tech examples are anonymous retellings of the October and November Google Meet discussions. Membership remains by invitation. Each branch has its own email field and keeps its own draft.
+- **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. The server enforces the Legacy deadline at the start of January 1, 2027 in Los Angeles. The cutoff only applies to new Legacy interest via the site and its newsletter links. Tech stays open. Existing requests and invitations are unaffected.
+
 Run `npm test` from this folder. Tests use synthetic data and offline service responses.
 
 ## Careful with DNS

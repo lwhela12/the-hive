@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
+const { loadHandler, createForms, before: lastOpen, after: closed } = require('../../site/tests/fixtures/interest.cjs');
 const { execFileSync, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { before, after, test } = require('node:test');
@@ -139,45 +139,34 @@ test('anonymous callers get void and cannot read or directly insert; owners can 
 });
 
 test('actual emitted forms → actual handler → SQL RPC → owner Waiting folders, offline', async () => {
-  const source = fs.readFileSync(path.join(root, 'site/api/interested.js'), 'utf8');
-  const handler = new vm.Script(source.replace('export default async function handler', 'async function handler') + '\nhandler;').runInNewContext({
-    process: { env: { SUPABASE_URL: 'https://offline.invalid', SUPABASE_ANON_KEY: 'offline-fixture' } },
-    fetch: async (url, options) => {
-      if (options.method !== 'POST') {
-        assert.match(url, /^https:\/\/offline\.invalid\/rest\/v1\/public_hives\?/);
-        return { ok: true, json: async () => [{ name: url.includes('eq.tech') ? 'Tech HIVE' : 'OG HIVE' }] };
-      }
-      assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
-      const p = JSON.parse(options.body);
-      try {
-        sql(`set role anon; select public.join_waitlist(${[p.p_email, p.p_name, null, p.p_interested_in, p.p_source].map(quote).join(', ')});`);
-        return { ok: true };
-      } catch { return { ok: false }; }
-    },
-  });
-  const request = async (method, query) => {
-    const res = { setHeader() {}, status() { return this; }, send(body) { this.body = body; }, json(body) { this.body = body; } };
-    await handler({ method, query }, res);
-    return res.body;
+  const time = { now: lastOpen };
+  const request = loadHandler(async (url, options) => {
+    assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
+    const p = JSON.parse(options.body);
+    sql(`set role anon; select public.join_waitlist(${[p.p_email, p.p_name, null, p.p_interested_in, p.p_source].map(quote).join(', ')});`);
+    return { ok: true };
+  }, time);
+  const send = async (url, options) => {
+    assert.equal(url, '/api/interested');
+    assert.equal(options.method, 'POST');
+    const result = await request('POST', {}, options.body);
+    return { ok: result.statusCode === 200, json: async () => result.body };
   };
-  for (const hive of ['default', 'tech']) {
-    const html = await request('GET', { hive });
-    let click;
-    const elements = { em: { value: 'sam-flow@example.invalid', style: {} }, out: {}, go: { style: {}, addEventListener(_, fn) { click = fn; } } };
-    new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]).runInNewContext({
-      document: { getElementById: (id) => elements[id] },
-      window: { location: { pathname: '/api/interested', search: `?hive=${hive}` } },
-      URLSearchParams,
-      fetch: async (url, options) => {
-        assert.equal(options.method, 'POST');
-        const target = new URL(url, 'https://offline.invalid');
-        return { json: async () => request('POST', Object.fromEntries(target.searchParams)) };
-      },
-    });
-    click();
-    await new Promise(setImmediate);
-    assert.match(elements.out.innerHTML, /You're on the list/);
-  }
+  const email = 'sam-flow@example.invalid';
+  const page = await request('GET', { hive: 'default' });
+  const [legacy] = createForms(send, page.body, time);
+  legacy.input.value = email;
+  await legacy.submit();
+  assert.match(legacy.status.textContent, /2027 Legacy HIVE interest list/);
+
+  time.now = closed;
+  const late = await request('POST', {}, { hive: 'default', email: 'late@example.invalid' });
+  assert.equal(late.statusCode, 410);
+  assert.equal(rows("email = 'late@example.invalid'").length, 0);
+  const [, tech] = createForms(send, undefined, time);
+  tech.input.value = email;
+  await tech.submit();
+  assert.match(tech.status.textContent, /Tech HIVE interest list/);
   const ownerData = JSON.parse(sql(`set role authenticated;
     set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
     select json_agg(w) from (select * from public.waitlist where status = 'new' and email = 'sam-flow@example.invalid') w;`));

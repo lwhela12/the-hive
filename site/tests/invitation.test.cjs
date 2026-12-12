@@ -4,8 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-const { webcrypto } = require('node:crypto');
+const { createForms } = require('./fixtures/interest.cjs');
 
 const base = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(base, file), 'utf8');
@@ -68,6 +67,26 @@ test('the seal opens the story with an accessible close link and a no-script fal
   assert.match(html, /Queen(?:&nbsp;| )Bee/);
 });
 
+test('the seal and Legacy share the same accessible 2026 wins sheet, including without scripts', () => {
+  const wins = html.match(/<dialog id="wins-2026" aria-labelledby="wins-title">([\s\S]+?)<\/dialog>/)[1];
+  assert.equal((html.match(/href="#wins-2026"/g) || []).length, 2);
+  assert.match(wins, /class="close-letter" href="#top" aria-label="Close 2026 wins"/);
+  assert.match(wins, /id="wins-title"/);
+  assert.equal((wins.match(/<li>/g) || []).length, 8);
+  assert.match(wins, /href="#letter"/);
+  assert.match(wins, /href="#hives"/);
+  assert.match(read('assets/invitation.css'), /#wins-2026:target:not\(\[data-modal\]\)/);
+  assert.doesNotMatch(html, /docs\.google\.com|drive\.google\.com|meet\.google\.com/);
+});
+
+test('both branches explain the invitation process before requesting an address', () => {
+  for (const hive of ['default','tech']) {
+    const terms = html.split('id="' + hive + '-terms">')[1].split('</p>')[0];
+    assert.match(terms, /Nat and Lucas review the list and send invitations by email/);
+    assert.match(terms, hive === 'default' ? /December 31, 2026 \(Pacific time\)/ : /any time of year/);
+  }
+});
+
 test('link previews and responsive stationery use the new assets at both sizes', () => {
   assert.doesNotMatch(html, /meadow|(?:legacy|tech)-(?:room|comb)/i);
   const share = 'https://the-hive.app/assets/hive-gold-seal.jpg';
@@ -85,44 +104,6 @@ test('link previews and responsive stationery use the new assets at both sizes',
     assert.ok(bytes > 0 && bytes < (file.includes('small') ? 100 : 350) * 1024);
   }
 });
-
-function fakeElement() {
-  const attributes = new Map();
-  const handlers = {};
-  return {
-    attributes, handlers, disabled: false, hidden: false, value: '',
-    addEventListener(type, handler) { handlers[type] = handler; },
-    getAttribute: key => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    removeAttribute: key => attributes.delete(key),
-    focus() { this.focused = true; }
-  };
-}
-
-function createForms(fetch) {
-  const all = ['default', 'tech'].map(key => {
-    const form = fakeElement();
-    const input = fakeElement(), button = fakeElement(), status = fakeElement(), label = fakeElement();
-    form.setAttribute('data-hive-interest', key);
-    form.querySelector = selector => ({
-      'input[type="email"]': input, 'button[type="submit"]': button, '[role="status"]': status, label
-    })[selector];
-    const submit = () => form.handlers.submit({ preventDefault() {} });
-    return { form, input, button, status, submit };
-  });
-  const context = vm.createContext({
-    crypto: { getRandomValues: bytes => webcrypto.getRandomValues(bytes) },
-    fetch, AbortController, setTimeout, clearTimeout,
-    document: {
-      querySelectorAll: () => all.map(item => item.form),
-      getElementById: () => fakeElement()
-    }
-  });
-  context.window = context;
-  vm.runInContext(read('assets/public-hives.js'), context);
-  vm.runInContext(read('assets/interest-forms.js'), context);
-  return all;
-}
 
 test('interest forms validate, reject double submits and retain separate retry IDs without making external requests', async () => {
   const posts = [];

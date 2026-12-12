@@ -1,11 +1,7 @@
-// Exercise the real GET response and its emitted click handler, entirely offline.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 const { test } = require('node:test');
+const { loadHandler, createForms, before, after } = require('./fixtures/interest.cjs');
 
-const source = fs.readFileSync(path.join(__dirname, '../api/interested.js'), 'utf8');
 const cases = [
   ['ordinary valid email', 'jane@example.com', true],
   ['s in local part', 'sam@example.com', true],
@@ -21,137 +17,175 @@ const cases = [
   ['empty email', '', false],
 ];
 
-function loadHandler(hive) {
-  const calls = [];
-  const handler = new vm.Script(source.replace("import { metric } from '@vercel/functions';", '').replace('export default async function handler', 'async function handler') + '\nhandler;')
-    .runInNewContext({
-      AbortSignal, metric: () => {},
-      process: { env: { SUPABASE_URL: 'https://offline.invalid', SUPABASE_ANON_KEY: 'offline-fixture' } },
-      fetch: async (url, options) => {
-        calls.push({ url, options });
-        if (options.method === 'POST') {
-          assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
-          return { ok: true };
-        }
-        assert.equal(url, `https://offline.invalid/rest/v1/public_hives?slug=eq.${hive}&select=name,accent_color`);
-        return { ok: true, json: async () => [{ name: hive === 'tech' ? 'Tech HIVE' : 'OG HIVE' }] };
-      },
-    });
-  return { handler, calls };
-}
-
-async function request(handler, method, query, body) {
-  const response = {
-    headers: {},
-    setHeader(name, value) { this.headers[name] = value; },
-    status(code) { this.statusCode = code; return this; },
-    send(body) { this.body = body; return this; },
-    json(body) { this.body = body; return this; },
+function offline(time = { now: before }) {
+  const writes = [];
+  const request = loadHandler(async (url, options) => {
+    assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
+    assert.equal(options.method, 'POST');
+    writes.push({ data: JSON.parse(options.body), operation: options.headers['X-Request-ID'] });
+    return { ok: true };
+  }, time);
+  const send = async (url, options) => {
+    assert.equal(url, '/api/interested');
+    const res = await request(options.method, {}, options.body);
+    return { ok: res.statusCode === 200, json: async () => res.body };
   };
-  await handler({ method, query, body }, response);
-  return response;
-}
-
-function runClient(html, hive, value, search = `?hive=${hive}&name=Offline`) {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 1, 'GET must emit one inline script');
-  let click;
-  const elements = {
-    go: { disabled: false, style: {}, addEventListener(event, fn) { assert.equal(event, 'click'); click = fn; } },
-    out: { textContent: '', innerHTML: '' },
-    em: { value, style: {} },
-  };
-  const submissions = [];
-  new vm.Script(scripts[0][1]).runInNewContext({
-    document: { getElementById(id) { assert.ok(elements[id]); return elements[id]; } },
-    window: { location: { pathname: '/api/interested', search } },
-    URLSearchParams,
-    fetch: async (url, options) => {
-      submissions.push({ url, options });
-      return { json: async () => ({ ok: true }) };
-    },
-  });
-  assert.equal(typeof click, 'function');
-  click();
-  return { elements, submissions };
+  return { request, writes, send };
 }
 
 for (const hive of ['default', 'tech']) {
-  test(`${hive}: emitted GET script validates email and preserves routing`, async (t) => {
-    const { handler, calls } = loadHandler(hive);
-    const response = await request(handler, 'GET', { hive });
-    assert.equal(response.statusCode, 200);
-    assert.equal(response.headers['Content-Type'], 'text/html; charset=utf-8');
-    assert.equal(response.headers['Cache-Control'], 'no-store');
-    assert.match(response.body, hive === 'tech' ? /Want in on Tech HIVE/ : /Want in on Legacy HIVE/);
-    assert.equal(calls.length, 1, 'GET only performs the offline label lookup');
-    for (const [label, value, valid] of cases) {
-      await t.test(label, async () => {
-        const { elements, submissions } = runClient(response.body, hive, value);
-        assert.equal(submissions.length, valid ? 1 : 0);
-        if (valid) {
-          const submitted = new URL(submissions[0].url, 'https://offline.invalid');
-          assert.equal(submitted.pathname, '/api/interested');
-          assert.equal(submitted.searchParams.get('hive'), hive);
-          assert.equal(submitted.searchParams.get('name'), 'Offline');
-          assert.equal(submitted.searchParams.get('email'), value.trim());
-          assert.equal(submissions[0].options.method, 'POST');
-          assert.equal(elements.go.disabled, true);
-          // Let the emitted script's mocked fetch/json promise chain finish.
-          await new Promise(setImmediate);
-          assert.match(elements.out.innerHTML, /You're on the list/);
-          assert.equal(elements.go.style.display, 'none');
-          assert.equal(elements.em.style.display, 'none');
-        } else {
-          assert.match(elements.out.textContent, /That email looks off/);
-          assert.equal(elements.go.disabled, false);
+  const label = hive === 'tech' ? 'Tech HIVE' : 'Legacy HIVE';
+  test(hive + ': newsletter GET asks for explicit consent and writes only on a valid submit', async t => {
+    const { request, writes, send } = offline();
+    const res = await request('GET', { hive, name: 'Offline' });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['Content-Type'], 'text/html; charset=utf-8');
+    assert.equal(res.headers['Cache-Control'], 'no-store');
+    assert.ok(res.body.includes(label));
+    assert.ok(res.body.includes('Membership is by invitation'));
+    assert.equal(writes.length, 0);
+    for (const [title, value, valid] of cases) {
+      await t.test(title, async () => {
+        const initial = writes.length;
+        const [entry] = createForms(send, res.body);
+        entry.input.value = value;
+        const sending = entry.submit();
+        assert.equal(entry.button.disabled, valid);
+        await sending;
+        assert.equal(writes.length - initial, valid ? 1 : 0);
+        if (!valid) {
+          assert.match(entry.status.textContent, /email looks off/);
+          assert.equal((await request('POST', { hive, email: value })).body.ok, false);
+          assert.equal(writes.length, initial);
+          return;
         }
+        assert.deepEqual(writes.at(-1).data, {
+          p_email: value.trim().toLowerCase(), p_name: 'Offline', p_interested_in: hive, p_source: 'newsletter'
+        });
+        assert.match(writes.at(-1).operation, /^[a-f0-9-]{36}$/i);
+        assert.equal(entry.input.hidden && entry.button.hidden, true);
+        assert.ok(entry.status.textContent.includes(label));
+        assert.match(entry.status.textContent, /If Nat and Lucas invite you/);
       });
     }
   });
 
-  test(`${hive}: server validation and confirmation route stay intact`, async () => {
-    const { handler, calls } = loadHandler(hive);
-    for (const [, email, valid] of cases) {
-      if (valid) continue;
-      const response = await request(handler, 'POST', { hive, email });
-      assert.equal(response.statusCode, 200);
-      assert.equal(response.body.ok, false);
-    }
-    assert.equal(calls.length, 0, 'invalid POSTs never reach the backend');
-    const confirmation = await request(handler, 'GET', { hive, email: 'sam@example.com' });
-    assert.match(confirmation.body, /class="who">sam@example.com/);
-    assert.doesNotMatch(confirmation.body, /id="em"/);
-    assert.equal(calls.length, 1, 'valid GET only looks up the label');
-    const search = `?hive=${hive}&email=sam%40example.com&name=Offline`;
-    const { elements, submissions } = runClient(confirmation.body, hive, undefined, search);
-    assert.equal(submissions[0].url, `/api/interested${search}`);
-    assert.equal(submissions[0].options.method, 'POST');
-    await new Promise(setImmediate);
-    assert.match(elements.out.innerHTML, /You're on the list/);
-    const response = await request(handler, 'POST', { hive, email: ' SAM@EXAMPLE.COM ', name: 'Offline' });
-    assert.equal(response.body.ok, true);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(JSON.parse(calls[1].options.body), {
+  test(hive + ': prefilled and already-open newsletter links still work', async () => {
+    const { request, writes, send } = offline();
+    const query = { hive, email: ' SAM@EXAMPLE.COM ', name: 'Offline' };
+    const res = await request('GET', query);
+    const [entry] = createForms(send, res.body);
+    assert.equal(writes.length, 0);
+    assert.equal(entry.input.value, 'sam@example.com');
+    assert.equal(entry.input.readOnly, true);
+    await entry.submit();
+    assert.equal((await request('POST', query)).body.ok, true);
+    assert.equal(writes.length, 2);
+    assert.deepEqual(writes[0].data, writes[1].data);
+    assert.deepEqual(writes[0].data, {
       p_email: 'sam@example.com', p_name: 'Offline', p_interested_in: hive, p_source: 'newsletter',
     });
   });
-}
 
-for (const hive of ['default', 'tech']) {
-  test(hive + ' homepage uses its JSON body and writes once', async () => {
-    const { handler, calls } = loadHandler(hive);
+  test(hive + ': homepage uses its JSON body and writes once', async () => {
+    const { request, writes } = offline();
     const body = { email: ' Member@Example.com ', hive, operationId: '00000000-0101-4000-8000-000000000001' };
-    const res = await request(handler, 'POST', {}, hive === 'tech' ? body : JSON.stringify(body));
+    const res = await request('POST', {}, hive === 'tech' ? body : JSON.stringify(body));
     assert.equal(res.body.ok, true);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].options.headers['X-Request-ID'], body.operationId);
-    assert.deepEqual(JSON.parse(calls[0].options.body), {
+    assert.equal(writes[0].operation, body.operationId);
+    assert.deepEqual(writes[0].data, {
       p_email: 'member@example.com', p_name: null, p_interested_in: hive, p_source: 'public-site',
     });
-    for (const bad of ['{', { ...body, hive: 'unrelated' }, { ...body, email: 'broken' }]) {
-      assert.equal((await request(handler, 'POST', {}, bad)).body.ok, false);
+    for (const bad of ['{', 'null', { ...body, hive: 'unrelated' }, { ...body, email: 'broken' }, { ...body, hive: ['default','tech'] }]) {
+      assert.equal((await request('POST', {}, bad)).body.ok, false);
     }
-    assert.equal(calls.length, 1);
+    assert.equal(writes.length, 1);
   });
 }
+
+test('Legacy closes at midnight Pacific on January 1 on both routes. Tech stays open.', async () => {
+  const time = { now: before };
+  const { request, writes } = offline(time);
+  const body = { hive: 'default', email: 'timely@example.invalid' };
+  assert.equal((await request('POST', {}, body)).body.ok, true);
+  time.now = after;
+  for (const hive of ['default', 'og', 'Legacy', ' DEFAULT ']) {
+    const query = { ...body, hive };
+    const page = await request('GET', query);
+    assert.match(page.body, /list is closed/);
+    assert.doesNotMatch(page.body, /<form|timely@/);
+    for (const res of [await request('POST', query), await request('POST', {}, query)]) {
+      assert.equal(res.statusCode, 410);
+      assert.equal(res.body.code, 'legacy_closed');
+      assert.equal(res.body.ok, false);
+    }
+  }
+  assert.equal(writes.length, 1);
+  const tech = { ...body, hive: 'tech' };
+  assert.match((await request('GET', tech)).body, /<form/);
+  assert.equal((await request('POST', {}, tech)).body.ok, true);
+  assert.equal((await request('POST', tech)).body.ok, true);
+  assert.deepEqual(writes.map(w => w.data.p_interested_in), ['default','tech','tech']);
+});
+
+test('an old newsletter without a branch cannot put someone in both Waiting folders after rollover', async () => {
+  const { request, writes } = offline({ now: after });
+  const general = { email: 'late@example.invalid' };
+  const page = await request('GET', general);
+  assert.match(page.body, /Explore Tech HIVE/);
+  assert.doesNotMatch(page.body, /<form|late@/);
+  assert.equal((await request('POST', general)).statusCode, 410);
+  assert.equal((await request('POST', {}, { ...general, source: 'newsletter', hive: '' })).statusCode, 410);
+  assert.equal(writes.length, 0);
+});
+
+test('a sleeping page, Back and an open tab retire only the Legacy form', async () => {
+  for (const event of ['pageshow','visibilitychange','timer']) {
+    const time = { now: before };
+    const { writes, send } = offline(time);
+    const forms = createForms(send, undefined, time);
+    const [legacy, tech] = forms;
+    assert.equal(legacy.button.hidden, false);
+    legacy.input.value = tech.input.value = 'member@example.invalid';
+    time.now = after;
+    forms.events[event]();
+    assert.equal(legacy.button.hidden, true);
+    assert.match(legacy.status.textContent, /list is closed/);
+    await legacy.submit();
+    assert.equal(tech.button.hidden, false);
+    await tech.submit();
+    assert.deepEqual(writes.map(w => w.data.p_interested_in), ['tech']);
+    assert.match(tech.status.textContent, /Tech HIVE interest list/);
+  }
+});
+
+test('when a visitor clock is behind, the server closes stale forms without prompting a retry', async () => {
+  const { writes, send } = offline({ now: after });
+  const [legacy] = createForms(send);
+  legacy.input.value = 'late@example.invalid';
+  await legacy.submit();
+  assert.match(legacy.status.textContent, /list is closed/);
+  assert.equal(legacy.button.hidden, true);
+  assert.equal(writes.length, 0);
+});
+
+test('a timely acknowledgement survives the deadline even if the response arrives later', async () => {
+  const time = { now: before };
+  const { send } = offline(time);
+  const forms = createForms(send, undefined, time);
+  forms[0].input.value = 'member@example.invalid';
+  const sending = forms[0].submit();
+  time.now = after;
+  forms.events.timer();
+  await sending;
+  forms.events.pageshow();
+  assert.match(forms[0].status.textContent, /If Nat and Lucas invite you/);
+});
+
+test('newsletter names and addresses remain escaped text', async () => {
+  const { request } = offline();
+  const page = await request('GET', { hive: 'default', name: '"><img onerror="alert(1)">', email: 'abc"@example.invalid' });
+  assert.ok(page.body.includes('&quot;&gt;&lt;img'));
+  assert.ok(page.body.includes('abc&quot;@example.invalid'));
+  assert.doesNotMatch(page.body, /<img onerror/);
+});

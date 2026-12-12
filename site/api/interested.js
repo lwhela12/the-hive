@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import interest from '../assets/public-hives.js';
 
 const PAGE = (title, body) => `<!doctype html>
 <html lang="en"><head>
@@ -8,45 +9,22 @@ const PAGE = (title, body) => `<!doctype html>
 <meta name="theme-color" content="#223042">
 <meta name="robots" content="noindex">
 <title>${title} — HIVE</title>
-<style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;
-    background:#223042;color:#313130;
-    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:24px}
-  .card{max-width:30rem;text-align:center;background:#fffdf5;
-    border:1px solid rgba(189,147,72,.28);border-radius:18px;padding:40px 32px;
-    box-shadow:0 16px 44px rgba(138,106,47,.10)}
-  h1{font-family:Georgia,serif;font-size:1.5rem;margin:0 0 12px}
-  p{line-height:1.65;color:#5c5a54;margin:0 0 8px}
-  a{color:#8a6a2f}
-  .who{font-weight:600;color:#313130}
-  button{margin-top:18px;border:0;border-radius:999px;background:#7b5418;
-    color:#fffdf5;font-size:1rem;font-weight:700;padding:13px 26px;cursor:pointer}
-  button:disabled{opacity:.6;cursor:default}
-</style>
-</head><body><div class="card">${body}</div></body></html>`;
+<link rel="stylesheet" href="/assets/invitation.css">
+</head><body class="interest-page"><main>
+  <img src="/assets/bee-sm.webp" width="48" height="36" alt="HIVE">
+  ${body}
+  <a href="/#hives">Explore both HIVEs</a>
+</main></body></html>`;
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/**
- * What this HIVE is actually called.
- *
- * This used to be `hive === 'tech' ? 'Tech HIVE' : 'HIVE'` — a ternary that
- * knew exactly one HIVE by name and called every other one "HIVE". Nat, on
- * rewriting the public site, 2026-08-14: *"don't reword it for three, just
- * reword it for multiple, that way we don't have to keep going and adding it
- * every time we make a change."*
- *
- * So it asks the database, which already knows every HIVE's display name and
- * colour. A HIVE created tomorrow works here the moment it exists, with
- * nobody editing this file. Falls back to plain "HIVE" if the lookup fails,
- * because a slow database should never stop somebody putting their hand up.
- */
+// Older newsletter links may name a different public branch.
 async function hiveLook(url, key, slug) {
-  const plain = { label: slug === 'default' ? 'Legacy HIVE' : slug === 'tech' ? 'Tech HIVE' : 'HIVE', colour: '#bd9348' };
-  if (!slug || !url || !key) return plain;
+  const plain = { label: interest.labelFor(slug) };
+  if (!slug || !url || !key || Object.hasOwn(interest.initialHives(), slug)) return plain;
   try {
     const r = await fetch(
-      `${url.replace(/\/$/, '')}/rest/v1/public_hives?slug=eq.${encodeURIComponent(slug)}&select=name,accent_color`,
+      `${url.replace(/\/$/, '')}/rest/v1/public_hives?slug=eq.${encodeURIComponent(slug)}&select=name&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(2500) }
     );
     if (!r.ok) {
@@ -56,7 +34,7 @@ async function hiveLook(url, key, slug) {
     const rows = await r.json();
     const row = Array.isArray(rows) ? rows[0] : null;
     if (!row?.name) return plain;
-    return { label: slug === 'default' ? 'Legacy HIVE' : String(row.name), colour: String(row.accent_color || plain.colour) };
+    return { label: String(row.name) };
   } catch {
     console.warn('[hive.interest]', { code: 'label_unavailable' });
     return plain;
@@ -92,123 +70,89 @@ export default async function handler(req, res) {
 }
 
 async function handleInterest(req, res, record) {
-  record(req.method === 'GET' ? 'form' : 'invalid');
-  // Homepage forms send JSON. Existing newsletter confirmations keep their query.
-  const siteForm = req.method === 'POST' && !!req.body &&
-    (typeof req.body === 'string' || Object.keys(req.body).length > 0);
-  let q = siteForm ? req.body : req.query || {};
+  const isGet = req.method === 'GET';
+  record(isGet ? 'form' : 'invalid');
+  // A newsletter already open in a browser might still POST its original query.
+  const hasBody = !isGet && req.body && Object.keys(req.body).length > 0;
+  let q = hasBody ? req.body : req.query || {};
   if (typeof q === 'string') {
     try { q = JSON.parse(q); } catch { return res.status(400).json({ ok: false }); }
   }
-  if (siteForm && (!['default', 'tech'].includes(q?.hive) || typeof q.email !== 'string')) {
+  if (!q || typeof q !== 'object' || Array.isArray(q) ||
+      (q.hive != null && typeof q.hive !== 'string') ||
+      (hasBody && typeof q.email !== 'string')) {
     return res.status(400).json({ ok: false });
   }
-  const email = String(q.email || '').trim().toLowerCase();
-  const hive = String(q.hive || '').trim().toLowerCase() || null;
-  const name = String(q.name || '').trim();
+  const hive = interest.canonicalSlug((q.hive || '').trim().toLowerCase()) || null;
+  const newsletter = !hasBody || q.source === 'newsletter';
+  if ((!newsletter && !Object.hasOwn(interest.initialHives(), hive)) ||
+      (hive && !/^[a-z0-9_-]{1,80}$/.test(hive))) {
+    return res.status(400).json({ ok: false });
+  }
 
+  // The server clock decides. Never write a late request, even from an old tab.
+  if (interest.interestClosed(hive)) {
+    record('closed');
+    if (!isGet) return res.status(410).json({ ok: false, code: 'legacy_closed' });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(PAGE('Legacy HIVE', `
+      <h1>Legacy HIVE</h1>
+      <p>${interest.legacyClosedMessage}</p>
+      <a class="btn" href="/#tech-h">Explore Tech HIVE</a>`));
+  }
+  const email = typeof q.email === 'string' ? q.email.trim().toLowerCase() : '';
+  const valid = EMAIL.test(email) && email.length <= 254;
+  const name = typeof q.name === 'string' ? q.name.trim().slice(0, 200) : '';
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
 
-  // No address on the link means they came from the public site's copy of
-  // the letter (the email version always carries one). Ask for it — one
-  // field, then the same two-tap confirm as everyone else.
-  if (!EMAIL.test(email) || email.length > 254) {
-    if (req.method === 'POST') {
-      res.setHeader('Content-Type', 'application/json');
-      return res.status(200).json({ ok: false });
-    }
-    const hiveLabelAsk = (await hiveLook(url, key, hive)).label;
+  if (isGet) {
+    const label = escapeHtml((await hiveLook(url, key, hive)).label);
+    const deadline = hive === 'default' ? ' Join the list by December 31, 2026 (Pacific time).' : '';
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.status(200).send(PAGE(escapeHtml(hiveLabelAsk), `
-      <h1>Want in on ${escapeHtml(hiveLabelAsk)}?</h1>
-      <p>Pop your email in and we'll let Nat know you're interested.</p>
-      <input id="em" type="email" placeholder="you@example.com" autocomplete="email"
-        style="margin-top:14px;width:100%;max-width:20rem;padding:12px 14px;border:1px solid rgba(189,147,72,.4);border-radius:12px;font-size:1rem;" />
-      <div><button id="go" type="button">Yes, I'm interested</button></div>
-      <p id="out" style="margin-top:16px"></p>
-      <script>
-        var go = document.getElementById('go'), out = document.getElementById('out'), em = document.getElementById('em');
-        go.addEventListener('click', function () {
-          var v = (em.value || '').trim();
-          if (!${EMAIL.toString()}.test(v)) { out.textContent = 'That email looks off — check it and try again.'; return; }
-          go.disabled = true; out.textContent = 'One moment…';
-          var qs = new URLSearchParams(window.location.search); qs.set('email', v);
-          fetch(window.location.pathname + '?' + qs.toString(), { method: 'POST' })
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
-              if (d && d.ok) { go.style.display = 'none'; em.style.display = 'none'; out.innerHTML = "You're on the list \u{1F41D} Nat will be in touch."; }
-              else { go.disabled = false; out.textContent = 'That did not go through. Try once more.'; }
-            })
-            .catch(function () { go.disabled = false; out.textContent = 'That did not go through. Try once more.'; });
-        });
-      </script>`));
+    return res.status(200).send(PAGE(label, `
+      <h1>Interested in ${label}?</h1>
+      <p id="${hive || ''}-terms">Membership is by invitation.${deadline} Nat and Lucas review the list and send invitations by email.</p>
+      <form hidden class="branch-interest" data-hive-interest="${hive || ''}" data-source="newsletter" data-name="${escapeHtml(name)}" action="/api/interested" method="post" novalidate>
+        <label for="email">${valid ? 'Confirm your email' : 'Your email'}</label>
+        <div class="interest-row">
+          <input type="email" inputmode="email" autocomplete="email" id="email" name="email" placeholder="you@example.com" maxlength="254" required aria-describedby="${hive || ''}-terms interest-status" value="${valid ? escapeHtml(email) : ''}"${valid ? ' readonly' : ''}>
+          <button type="submit" class="btn">I’m interested</button>
+        </div>
+        <p role="status" id="interest-status" aria-live="polite"></p>
+      </form>
+      <p id="interest-fallback">Questions? <a href="/#hello">Say hello</a>.</p>
+      <script src="/assets/public-hives.js?v=ball-2026" defer></script>
+      <script src="/assets/interest-forms.js?v=ball-2026" defer></script>`));
   }
 
-  // The yes.
-  if (req.method === 'POST') {
-    res.setHeader('Content-Type', 'application/json');
-    record('unavailable');
-    if (!url || !key) {
-      console.error('[hive.interest]', { code: 'configuration' });
-      return res.status(500).json({ ok: false });
-    }
-    // The RPC merges interest atomically by normalized email. Keep a stable
-    // request ID across retries without putting any personal data in logs.
-    const operationId = typeof q.operationId === 'string' && /^[a-f0-9-]{36}$/i.test(q.operationId) ? q.operationId : null;
-    try {
-      const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/join_waitlist`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(8000),
-        headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
-          ...(operationId ? { 'X-Request-ID': operationId } : {}) },
-        body: JSON.stringify({
-          p_email: email,
-          p_name: name || null,
-          p_interested_in: hive,
-          p_source: siteForm ? 'public-site' : 'newsletter',
-        }),
-      });
-      record(r.ok ? 'saved' : 'declined');
-      if (!r.ok) console.warn('[hive.interest]', { status: r.status, code: 'waitlist_declined' });
-      return res.status(200).json({ ok: r.ok });
-    } catch {
-      console.error('[hive.interest]', { code: 'waitlist_unavailable' });
-      return res.status(200).json({ ok: false });
-    }
+  if (!valid) return res.status(200).json({ ok: false });
+  record('unavailable');
+  if (!url || !key) {
+    console.error('[hive.interest]', { code: 'configuration' });
+    return res.status(500).json({ ok: false });
   }
-
-  // The ask.
-  const safeEmail = escapeHtml(email);
-  const hiveLabel = (await hiveLook(url, key, hive)).label;
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  return res.status(200).send(PAGE(escapeHtml(hiveLabel), `
-    <h1>Want in on ${escapeHtml(hiveLabel)}?</h1>
-    <p>We'll let Nat know you're interested, using this address:</p>
-    <p class="who">${safeEmail}</p>
-    <button id="go" type="button">Yes, I'm interested</button>
-    <p id="out" style="margin-top:16px"></p>
-    <script>
-      var go = document.getElementById('go'), out = document.getElementById('out');
-      go.addEventListener('click', function () {
-        go.disabled = true; out.textContent = 'One moment…';
-        fetch(window.location.pathname + window.location.search, { method: 'POST' })
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (d && d.ok) {
-              go.style.display = 'none';
-              // No "before the next meeting" — Nat, 2026-08-12: "lets not make
-              // promises." A page cannot commit her to a deadline.
-              out.innerHTML = "You're on the list \\u{1F41D} Nat will be in touch.";
-            } else {
-              go.disabled = false;
-              out.textContent = 'That did not go through. Try once more, or just reply to the newsletter.';
-            }
-          })
-          .catch(function () {
-            go.disabled = false;
-            out.textContent = 'That did not go through. Try once more, or just reply to the newsletter.';
-          });
-      });
-    </script>`));
+  // The RPC merges interest atomically by normalized email. Keep a stable
+  // request ID across retries without putting any personal data in logs.
+  const operationId = typeof q.operationId === 'string' && /^[a-f0-9-]{36}$/i.test(q.operationId) ? q.operationId : null;
+  try {
+    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/join_waitlist`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(8000),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
+        ...(operationId ? { 'X-Request-ID': operationId } : {}) },
+      body: JSON.stringify({
+        p_email: email,
+        p_name: name || null,
+        p_interested_in: hive,
+        p_source: newsletter ? 'newsletter' : 'public-site',
+      }),
+    });
+    record(r.ok ? 'saved' : 'declined');
+    if (!r.ok) console.warn('[hive.interest]', { status: r.status, code: 'waitlist_declined' });
+    return res.status(200).json({ ok: r.ok });
+  } catch {
+    console.error('[hive.interest]', { code: 'waitlist_unavailable' });
+    return res.status(200).json({ ok: false });
+  }
 }

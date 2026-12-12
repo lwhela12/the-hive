@@ -179,39 +179,50 @@
   const chapters = guide.querySelectorAll('article');
   const links = guide.querySelectorAll('.picker a');
   const destinations = new Map([['#legacy-h', 'legacy'], ['#tech-h', 'tech'], ['#hives', 'both']]);
-  const letter = document.getElementById('letter');
+  const sheets = new Map(['letter', 'wins-2026'].map(id => ['#' + id, document.getElementById(id)]));
   const seal = document.querySelector('.wax');
-  const modal = typeof letter.showModal === 'function';
+  const modal = typeof sheets.get('#letter').showModal === 'function';
+  let returnLink;
 
   // A normal fragment link still opens a readable, in-flow letter without JS.
   if (modal) {
-    letter.dataset.modal = '';
-    seal.setAttribute('aria-haspopup', 'dialog');
-    const dismiss = () => {
-      if (history.state?.hiveLetter) history.back();
-      else {
-        history.replaceState(null, '', location.pathname + location.search);
-        letter.close();
-        seal.focus();
-      }
-    };
-    letter.querySelector('.close-letter').addEventListener('click', event => {
-      event.preventDefault();
-      dismiss();
-    });
-    letter.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
-    letter.addEventListener('click', event => {
-      if (event.target === letter) dismiss();
-    });
+    for (const [hash, sheet] of sheets) {
+      sheet.dataset.modal = '';
+      document.querySelectorAll('a[href="' + hash + '"]').forEach(link => link.setAttribute('aria-haspopup', 'dialog'));
+      const dismiss = () => {
+        if (history.state?.hiveLetter) history.back();
+        else {
+          history.replaceState(null, '', location.pathname + location.search);
+          sheet.close();
+          seal.focus();
+        }
+      };
+      sheet.querySelector('.close-letter').addEventListener('click', event => {
+        event.preventDefault();
+        dismiss();
+      });
+      sheet.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+      sheet.addEventListener('click', event => {
+        if (event.target === sheet) dismiss();
+      });
+    }
   }
 
   function choose(hash, focus) {
-    if (modal && hash === '#letter') {
-      if (!letter.open) letter.showModal();
-      letter.querySelector('.correspondence').scrollTop = 0;
+    const next = modal && sheets.get(hash);
+    const previous = [...sheets.values()].find(sheet => sheet.open);
+    if (previous && previous !== next) previous.close();
+    if (next) {
+      if (!next.open) next.showModal();
+      next.querySelector('div').scrollTop = 0;
       return;
     }
-    if (letter.open) letter.close();
+    if (previous && !focus && returnLink) {
+      returnLink.focus({ preventScroll: true });
+      returnLink = null;
+      return;
+    }
+    returnLink = null;
     if (hash && !destinations.has(hash)) return;
     const view = destinations.get(hash) || 'both';
     guide.dataset.view = view;
@@ -229,12 +240,16 @@
   document.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const openLetter = modal && link === seal;
+    const openLetter = modal && sheets.has(link.hash);
     if (!destinations.has(link.hash) && !openLetter) return;
     event.preventDefault();
     if (location.hash !== link.hash) {
-      if (letter.open) history.replaceState(null, '', link.hash);
-      else history.pushState(openLetter ? { hiveLetter: true } : null, '', link.hash);
+      // Turning the page stays one history step away from the original opener.
+      if (link.closest('dialog')) history.replaceState(openLetter ? history.state : null, '', link.hash);
+      else {
+        if (openLetter) returnLink = link;
+        history.pushState(openLetter ? { hiveLetter: true } : null, '', link.hash);
+      }
     }
     choose(link.hash, true);
   });
