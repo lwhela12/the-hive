@@ -7,8 +7,9 @@ import type { AppNews } from '../../types';
 const legacyAppNews = mergeAppNews([]);
 
 /** One merged news source for every signed-in surface. */
-export function useAppNews() {
+export function useAppNews(enabled = true) {
   const query = useQuery({
+    enabled,
     queryKey: queryKeys.appNews,
     queryFn: async () => {
       const { data, error } = await supabase

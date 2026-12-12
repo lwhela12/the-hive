@@ -1,3 +1,4 @@
+import { STUDIO_TOOLS } from '../../lib/studioViews';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'expo-router';
 import { useAuth } from '../../lib/hooks/useAuth';
@@ -22,9 +23,9 @@ function GuestProjects() {
 
 // Studio owns the controls. Each command is resolved against membership and
 // role in this session, never a URL, account, or role supplied by the parent.
-export function StudioBridge({ unread }: { unread: number }) {
-  const { community, communityId, communityRole, memberships, profile, wholeHive,
-    switchCommunity, enterWholeHive, syncPlace } = useAuth();
+export function StudioBridge() {
+  const { community, communityId, communityRole, memberships, profile,
+    switchCommunity } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const openFeedback = useOpenFeedback();
@@ -33,7 +34,8 @@ export function StudioBridge({ unread }: { unread: number }) {
   useEffect(() => {
     const isAdmin = communityRole === 'admin' || communityRole === 'treasurer';
     const isOwner = profile?.is_owner === true;
-    const tools = destinationsForPlace({ isAdmin, isOwner, wholeHive })
+    const tools = destinationsForPlace({ isAdmin, isOwner, wholeHive: false })
+      .filter(item => STUDIO_TOOLS.has(item.key))
       .filter(item => item.key !== 'meeting-helper' || hasMeetingDeck(community));
     if (isAdmin || isOwner) tools.push(ADMIN_DESTINATION);
     const inSurvey = /^\/(beforewemeet|endofmonth|checkin|halfway)(?:\/|$)/.test(pathname);
@@ -43,10 +45,9 @@ export function StudioBridge({ unread }: { unread: number }) {
         branches: memberships.map(({ community: branch }) => ({
           key: branch.slug, label: hiveDisplayName(branch.name),
         })),
-        active: wholeHive ? 'wide' : community?.slug,
+        active: community?.slug,
         tools: tools.map(({ key }) => key),
         selected: current === 'hive-wide' ? 'home' : current,
-        unread,
       });
     }
     function receive(event: MessageEvent) {
@@ -59,17 +60,18 @@ export function StudioBridge({ unread }: { unread: number }) {
         void signOutMember();
         return;
       }
-      if (type === 'add' && !wholeHive) return setAdding(true);
+      if (type === 'add' && (isAdmin || isOwner)) return setAdding(true);
       if (type === 'branch') {
         setAdding(false);
-        if (key === 'wide') return enterWholeHive();
         const branch = memberships.find(m => m.community.slug === key);
         if (!branch) return;
         const unsupported = current === 'meeting-helper' && !hasMeetingDeck(branch.community);
         // A form may carry a specific survey, meeting and branch. Switching
         // branches returns to that branch's list without reusing the link.
-        const leaveForm = inSurvey && branch.community_id !== communityId;
-        void switchCommunity(branch.community_id, leaveForm ? '/surveys' : unsupported ? '/hive' : undefined);
+        const changing = branch.community_id !== communityId;
+        const leaveForm = inSurvey && changing;
+        void switchCommunity(branch.community_id, leaveForm ? '/surveys' : unsupported || current === 'admin' ? '/hive' :
+          changing && current === 'boards' ? '/board' : undefined);
         return;
       }
       if (type !== 'tool') return;
@@ -79,9 +81,7 @@ export function StudioBridge({ unread }: { unread: number }) {
       if (key === 'boards') clearBoardNavigationState(communityId);
       if (key === 'home') resetHomeNavigationState();
       if (key === 'feedback') return openFeedback();
-      if (key === 'admin') syncPlace(true);
-      // Disambiguate the Clive tab from Expo's index sign-in redirect.
-      router.replace((key === 'clive' ? '/(app)' : target.route) as never);
+      router.replace(target.route as never);
     }
     function shortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -96,8 +96,8 @@ export function StudioBridge({ unread }: { unread: number }) {
       window.removeEventListener('message', receive);
       window.removeEventListener('keydown', shortcut);
     };
-  }, [community, communityId, communityRole, memberships, profile?.is_owner, wholeHive, pathname,
-    switchCommunity, enterWholeHive, syncPlace, router, unread, guest, openFeedback]);
+  }, [community, communityId, communityRole, memberships, profile?.is_owner, pathname,
+    switchCommunity, router, guest, openFeedback]);
   return <>
     {guest && <GuestProjects />}
     {adding && <QuickAdd visible onClose={() => setAdding(false)} onSaved={() => router.replace(pathname as never)} />}

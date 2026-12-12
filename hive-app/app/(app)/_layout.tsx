@@ -1,3 +1,4 @@
+import { studioRedirect } from '../../lib/studioViews';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useEffect, useRef } from 'react';
 import { Tabs, usePathname, useRouter } from 'expo-router';
@@ -150,6 +151,12 @@ export default function AppLayout() {
    */
   useEffect(() => {
     if (loading || !session) return;
+    if (insideStudio) {
+      if (wholeHiveChoice) syncPlace(false);
+      const next = studioRedirect(pathname);
+      if (next) router.replace(next as never);
+      return;
+    }
     const place = placeForRoute(pathname);
     // The page is honest either way — leave the choice exactly as it is.
     if (place === 'either') return;
@@ -167,7 +174,7 @@ export default function AppLayout() {
     else openHivePicker();
   }, [
     loading, session, pathname, wholeHiveChoice, communityId,
-    syncPlace, openHivePicker,
+    syncPlace, openHivePicker, router,
   ]);
 
   const isAdmin = communityRole === 'admin' || profile?.role === 'admin';
@@ -184,7 +191,7 @@ export default function AppLayout() {
   // Ripping them out is a separate tidy, not part of changing the furniture.
   const useBrowserCompactTabs = Platform.OS === 'web' && useMobileLayout && isBrowserMode;
   const tabIconSize = useMobileLayout ? (useBrowserCompactTabs ? 20 : 22) : 26;
-  const { totalUnread: totalUnreadDMs } = useTotalUnreadDMs(communityId ?? undefined, profile?.id);
+  const { totalUnread: totalUnreadDMs } = useTotalUnreadDMs(insideStudio ? undefined : communityId ?? undefined, insideStudio ? undefined : profile?.id);
   const restoredNativePathRef = useRef(false);
   const feedbackCaptureTargetRef = useRef<View>(null);
 
@@ -309,7 +316,7 @@ export default function AppLayout() {
   // On the way in it draws no bee, because the boot splash is still on top with
   // one. Later — switching HIVE, signing out — the splash is long gone and
   // ArrivalScreen draws the bee itself.
-  if (!shellIsUp || studioDocument) return <ArrivalScreen background={insideStudio || studioDocument ? '#090D1E' : skin.page} />;
+  if (!shellIsUp || studioDocument || (insideStudio && studioRedirect(pathname))) return <ArrivalScreen background={insideStudio || studioDocument ? '#090D1E' : skin.page} />;
 
   // "Which hive?" stands in front of the whole app rather than living at its own
   // address, because the tabs underneath belong to whichever hive you pick — and
@@ -327,7 +334,7 @@ export default function AppLayout() {
           removed: Tabs still owns the routing and the per-screen state, and
           fighting that would mean rebuilding navigation instead of re-dressing
           it (Nat 2026-08-03). */}
-      {insideStudio && <StudioBridge unread={totalUnreadDMs} />}
+      {insideStudio && <StudioBridge />}
       {!insideStudio && compactStudio && (
         <View style={{ paddingTop: insets.top, backgroundColor: topChrome, zIndex: 100 }}>
           <StudioUmbrellaRail isNarrow />
@@ -363,7 +370,7 @@ export default function AppLayout() {
           survives the navigation its own Next button does. For everybody who
           is not mid-tour (almost everybody, almost always) it renders
           nothing. See lib/hooks/useTourMarks.ts for when it starts. */}
-      <HiveTourBar />
+      {!insideStudio && <HiveTourBar />}
       {/* Only routed page content is capturable. The rail, update banner, tour,
           footer, permission UI, and overlays stay outside this explicit ref. */}
       <View ref={feedbackCaptureTargetRef} collapsable={false} style={{ flex: 1 }}>

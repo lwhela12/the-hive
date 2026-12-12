@@ -541,7 +541,7 @@ export function SurveyModal({
     if (hdWishFiled === false) {
       showAlert(
         'Your check-in is in',
-        'Your HD wish did not save with it. Add it on your profile and it will be there for the meeting.'
+        'Your HD wish did not save with it. Add it from HD Wishes on Home.'
       );
     }
   };

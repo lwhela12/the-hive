@@ -1,3 +1,6 @@
+import { insideStudio } from '../../lib/studioWorkspace';
+import { studioBoardName } from '../../lib/studioViews';
+import { hiveDisplayName } from '../../lib/hiveBrand';
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, Pressable, Alert, RefreshControl, Platform, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from '../ui/SafeArea';
@@ -88,7 +91,7 @@ function confirmBoardAction({
 }
 
 export function BoardPostDetail({ postId, onBack, identityCommunityId }: BoardPostDetailProps) {
-  const { profile, communityId, communityRole } = useAuth();
+  const { profile, communityId, communityRole, community } = useAuth();
   // A thread is read on a cream HIVE page and on the black HIVE-Wide page. One
   // source for the panels AND the words, so they can't drift apart.
   const skin = usePageSkin();
@@ -547,7 +550,10 @@ export function BoardPostDetail({ postId, onBack, identityCommunityId }: BoardPo
             name says where you are without repeating what you're about to read
             (Nat 2026-08-08). */}
         <Text style={{ fontFamily: 'Lato_700Bold', color: skin.ink }} className="text-lg flex-1">
-          {post.category?.name || 'Thread'}
+          {insideStudio && post.category ? <>
+            {studioBoardName(post.category.name) ?? post.category.name}
+            {' · '}{post.category.reach === 'all_hives' ? 'Both branches' : hiveDisplayName(community?.name) + ' only'}
+          </> : post.category?.name || 'Thread'}
         </Text>
         {canManagePost && (
           <EditButton onPress={handleOpenEditComposer} accessibilityLabel="Edit thread" />

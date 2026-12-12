@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput } from '../../lib/timeInput';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -775,7 +776,11 @@ export default function MonthlyTuneupScreen() {
   // below, before anything renders) ever reach their FLOWS entry.
   const isTechFlow = community?.slug === 'tech';
   const flow = FLOWS[community?.slug === 'tech' ? 'tech' : 'default'];
-  const steps = isMidpoint ? flow.midpoint : flow.tuneup;
+  const flowSteps = isMidpoint ? flow.midpoint : flow.tuneup;
+  // Keep existing submissions readable. Retire the old personal and publishing steps.
+  const steps = insideStudio
+    ? flowSteps.filter(step => !['profile', 'reading', 'newsletter', 'shoutouts'].includes(step.key))
+    : flowSteps;
   const privacyChoices = usePrivacyChoices();
   const reachChoices = useReachChoices();
 
@@ -881,7 +886,7 @@ export default function MonthlyTuneupScreen() {
   });
 
   const loadNewsletterEvents = useCallback(async () => {
-    if (!communityId) return;
+    if (insideStudio || !communityId) return;
     setNewsletterEventsLoading(true);
     try {
       const today = new Date().toISOString().slice(0, 10);
@@ -2412,7 +2417,7 @@ export default function MonthlyTuneupScreen() {
       // Reading and the quarterly profile pass write on the way out, same as
       // the check-in answers above. A failure here stops the finish so the
       // member doesn't lose what they typed.
-      if (!(await saveProfileEdits())) return;
+      if (!insideStudio && !(await saveProfileEdits())) return;
       await logInsteadOnFinish();
       if (isMidpoint && communityId && profile) {
         void setStoredItemAsync(getHalfwayDoneKey(communityId, profile.id), '1');
@@ -2485,7 +2490,7 @@ export default function MonthlyTuneupScreen() {
         </View>
         {isSpotlight && liveWishes.length > 1 ? (
           <Text style={{ fontFamily: 'Lato_400Regular', fontStyle: 'italic', fontSize: 12, color: '#9a8060', paddingLeft: 2 }}>
-            Your other wishes stay on your profile — star a different one to hand over the spotlight.
+            Star a different wish to change your focus for the meeting.
           </Text>
         ) : null}
       </View>
@@ -3793,7 +3798,7 @@ export default function MonthlyTuneupScreen() {
         <StepHeader
           title="HIVE grew — here's your part of it"
           icon={<Text style={{ fontSize: 20 }}>🌍</Text>}
-          subtitle="Multiple HIVEs now, and a shared space above them all. This choice says how far you show up in it — change it any time."
+          subtitle="Choose who can see your name and photo."
         />
         <View style={cardStyle}>
           <WhoCanSeeYouToggle
@@ -3813,7 +3818,7 @@ export default function MonthlyTuneupScreen() {
               }}
             >
               {travelOn
-                ? 'Saved. You are in the HIVE-Wide members list now.'
+                ? 'Saved. Members of both branches can see you.'
                 : `Saved. You show up only inside ${hiveName} now.`}
             </Text>
           )}
@@ -4058,7 +4063,7 @@ export default function MonthlyTuneupScreen() {
         title="Check-in"
         icon={<Text style={{ fontSize: 20 }}>✅</Text>}
         subtitle={checkInIsFinalStep
-          ? 'Last stop — a few quick questions so HIVE and Clive arrive prepared. Answers save when you tap Finish.'
+          ? 'A few quick questions to help us prepare for the meeting. Answers save when you tap Finish.'
           : 'The heart of it — a few quick questions so the meeting starts prepared. Answers save when you tap Finish at the end.'}
       />
       {/* The HIVE Help reminder banner used to sit here too, stacking a third
@@ -4232,7 +4237,7 @@ export default function MonthlyTuneupScreen() {
             {isMidpoint ? "That's the end of the month done!" : `You're all set for the ${monthName} meeting!`}
           </Text>
           <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 15, lineHeight: 22, color: '#7d715f', textAlign: 'center', marginBottom: 32 }}>
-            {isMidpoint
+            {insideStudio ? 'Thank you for checking in.' : isMidpoint
               ? isTechFlow
                 ? 'Pulse taken, shout-outs sent — see you at the meeting.'
                 : 'Anything you added goes straight into the newsletter — HIVE thanks you.'
@@ -4466,7 +4471,7 @@ export default function MonthlyTuneupScreen() {
         canEdit={!!managingWish && canEditWish(managingWish)}
         canArchive={!!managingWish && canArchiveWish(managingWish)}
         canDelete={!!managingWish}
-        canRefine={!!managingWish && canRefineWish(managingWish)}
+        canRefine={!insideStudio && !!managingWish && canRefineWish(managingWish)}
         onGrant={openGrantModal}
         onEdit={(wish) => setEditingWish(wish)}
         onArchive={handleArchiveWish}
@@ -4490,7 +4495,7 @@ export default function MonthlyTuneupScreen() {
         communityId={communityId}
         userId={profile?.id}
         onSave={handleWishSaved}
-        onRefineWithClive={handleRefineWithClive}
+        onRefineWithClive={insideStudio ? undefined : handleRefineWithClive}
       />
       <AddWishModal
         visible={!!editingWish}

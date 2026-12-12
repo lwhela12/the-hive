@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useState } from 'react';
 
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
@@ -70,7 +71,7 @@ export function WhatsNextPanel({
         titleTabKey="next"
         tabs={[
           { key: 'grid', label: 'The grid' },
-          { key: 'rules', label: 'The rules' },
+          ...(!insideStudio ? [{ key: 'rules', label: 'The rules' }] : []),
         ]}
         activeTab={tab}
         onTabChange={setTab}
@@ -181,7 +182,7 @@ function GridTab({ grid }: { grid: ReturnType<typeof useHiveGrid> }) {
         )
         : (
           <>
-            <Plain>this HIVE · HIVE-Wide</Plain>
+            <Plain>{insideStudio ? 'this branch · both branches' : 'this HIVE · HIVE-Wide'}</Plain>
             <Quiet>public is yours to write, never theirs</Quiet>
           </>
         ),

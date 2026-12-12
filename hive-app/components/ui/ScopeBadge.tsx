@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { View, Text } from 'react-native';
 import { HiveMark } from './HiveMark';
 import { WorldMark } from './WorldMark';
@@ -134,7 +135,7 @@ export function ScopeBadge({
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
       accessible
-      accessibilityLabel={scopeSpoken(key, hive.label)}
+      accessibilityLabel={insideStudio && key === 'all_hives' ? hive.label + '. Both branches.' : scopeSpoken(key, hive.label)}
     >
       {caption ? (
         <Text
@@ -158,7 +159,7 @@ export function ScopeBadge({
         </Chip>
       )}
       {showReach && (
-        <Chip size={chipSize} look={reachChipLook(key, tone)}>
+        <Chip size={chipSize} look={insideStudio && key === 'all_hives' ? { ...reachChipLook(key, tone), label: 'Both branches' } : reachChipLook(key, tone)}>
           {key === 'public'
             ? <Text style={{ fontSize: s.mark }}>📣</Text>
             : <WorldMark size={s.mark + 2} />}

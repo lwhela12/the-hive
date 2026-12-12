@@ -1,3 +1,7 @@
+import { insideStudio } from '../../lib/studioWorkspace';
+import { studioBoardName } from '../../lib/studioViews';
+import { hiveDisplayName } from '../../lib/hiveBrand';
+import { useAuth } from '../../lib/hooks/useAuth';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { View, Text, Pressable, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from '../ui/SafeArea';
@@ -41,6 +45,7 @@ export function BoardComposer({
   mentionableMembers = [],
   managementActions,
 }: BoardComposerProps) {
+  const { community } = useAuth();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
@@ -214,18 +219,21 @@ export function BoardComposer({
           <BounceScrollView className="flex-1 p-4">
             {/* Category badge */}
             {category && (
-              <View className="flex-row items-center mb-4">
+              <View className="flex-row flex-wrap items-center mb-4">
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: skin.inkSoft }}>
-                  {isEditMode ? 'Editing in:' : 'Posting to:'}
+                  {insideStudio ? (isEditMode ? 'Editing in' : 'Posting to') : isEditMode ? 'Editing in:' : 'Posting to:'}
                 </Text>
                 <View
                   className="ml-2 px-3 py-1 rounded-full"
                   style={{ backgroundColor: skin.dark ? 'rgba(224,190,118,0.12)' : 'rgba(189,147,72,0.10)' }}
                 >
                   <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: skin.gold }}>
-                    {category.name}
+                    {insideStudio ? (studioBoardName(category.name) ?? category.name) : category.name}
                   </Text>
                 </View>
+                {insideStudio && <Text style={{ width: '100%', fontFamily: 'Lato_700Bold', fontSize: 15, color: skin.ink, marginTop: 10 }}>
+                  {category.reach === 'all_hives' ? 'Visible to both branches' : 'Visible to ' + hiveDisplayName(community?.name) + ' only'}
+                </Text>}
               </View>
             )}
 

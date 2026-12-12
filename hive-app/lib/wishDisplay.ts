@@ -28,6 +28,13 @@ export function pickSpotlightWish<T extends {
   return live.find((wish) => wish.is_spotlight) ?? live[0] ?? null;
 }
 
+// An avatar can only preview the selected person's current, active ask
+// from the same branch the member is viewing.
+export function branchMemberAsk(wishes: Wish[], personId: string, branchId: string | null) {
+  if (!branchId || !personId) return null;
+  return pickSpotlightWish(wishes.filter(w => w.user_id === personId && w.community_id === branchId));
+}
+
 export function getHdWishStatusLabel(status: Wish['status']) {
   if (status === 'fulfilled') return getHdWishTabLabel('granted');
   if (status === 'public') return getHdWishTabLabel('public');

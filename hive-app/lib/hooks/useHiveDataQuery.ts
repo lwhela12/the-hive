@@ -11,6 +11,26 @@ import type {
   Profile,
 } from '../../types';
 
+// Home, prefetch and Members use the same branch cache and visibility filter.
+export function publicWishesOptions(communityId?: string, userId?: string) {
+  return {
+    queryKey: queryKeys.publicWishes(communityId || ''),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('wishes')
+        .select('*, user:profiles!user_id(id, name, avatar_url)')
+        .eq('status', 'public')
+        .or('is_active.is.true,is_active.is.null')
+        .eq('community_id', communityId!)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data as (Wish & { user: Profile })[]) || [];
+    },
+    enabled: !!communityId && !!userId,
+    staleTime: 5 * 60 * 1000,
+  };
+}
+
 // `Profile` carries a string index signature (it `extends Record<string,
 // unknown>`), so `Pick<Profile, ...>` can only reach fields the interface
 // actually declares — and `birthday_visibility`/`birthday_invited_scope`
@@ -84,29 +104,7 @@ export function useHiveDataQuery(
   const results = useQueries({
     queries: [
       // Public wishes (open)
-      {
-        queryKey: queryKeys.publicWishes(communityId || ''),
-        queryFn: async () => {
-          // `user:profiles!user_id(*)` used to hand back every column on the
-          // author's profile — bio, hometown, all three 3MIQ answers, fun
-          // facts — for a card that only ever draws a name and an avatar
-          // (`WishCard`/`WishDetail`, checked 2026-08-11). Narrowed to the
-          // three fields actually read; same fix below for granters.
-          let { data, error } = await (supabase as any)
-            .from('wishes')
-.select('*, user:profiles!user_id(id, name, avatar_url)')
-            .eq('status', 'public')
-            .or('is_active.is.true,is_active.is.null')
-            .eq('community_id', communityId!)
-            .order('created_at', { ascending: false });
-          if (error) {
-            console.error('Error fetching public wishes:', error);
-          }
-          return (data as (Wish & { user: Profile })[]) || [];
-        },
-        enabled: !!communityId && !!userId,
-        staleTime: 5 * 60 * 1000,
-      },
+      publicWishesOptions(communityId, userId),
       // Granted wishes (fulfilled)
       {
         queryKey: queryKeys.grantedWishes(communityId || ''),
@@ -208,6 +206,11 @@ export function useHiveDataQuery(
     honeyPotBalance: honeyPotResult.data || 0,
     isLoading,
     isRefetching,
+    failed: {
+      publicWishes: wishesResult.isError,
+      grantedWishes: grantedWishesResult.isError,
+      events: eventsResult.isError || birthdayEventsResult.isError,
+    },
     // Per-query loading states for skeleton UI
     loading: {
       publicWishes: wishesResult.isLoading,

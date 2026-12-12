@@ -1,3 +1,7 @@
+import { insideStudio } from '../../lib/studioWorkspace';
+import { studioBoardGroup, studioBoardName } from '../../lib/studioViews';
+import { hiveDisplayName } from '../../lib/hiveBrand';
+import { StudioBoards } from '../../components/board/StudioBoards';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, FlatList, RefreshControl, Pressable, ActivityIndicator, TextInput, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -202,10 +206,11 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
   const [boardScope, setBoardScope] = useState<BoardScopeMode>(() =>
     normalizeBoardScope(boardScopeStorageKey ? getStoredItem(boardScopeStorageKey) : null),
   );
-  const includeSharedBoards = isWide || boardScope === 'all';
+  const includeSharedBoards = insideStudio || isWide || boardScope === 'all';
   const {
     data: categories = [],
     isLoading: categoriesLoading,
+    isError: categoriesFailed,
     refetch: refetchCategories,
     invalidateCategories,
   } = useBoardCategoriesQuery(
@@ -227,6 +232,9 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
   const boardLocationKey = JSON.stringify([pathname, routeCategoryId ?? '', routePostId ?? '']);
   const boardHistoryRef = useRef<string[]>([]);
   const routeNavigationActiveRef = useRef(hasRouteTarget);
+  // Retain an in-app search across the board transition without writing
+  // private search terms into browser URLs or persistent storage.
+  const threadFilter = useRef<{ categoryId: string; term: string; archive: boolean } | null>(null);
 
   // Keep a small record of in-app board steps. Browser Back updates Expo
   // Router's search params; matching that location trims the forward entries
@@ -272,7 +280,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
   // of somebody else's board.
   type RoutePostLanding =
     | { postId: string; state: 'looking' }
-    | { postId: string; state: 'found'; communityId: string; categoryId: string | null }
+    | { postId: string; state: 'found'; communityId: string; categoryId: string | null; shared: boolean }
     | { postId: string; state: 'unreachable' };
   const [landing, setLanding] = useState<RoutePostLanding | null>(null);
   // /hive-wide-boards shows boards that belong to no one HIVE, so "step into the
@@ -356,7 +364,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 
   const isAdmin = communityRole === 'admin' || profile?.role === 'admin';
   const isHiveOwner = profile?.is_owner === true;
-  const canCreateCategories = !!profile && !!communityId;
+  const canCreateCategories = !insideStudio && !!profile && !!communityId;
   // A built-in board (Announcements, HIVE Approved, a General Discussion) can be
   // renamed, re-iconed and MOVED between this HIVE and HIVE-Wide by an admin.
   // It just cannot be deleted — that is the whole of what `is_system` protects,
@@ -507,10 +515,14 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
     if (isAdmin || post.author_id === profile.id) return true;
     return selectedCategory.owner_user_id === profile.id;
   }, [isAdmin, profile, selectedCategory]);
-  const { data: postCounts, refetch: refetchPostCounts } = useBoardPostCountsQuery(communityId ?? undefined);
-  const { data: boardSearchIndex = {}, refetch: refetchBoardSearchIndex } = useBoardSearchIndexQuery(communityId ?? undefined);
+  const directoryIds = insideStudio
+    ? categories.filter(c => studioBoardGroup(c, myCommunityId)).map(c => c.id).sort()
+    : undefined;
+  const { data: postCounts, refetch: refetchPostCounts } = useBoardPostCountsQuery(communityId ?? undefined, directoryIds);
+  const { data: boardSearchIndex = {}, refetch: refetchBoardSearchIndex, isFetching: searching, isError: searchFailed } =
+    useBoardSearchIndexQuery(communityId ?? undefined, directoryIds, !insideStudio || !!boardSearch.trim() || !!threadSearch.trim());
   const activeCategories = categories
-    .filter((category) => !isArchivedCategory(category));
+    .filter((category) => !isArchivedCategory(category) && (!insideStudio || studioBoardGroup(category, myCommunityId)));
   const boardSearchQuery = boardSearch.trim().toLowerCase();
   const boardSearchMatchesByCategory = useMemo(() => {
     if (!boardSearchQuery) return {};
@@ -533,7 +545,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
   const visibleCategories = sortBoardCategories(
     boardSearchQuery
       ? activeCategories.filter((category) => (
-          matchesMemberSearchText([getCategorySearchText(category)], boardSearchQuery)
+          matchesMemberSearchText(insideStudio ? [studioBoardName(category.name)] : [getCategorySearchText(category)], boardSearchQuery)
           || !!boardSearchMatchesByCategory[category.id]
         ))
       : activeCategories,
@@ -730,13 +742,13 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
       // comes back empty, and that is the answer, not an error to explain away.
       const { data, error } = await supabase
         .from('board_posts')
-        .select('id, community_id, category_id')
+        .select('id, community_id, category_id, category:board_categories!board_posts_category_id_fkey(reach)')
         .eq('id', routePostId)
         .maybeSingle();
 
       if (cancelled) return;
 
-      const row = data as { id: string; community_id: string; category_id: string | null } | null;
+      const row = data as unknown as { id: string; community_id: string; category_id: string | null; category?: { reach?: string } } | null;
       if (error || !row) {
         setLanding({ postId: routePostId, state: 'unreachable' });
         return;
@@ -747,6 +759,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
         state: 'found',
         communityId: row.community_id,
         categoryId: row.category_id,
+        shared: row.category?.reach === 'all_hives',
       });
     })();
 
@@ -772,6 +785,8 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
   useEffect(() => {
     if (!landedHere || landedHere.state !== 'found') return;
     if (switchedForPostIdRef.current === landedHere.postId) return;
+    // A shared post's storage branch is not a request to change branches.
+    if (insideStudio && landedHere.shared) return;
 
     const belongsHere = memberships.some((m) => m.community_id === landedHere.communityId);
     if (belongsHere && (wholeHive || landedHere.communityId !== myCommunityId)) {
@@ -784,10 +799,11 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
     if (!communityId || !hasRouteTarget) return;
 
     const shouldPersistRouteTarget = routeOrigin !== 'home';
-
+    const filter = threadFilter.current?.categoryId === routeCategoryId ? threadFilter.current : null;
+    threadFilter.current = null;
     setBoardSearch('');
-    setThreadSearch('');
-    setThreadListView('active');
+    setThreadSearch(filter?.term ?? '');
+    setThreadListView(filter?.archive ? 'archive' : 'active');
     setShowComposer(false);
     setEditingPost(null);
     setComposerTemplatePost(null);
@@ -872,6 +888,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
     if (hasRouteTarget) return;
     if (!boardCategoryStorageKey || selectedCategoryId || categories.length === 0) return;
 
+    if (insideStudio) return;
     const savedCategoryId = getStoredItem(boardCategoryStorageKey);
     if (savedCategoryId && categories.some((category) => category.id === savedCategoryId)) {
       setSelectedCategoryId(savedCategoryId);
@@ -886,7 +903,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 
   useEffect(() => {
     if (hasRouteTarget) return;
-    if (!boardPostStorageKey || selectedPostId) return;
+    if (insideStudio || !boardPostStorageKey || selectedPostId) return;
 
     const savedPostId = getStoredItem(boardPostStorageKey);
     if (savedPostId) {
@@ -941,6 +958,8 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
     if (routeOrigin === 'endofmonth' && category.id !== routeCategoryId) setCheckInVisitActive(false);
     setSelectedCategoryId(category.id);
     const searchMatch = boardSearchQuery ? boardSearchMatchesByCategory[category.id] : null;
+    threadFilter.current = insideStudio && searchMatch
+      ? { categoryId: category.id, term: boardSearch.trim(), archive: searchMatch.archivedOnly } : null;
     setThreadListView(searchMatch?.archivedOnly ? 'archive' : 'active');
     setThreadSearch(searchMatch ? boardSearch.trim() : '');
     if (boardCategoryStorageKey) {
@@ -1113,6 +1132,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
 
   const canPost = () => {
     if (!selectedCategory || !profile || !selectedBoardCommunityId) return false;
+    if (insideStudio && !studioBoardGroup(selectedCategory, myCommunityId)) return false;
     if (selectedCategory.requires_admin && !isAdmin) return false;
     return true;
   };
@@ -1648,6 +1668,16 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
     );
   }
 
+  const branchName = hiveDisplayName(community?.name);
+  if (insideStudio && !selectedCategory) {
+    return <StudioBoards name={branchName} tech={community?.slug === 'tech'} branch={myCommunityId ?? ''}
+      categories={visibleCategories} stats={postCounts} query={boardSearch} onSearch={setBoardSearch}
+      matches={boardSearchMatchesByCategory} open={handleCategorySelect}
+      loading={categoriesLoading || (!!boardSearchQuery && searching && !visibleCategories.length)}
+      failed={categoriesFailed || (!!boardSearchQuery && searchFailed)}
+      retry={() => { void onRefresh(); }} />;
+  }
+
   // Category list view
   if (!selectedCategory) {
     const addTopicButton = canCreateCategories ? (
@@ -1928,11 +1958,11 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
           stacked onto two lines (see stackHeaderTitle above) — 112 is the two
           40pt side slots plus the header's horizontal padding. */}
       <AppHeader
-        title={useMobileLayout ? stackHeaderTitle(selectedCategory.name, width - 112) : selectedCategory.name}
+        title={insideStudio ? studioBoardName(selectedCategory.name) ?? selectedCategory.name : useMobileLayout ? stackHeaderTitle(selectedCategory.name, width - 112) : selectedCategory.name}
         onBackPress={handleBack}
         tone={isWide ? 'wide' : 'hive'}
         rightElement={
-          (canManageCategory(selectedCategory) || canArchiveCategory(selectedCategory)) ? (
+          !insideStudio && (canManageCategory(selectedCategory) || canArchiveCategory(selectedCategory)) ? (
           <EditButton
             onPress={() => openEditTopic(selectedCategory)}
             accessibilityLabel="Edit board"
@@ -1972,7 +2002,11 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
         windowSize={5}
         ListHeaderComponent={
           <View>
-            {selectedCategory.description ? (
+            {insideStudio ? (
+              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14, color: skin.ink, marginBottom: 14 }}>
+                {selectedCategory.reach === 'all_hives' ? 'Both branches' : branchName + ' only'}
+              </Text>
+            ) : selectedCategory.description ? (
               // Fixed charcoal-at-60% used to sit under this header regardless
               // of the page it was drawn on — near-invisible on HIVE-Wide's
               // night sky (Nat, 2026-08-08: "the font there is too hard to
@@ -2073,7 +2107,7 @@ export default function BoardScreen({ reach = 'hive' }: { reach?: BoardReach } =
       )}
 
       <BoardComposer
-        visible={showComposer}
+        visible={showComposer && (!insideStudio || canPost())}
         category={selectedCategory}
         userId={profile?.id || ''}
         onClose={handleCloseComposer}

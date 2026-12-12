@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,7 +59,7 @@ export function QuickAdd({
     [isOwner, memberships],
   );
 
-  const [destination, setDestination] = useState<QuickAddDestination>(null);
+  const [destination, setDestination] = useState<QuickAddDestination>(insideStudio ? 'meeting' : null);
   const [targetHiveId, setTargetHiveId] = useState<string | null>(null);
   const [meetingThought, setMeetingThought] = useState('');
   // A newsletter note can be several careful paragraphs, not a disposable
@@ -66,14 +67,14 @@ export function QuickAdd({
   // next open blanked it (2026-09-07). Keep the draft on this device until the
   // database confirms the note landed; closing Quick Add is never deletion.
   const [newsletterThought, setNewsletterThought, clearNewsletterThought] = usePersistentTextDraft(
-    isOwner && profile?.id ? `quick-add:newsletter:${profile.id}` : null,
+    !insideStudio && isOwner && profile?.id ? `quick-add:newsletter:${profile.id}` : null,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
-    setDestination(initialDestination === 'newsletter' && !isOwner ? null : initialDestination);
+    setDestination(insideStudio ? 'meeting' : initialDestination === 'newsletter' && !isOwner ? null : initialDestination);
     setTargetHiveId(wholeHive ? null : communityId ?? null);
     setMeetingThought('');
     setSaving(false);
@@ -206,7 +207,7 @@ export function QuickAdd({
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: 21, color: INK }}>Quick Add</Text>
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 12.5, color: QUIET, marginTop: 3 }}>
-                  Put the thought where you will find it later.
+                  {insideStudio ? 'Add a note to the News from Nat meeting slide.' : 'Put the thought where you will find it later.'}
                 </Text>
               </View>
               <Pressable onPress={onClose} accessibilityLabel="Close Quick Add" hitSlop={8}>
@@ -228,7 +229,7 @@ export function QuickAdd({
                   }
                   onPress={() => setDestination('meeting')}
                 />
-                {isOwner ? (
+                {!insideStudio && isOwner ? (
                   <DestinationButton
                     icon="bulb-outline"
                     title="Newsletter thought"
@@ -289,8 +290,8 @@ export function QuickAdd({
             {error ? <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: '#b42318' }}>{error}</Text> : null}
             {destination ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                <Pressable onPress={() => { setDestination(null); setError(null); }} disabled={saving}>
-                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: QUIET }}>Back</Text>
+                <Pressable onPress={insideStudio ? onClose : () => { setDestination(null); setError(null); }} disabled={saving}>
+                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: QUIET }}>{insideStudio ? 'Cancel' : 'Back'}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => { void save(); }}
@@ -350,7 +351,7 @@ function HivePicker({ memberships, selectedId, onSelect }: { memberships: HiveMe
             // consistent with our messaging."* Every other surface in the app
             // says HIVE-Wide for the place above the HIVEs, and a second name
             // for the same idea is a second thing to learn.
-            label="HIVE-Wide"
+            label={insideStudio ? 'Both branches' : 'HIVE-Wide'}
             selected={everywhere}
             accent={HIVE_WIDE_INK}
             onPress={() => onSelect(ALL_HIVES)}

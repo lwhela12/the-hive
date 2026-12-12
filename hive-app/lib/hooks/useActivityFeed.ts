@@ -1,3 +1,5 @@
+import { studioBoardGroup } from '../studioViews';
+import { insideStudio } from '../studioWorkspace';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { formatDateShort, formatTimeRange } from '../dateUtils';
@@ -37,7 +39,7 @@ async function fetchMentionNotifications(communityId: string, userId: string | u
     .select('id, notification_type, title, content, created_at, related_wish_id, metadata')
     .eq('community_id', communityId)
     .eq('user_id', userId)
-    .in('notification_type', ['board_mention', 'wish_mention', 'chat_mention'])
+    .in('notification_type', insideStudio ? ['board_mention', 'wish_mention'] : ['board_mention', 'wish_mention', 'chat_mention'])
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(20);
@@ -51,7 +53,7 @@ async function fetchMentionNotifications(communityId: string, userId: string | u
       .select('id, notification_type, title, content, created_at, related_wish_id')
       .eq('community_id', communityId)
       .eq('user_id', userId)
-      .in('notification_type', ['board_mention', 'wish_mention', 'chat_mention'])
+      .in('notification_type', insideStudio ? ['board_mention', 'wish_mention'] : ['board_mention', 'wish_mention', 'chat_mention'])
       .gte('created_at', since)
       .order('created_at', { ascending: false })
       .limit(20);
@@ -66,7 +68,7 @@ async function fetchBoardReplyActivity(communityId: string, since: string) {
   const { data, error } = await supabase
     .from('board_replies')
     .select(
-      'id, post_id, parent_reply_id, content, created_at, author_id, author:profiles!board_replies_author_id_fkey(name), post:board_posts!board_replies_post_id_fkey(id, title, category_id, category:board_categories!board_posts_category_id_fkey(name, topic_kind))'
+      'id, post_id, parent_reply_id, content, created_at, author_id, author:profiles!board_replies_author_id_fkey(name), post:board_posts!board_replies_post_id_fkey(id, title, category_id, category:board_categories!board_posts_category_id_fkey(name, topic_kind, community_id, status, reach, audience))'
     )
     .eq('community_id', communityId)
     .gte('created_at', since)
@@ -170,7 +172,7 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
     supabase
       .from('board_posts')
       .select(
-        'id, title, category_id, created_at, author_id, author:profiles!author_id(name), category:board_categories!category_id(name, topic_kind)'
+        'id, title, category_id, created_at, author_id, author:profiles!author_id(name), category:board_categories!category_id(name, topic_kind, community_id, status, reach, audience)'
       )
       .eq('community_id', communityId)
       .gte('created_at', thirtyDaysAgo)
@@ -179,7 +181,7 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
 
     fetchBoardReplyActivity(communityId, thirtyDaysAgo),
 
-    fetchGeneralDiscussionActivity(communityId, thirtyDaysAgo),
+    insideStudio ? [] : fetchGeneralDiscussionActivity(communityId, thirtyDaysAgo),
 
     // Recent member joins
     supabase
@@ -200,7 +202,7 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
       .eq('is_active', true)
       .order('created_at', { ascending: false }),
 
-    fetchNewsletterReleases(thirtyDaysAgo),
+    insideStudio ? [] : fetchNewsletterReleases(thirtyDaysAgo),
   ]);
 
   const items: ActivityItem[] = [];
@@ -306,7 +308,9 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
   // Board posts. The Buzz cannot appear here because it has its own table.
   for (const p of postsRes.data ?? []) {
     const authorName: string = (p as any).author?.name ?? 'Someone';
-    const categoryName: string = (p as any).category?.name ?? 'the board';
+    const category = firstRelation((p as any).category);
+    const categoryName = insideStudio ? (category && studioBoardGroup(category, communityId)) : category?.name ?? 'the board';
+    if (!categoryName) continue;
     const isIntro = categoryName.toLowerCase().includes('intro');
     items.push({
       id: `post_${p.id}`,
@@ -340,7 +344,8 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
     const authorName: string = (r as any).author?.name ?? 'Someone';
     const post = firstRelation((r as any).post);
     const category = firstRelation((post as any)?.category);
-    const categoryName: string = (category as any)?.name ?? 'the board';
+    const categoryName = insideStudio ? (category && studioBoardGroup(category, communityId)) : category?.name ?? 'the board';
+    if (!categoryName) continue;
     const postTitle: string = (post as any)?.title ?? 'a board thread';
     const replyPreview = String((r as any).content ?? '').trim();
     const preview = replyPreview ? ` — ${truncate(replyPreview, 58)}` : '';
@@ -430,7 +435,11 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
   }
 
   items.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  return items.slice(0, 40);
+  // Old release announcements, chat mentions and newsletter notices have no
+  // destination in Studio. Keep the original history available to native.
+  const feed = insideStudio ? items.filter(item => item.type !== 'app_update' &&
+    item.navigatesTo !== 'messages' && item.navigatesTo !== 'buzz') : items;
+  return feed.slice(0, 40);
 }
 
 /**
@@ -451,7 +460,7 @@ async function fetchActivityItems(communityId: string, userId?: string): Promise
  */
 export function useActivityFeed(communityId?: string, userId?: string) {
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['activityFeed', communityId ?? '', userId ?? ''],
+    queryKey: ['activityFeed', communityId ?? '', userId ?? '', ...(insideStudio ? ['studio'] : [])],
     queryFn: () => fetchActivityItems(communityId!, userId),
     enabled: !!communityId,
     staleTime: 2 * 60 * 1000,

@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
 import {
   View,
@@ -593,8 +594,8 @@ function LockedAdminScreen({
   onLedgerPress: () => void;
 }) {
   return (
-    <SafeAreaView className="flex-1 bg-honey-50" edges={['top']}>
-      <SpaceGlobe />
+    <SafeAreaView className="flex-1 bg-honey-50" edges={['top']} style={insideStudio ? { backgroundColor: '#10152b' } : undefined}>
+      {!insideStudio && <SpaceGlobe />}
       <AppHeader title="Admin" tone="wide" />
       <BounceScrollView
         className="flex-1"
@@ -1237,8 +1238,8 @@ export default function AdminScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-honey-50" edges={['top']}>
-      <SpaceGlobe />
+    <SafeAreaView className="flex-1 bg-honey-50" edges={['top']} style={insideStudio ? { backgroundColor: '#10152b' } : undefined}>
+      {!insideStudio && <SpaceGlobe />}
       <AppHeader
         title="Admin"
         tone="wide"
@@ -1334,7 +1335,7 @@ export default function AdminScreen() {
             />
           )}
 
-          {isOwner && (
+          {isOwner && !insideStudio && (
             <NewsletterPanel
               cellStyle={dashboardCellStyle}
               panelStyle={dashboardPanelStyle}

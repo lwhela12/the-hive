@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { Pressable, Text, View } from 'react-native';
 import { HiveMark } from './HiveMark';
 import { WorldMark } from './WorldMark';
@@ -69,8 +70,9 @@ export function ReachPill({
   const markColour = hiveTagMark(owner);
   const shell = hiveChipLook(accent, 'light', hiveDisplayName(owner?.name));
   const travels = reach === 'all_hives';
+  const shared = insideStudio ? 'Both branches' : 'HIVE-Wide';
   const words = travels
-    ? (label?.wide ?? 'HIVE-Wide')
+    ? (label?.wide ?? shared)
     : (label?.hive ?? `${hiveDisplayName(owner?.name)} only`);
 
   /**
@@ -148,7 +150,7 @@ export function ReachPill({
       <View
         style={shellStyle}
         accessible
-        accessibilityLabel={travels ? 'HIVE-Wide. Everyone in every HIVE can see it.' : words}
+        accessibilityLabel={travels ? shared + '. Everyone in every HIVE can see it.' : words}
       >
         {body}
       </View>
@@ -165,8 +167,8 @@ export function ReachPill({
       accessibilityState={{ checked: travels, disabled: !!busy }}
       accessibilityLabel={
         travels
-          ? 'HIVE-Wide. Everyone in every HIVE can see it. Tap to keep it in one HIVE.'
-          : `${words}. Tap to make it HIVE-Wide.`
+          ? shared + '. Everyone in every HIVE can see it. Tap to keep it in one HIVE.'
+          : words + (insideStudio ? '. Tap to share with both branches.' : '. Tap to make it HIVE-Wide.')
       }
       className="active:opacity-70"
       style={shellStyle}

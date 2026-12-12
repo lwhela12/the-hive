@@ -1,3 +1,4 @@
+import { insideStudio } from '../studioWorkspace';
 import { useCallback, useMemo } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -268,12 +269,14 @@ export function useWhatsNext(view: WhatsNextView = 'admin') {
         key: 'end_of_month',
         date: shift(endOfMonth, -2),
         what: 'End of the month goes out',
-        detail: isOwner
-          ? 'What you want in the Buzz, and how the month went. The quarterly rides along the same day.'
-          : 'A couple of minutes: what you want in the Buzz, and how the month went.',
+        detail: insideStudio
+          ? 'A short check-in on how the month went.'
+          : isOwner
+            ? 'What you want in the Buzz, and how the month went. The quarterly rides along the same day.'
+            : 'A couple of minutes: what you want in the Buzz, and how the month went.',
         communityId: null,
       });
-      push({
+      if (!insideStudio) push({
         key: 'buzz',
         date: shift(endOfMonth, 1),
         what: 'The Buzz goes out',

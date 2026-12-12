@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import type { ReactNode } from 'react';
 import type { PressableProps } from 'react-native';
 import { Pressable } from 'react-native';
@@ -44,6 +45,10 @@ export function MemberProfileLink({
     if (!canNavigate || !memberId) return;
 
     onBeforeNavigate?.();
+    if (insideStudio) {
+      router.push({ pathname: '/hive', params: { person: memberId } });
+      return;
+    }
     router.push(
       isCurrentUser
         ? '/profile'
@@ -56,7 +61,7 @@ export function MemberProfileLink({
       onPress={handlePress}
       disabled={!canNavigate}
       accessibilityRole={canNavigate ? 'button' : undefined}
-      accessibilityLabel={canNavigate ? accessibilityLabel ?? `Open ${profileLabel} profile` : undefined}
+      accessibilityLabel={canNavigate ? insideStudio ? 'Show ' + (memberName || 'member') + ' in this branch' : accessibilityLabel ?? `Open ${profileLabel} profile` : undefined}
       hitSlop={hitSlop}
       className={className}
       style={style}

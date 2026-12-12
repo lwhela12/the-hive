@@ -1,3 +1,5 @@
+import { hiveDisplayName } from '../../lib/hiveBrand';
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { supabase } from '../../lib/supabase';
@@ -118,7 +120,8 @@ export function EmailTemplatesPanel({
     <View style={cellStyle}>
       <Panel
         title="The emails we send"
-        tabs={[{ key: 'wide', label: 'HIVE-Wide' }, ...scopes.map(scope => ({ key: scope.id, label: scope.name }))]}
+        tabs={[{ key: 'wide', label: insideStudio ? 'Both branches' : 'HIVE-Wide' },
+          ...scopes.map(scope => ({ key: scope.id, label: hiveDisplayName(scope.name) }))]}
         activeTab={scopeId ?? 'wide'}
         onTabChange={(key: string) => { setScopeId(key === 'wide' ? null : key); setOpen(null); setPosting('idle'); }}
         style={panelStyle}

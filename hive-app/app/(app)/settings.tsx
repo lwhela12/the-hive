@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -15,7 +16,7 @@ import { LinkedLogins } from '../../components/profile/LinkedLogins';
 import { WhoCanSeeYouToggle } from '../../components/ui/WhoCanSeeYouToggle';
 import { BounceScrollView } from '../../components/ui/BounceScrollView';
 import { Switch, SWITCH_GUTTER } from '../../components/ui/Switch';
-import { EMAIL_SETTINGS, type EmailSetting } from '../../lib/emailSettings';
+import { memberEmailSettings as emailSettings, type EmailSetting } from '../../lib/emailSettings';
 
 import { ThinkingBee } from '../../components/ui/ThinkingBee';
 /**
@@ -183,7 +184,7 @@ export default function SettingsScreen() {
     // public marketing site. Nat hit exactly that on her phone (2026-08-06):
     // "it dropped me allllll the way out, all the way to the public site."
     // Every exit names a room inside the app instead.
-    router.replace('/profile');
+    router.replace(insideStudio ? '/hive' : '/profile');
   };
 
   // Reloading the page on the web gets here before the profile has landed.
@@ -307,7 +308,7 @@ export default function SettingsScreen() {
             visible and easy."* The explanatory paragraphs above and below the
             old switch are gone too — the two options now say the whole thing
             themselves. Still the one flag, `profiles.profile_scope`. */}
-        <Section title="Who can see you">
+        <Section title={insideStudio ? "Who can see your name and photo" : "Who can see you"}>
           <Panel>
             <WhoCanSeeYouToggle
               wide={travelOn}
@@ -320,7 +321,7 @@ export default function SettingsScreen() {
           {privacySavedKey === 'profile_scope' && (
             <SavedNote>
               {travelOn
-                ? 'Saved. You are in the HIVE-Wide members list now.'
+                ? (insideStudio ? 'Saved. Members of both branches can see you.' : 'Saved. You are in the HIVE-Wide members list now.')
                 : `Saved. You show up only inside ${hiveDisplayName(community?.name)} now.`}
             </SavedNote>
           )}
@@ -346,7 +347,7 @@ export default function SettingsScreen() {
 
         <Section title="Emails">
           <Panel>
-            {EMAIL_SETTINGS.map((setting, index) => {
+            {emailSettings.map((setting, index) => {
               const on = emailIsOn(setting);
               return (
                 <View key={setting.column}>
@@ -388,7 +389,7 @@ export default function SettingsScreen() {
                 color: MUTED, paddingHorizontal: 16, paddingBottom: 12, marginTop: -6,
               }}
             >
-              Daily answers, board activity, and wishes in your HIVE. Off by default.
+              {insideStudio ? 'Board activity and wishes in your branch. Off by default.' : 'Daily answers, board activity, and wishes in your HIVE. Off by default.'}
             </Text>
           </Panel>
         </Section>

@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { MeetingNoteSection } from '../../components/meetings/MeetingNoteSection';
 import { hiveClothingOrderUrl, openHiveClothing } from '../../lib/hoodieOrdering';
 import { meetingTurnOrder } from '../../lib/meetingTurnOrder';
@@ -297,7 +298,7 @@ const DECKS: Record<'default' | 'tech', DeckDefinition> = {
     },
     wrapupReminders: [
       'Next meeting — second Wednesday of the month',
-      'Newsletter lands in the 1st week',
+      ...(!insideStudio ? ['Newsletter lands in the 1st week'] : []),
       'Dues: $25 / quarter · CashApp $HiveLV',
     ],
   },
@@ -372,7 +373,7 @@ const HIVE_INTRO = {
     { heading: 'A High Definition wish', body: 'One clear ask that someone here can help with.' },
     { heading: 'What We’re Trying', body: 'We share tools and discoveries, then turn a specific ask into a wish when it fits.' },
     { heading: 'Tech HIVE', body: 'Our group for building, learning, and helping each other move forward.' },
-    { heading: 'HIVE-Wide', body: SCOPE_LADDER.find((rung) => rung.key === 'all_hives')!.meaning },
+    { heading: insideStudio ? 'Both branches' : 'HIVE-Wide', body: SCOPE_LADDER.find((rung) => rung.key === 'all_hives')!.meaning },
   ],
 };
 
@@ -392,7 +393,12 @@ const HIVE_INTRO = {
  * Six, because the room has to be able to hold them. Everything else they
  * find by using it.
  */
-const APP_TOUR: { what: string; line: string }[] = [
+const APP_TOUR: { what: string; line: string }[] = insideStudio ? [
+  { what: 'Home', line: 'Tap a photo to see one thing that person has asked for.' },
+  { what: 'Wishes', line: 'Ask for a specific thing someone here could help you do.' },
+  { what: 'Boards', line: 'Find HIVE Approved, HIVE Help and General Discussion.' },
+  { what: 'Surveys', line: 'Check in before the meeting and let us know what you need.' },
+] : [
   { what: 'Wishes', line: 'Say what you actually want, in enough detail that somebody can help.' },
   { what: 'Boards', line: 'Threads for anything worth keeping after tonight.' },
   { what: 'Messages', line: 'Your HIVE\u2019s room, and one-to-one.' },
@@ -4012,7 +4018,7 @@ export default function MeetingHelperScreen() {
                   somebody else's sheet would file their wish as her own. What
                   the room catches for you goes through the live note below,
                   which already addresses the right person. */}
-              {member.id === profile?.id && (introWords || detailSections.length > 0) ? (
+              {!insideStudio && member.id === profile?.id && (introWords || detailSections.length > 0) ? (
                 <Pressable
                   onPress={() => {
                     const words = [introWords, ...detailSections.map((section) => `${section.label}: ${section.text}`)]

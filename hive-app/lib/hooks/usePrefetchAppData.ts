@@ -1,3 +1,5 @@
+import { insideStudio } from '../studioWorkspace';
+import { publicWishesOptions } from './useHiveDataQuery';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
@@ -7,7 +9,6 @@ import { communityEventsQueryOptions } from '../eventQueries';
 import { fetchHoneyPotBalance } from '../honeyPot';
 import { memberRosterQueryOptions } from './useMembersQuery';
 import { fetchCategories } from './useBoardQuery';
-import type { Wish, Profile, BoardCategory } from '../../types';
 
 /**
  * Prefetches critical app data after authentication.
@@ -51,40 +52,22 @@ export function usePrefetchAppData(
     // one you are standing in, which is exactly right for the second key and a
     // safe subset for the first — a wider roster still resolves in ~150ms and
     // this only ever removes waiting.
-    queryClient.prefetchQuery({
+    if (!insideStudio) queryClient.prefetchQuery({
       ...memberRosterQueryOptions([communityId], false),
       staleTime: 2 * 60 * 1000,
     });
-    queryClient.prefetchQuery({
+    if (!insideStudio) queryClient.prefetchQuery({
       ...memberRosterQueryOptions([communityId], true),
       staleTime: 2 * 60 * 1000,
     });
 
-    // 1. Public wishes for HIVE page
-    queryClient.prefetchQuery({
-      queryKey: queryKeys.publicWishes(communityId),
-      queryFn: async () => {
-        const { data } = await supabase
-          .from('wishes')
-          // Narrowed to the 3 fields WishCard/WishDetail actually read — this
-          // used to ship every profile column (bio, hometown, 3MIQ answers)
-          // per wish author on every cold load. Matches useHiveDataQuery.ts's
-          // identical fix, 2026-08-11.
-          .select('*, user:profiles!user_id(id, name, avatar_url)')
-          .eq('status', 'public')
-          .or('is_active.is.true,is_active.is.null')
-          .eq('community_id', communityId)
-          .order('created_at', { ascending: false });
-        return (data as (Wish & { user: Profile })[]) || [];
-      },
-      staleTime: 5 * 60 * 1000,
-    });
+    queryClient.prefetchQuery(publicWishesOptions(communityId, userId));
 
     // 2. Upcoming events for HIVE page
     queryClient.prefetchQuery(communityEventsQueryOptions(communityId, today));
 
     // 3. Chat rooms for Messages page
-    queryClient.prefetchQuery({
+    if (!insideStudio) queryClient.prefetchQuery({
       queryKey: queryKeys.chatRooms(communityId),
       queryFn: async () => {
         const { data, error } = await supabase.rpc('get_chat_rooms_with_data', {
@@ -133,7 +116,7 @@ export function usePrefetchAppData(
     // hand-rolled twin here served a stale shape from cache after the real
     // one learned to include shared HIVE-Wide boards (2026-08-11).
     queryClient.prefetchQuery({
-      queryKey: queryKeys.boardCategories(communityId),
+      queryKey: queryKeys.boardCategories(communityId + ':all'),
       queryFn: () => fetchCategories(communityId, 'hive'),
       staleTime: 10 * 60 * 1000,
     });

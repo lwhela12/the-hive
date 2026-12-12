@@ -3,7 +3,7 @@ import { supabase } from '../supabase';
 import { showAlert } from '../showAlert';
 import { userFacingError } from '../userFacingError';
 import { useAuth } from './useAuth';
-import { EMAIL_SETTINGS, type EmailSetting } from '../emailSettings';
+import { memberEmailSettings as EMAIL_SETTINGS, type EmailSetting } from '../emailSettings';
 
 export type ContactPref = 'email' | 'text' | 'either';
 

@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { useRef, useState } from 'react';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
@@ -177,7 +178,7 @@ export function EndOfMonthForm({ sections, initialAnswers, draftKey, legacyDraft
           </View>;
         })}
         {sharedQuarterQuestions.length > 0 && <View style={{ backgroundColor: '#fffdf5', borderRadius: 16, padding: 16, gap: 12, borderWidth: 2, borderColor: skin.gold }}>
-          <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#313130' }}>HIVE-Wide · looking ahead</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#313130' }}>{insideStudio ? 'Both branches' : 'HIVE-Wide'} · looking ahead</Text>
           {finalQuarter && <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21, color: '#313130' }}>
             We’re moving into the final quarter of the year!
           </Text>}
@@ -187,6 +188,7 @@ export function EndOfMonthForm({ sections, initialAnswers, draftKey, legacyDraft
             : <SurveyQuestionField key={question.id} question={question} index={index} value={answers.month[question.id]}
                 onChange={value => update({ ...answerRef.current, month: { ...answerRef.current.month, [question.id]: value } })}
                 answers={answers.month} />)}
+          {!insideStudio && <>
           <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, lineHeight: 19, color: '#5c5648' }}>
             Haven’t done your 3MIQ, or want to revisit them? You can find them in your profile later, or open them now.
           </Text>
@@ -195,8 +197,9 @@ export function EndOfMonthForm({ sections, initialAnswers, draftKey, legacyDraft
               borderRadius: 999, borderWidth: 1, borderColor: '#8a652f', backgroundColor: '#f5eddc' }}>
             <Text style={{ ...buttonText, color: '#313130' }}>Explore my 3MIQ</Text>
           </Pressable>}
+          </>}
         </View>}
-        {showQuarterAnnouncements && <View style={{ backgroundColor: '#fffdf5', borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: skin.borderStrong }}>
+        {!insideStudio && showQuarterAnnouncements && <View style={{ backgroundColor: '#fffdf5', borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: skin.borderStrong }}>
           <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: 16, color: '#313130' }}>It’s hoodie season!</Text>
           {sections.some(section => section.community.slug === 'default') &&
             <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21, color: '#313130' }}>
@@ -215,12 +218,12 @@ export function EndOfMonthForm({ sections, initialAnswers, draftKey, legacyDraft
         {!completedReview && <HiveHelpPreview disabled={saving} onOpenBoard={categoryId => {
           if (onOpenHiveHelp) void leaveWithDraft(() => onOpenHiveHelp(categoryId));
         }} />}
-        <View style={{ backgroundColor: '#fffdf5', borderRadius: 16, padding: 16, gap: 16, borderWidth: 2, borderColor: skin.gold }}>
+        {(!insideStudio || completedReview) && <View style={{ backgroundColor: '#fffdf5', borderRadius: 16, padding: 16, gap: 16, borderWidth: 2, borderColor: skin.gold }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Image source={hiveSeal(null)} accessibilityLabel="HIVE-Wide logo" contentFit="contain" style={{ width: 48, height: 48 }} />
-            <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#313130' }}>For the Buzz</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#313130' }}>{insideStudio ? 'Past contributions' : 'For the Buzz'}</Text>
           </View>
-          {showNewsletterDeadline && <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21, color: '#313130' }}>
+          {!insideStudio && showNewsletterDeadline && <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21, color: '#313130' }}>
             The newsletter goes out tomorrow. Please add your shout-outs and event plugs today.
           </Text>}
           {!completedReview && <BuzzCalendarPreview />}
@@ -231,7 +234,7 @@ export function EndOfMonthForm({ sections, initialAnswers, draftKey, legacyDraft
                 onChangeText={value => update({ ...answerRef.current, month: { ...answerRef.current.month, [field.id]: value } })} />}
               {completedReview && <Text style={{ fontFamily: 'Lato_400Regular', color: '#5c5648' }}>{String(answers.month[field.id] ?? 'No answer saved')}</Text>}
             </View>)}
-        </View>
+        </View>}
         {error && <Text accessibilityRole="alert" style={{ fontFamily: 'Lato_400Regular', color: '#ffb8b8', lineHeight: 21 }}>{error}</Text>}
         {draftState !== 'idle' && !saved && <Text accessibilityLiveRegion="polite" style={{ fontFamily: 'Lato_400Regular', fontSize: 12, color: skin.inkSoft }}>
           {draftState === 'saving' ? 'Saving on this device…' : draftState === 'saved' ? 'Saved on this device' : 'Could not keep a draft on this device. Keep this page open until you save.'}

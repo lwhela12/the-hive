@@ -1208,12 +1208,12 @@ export default function MeetingsScreen() {
       showAlert(
         hasAudio ? 'Transcribing' : 'Notes Imported',
         hasAudio
-          ? 'The voice memos are transcribing now — the full transcript lands in Meeting Summaries in a few minutes. Then open it and tap Apply Notes when you are ready for Clive.'
-          : 'Saved the notes in Meeting Summaries. Open the summary and tap Apply Notes when you are ready for Clive to create tasks, events, and board posts.'
+          ? 'The voice memos are transcribing now — the full transcript lands in Meeting Summaries in a few minutes. Open it and tap Apply Notes to review suggested updates.'
+          : 'Saved the notes in Meeting Summaries. Open the summary and tap Apply Notes to review suggested tasks, events and board posts.'
       );
     } catch (error) {
       console.error('Error importing meeting notes:', error);
-      showAlert('Import Failed', 'Clive could not import those notes yet. Please try again.');
+      showAlert('Import Failed', 'We couldn’t import those notes. Please try again.');
     } finally {
       setImportingNotes(false);
     }

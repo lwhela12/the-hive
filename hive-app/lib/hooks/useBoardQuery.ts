@@ -86,8 +86,9 @@ interface CategoryStats {
   recentThreads?: { id: string; title: string }[];
 }
 
-async function fetchPostCounts(_communityId: string): Promise<Record<string, CategoryStats>> {
-  const { data, error } = await supabase
+async function fetchPostCounts(categoryIds?: string[]): Promise<Record<string, CategoryStats>> {
+  if (categoryIds && !categoryIds.length) return {};
+  const request = supabase
     .from('board_posts')
     // `archived_at`, and only `archived_at`.
     //
@@ -106,6 +107,7 @@ async function fetchPostCounts(_communityId: string): Promise<Record<string, Cat
     // the result by category id; the screen only renders visible category ids.
     .select('id, category_id, title, status, created_at, last_reply_at')
     .is('archived_at', null);
+  const { data, error } = await (categoryIds ? request.in('category_id', categoryIds) : request);
 
   if (error) {
     console.error('Error fetching post counts:', error);
@@ -137,6 +139,8 @@ async function fetchPostCounts(_communityId: string): Promise<Record<string, Cat
       .map((candidate) => ({ id: candidate.id, title: candidate.title }));
   });
 
+  // Studio sorts by board group and uses last_reply_at from the post.
+  if (categoryIds) return stats;
   const { data: replies, error: repliesError } = await supabase
     .from('board_replies')
     .select('post_id, created_at');
@@ -159,11 +163,13 @@ async function fetchPostCounts(_communityId: string): Promise<Record<string, Cat
   return stats;
 }
 
-async function fetchBoardSearchIndex(_communityId: string): Promise<BoardSearchIndex> {
-  const { data, error } = await supabase
+async function fetchBoardSearchIndex(categoryIds?: string[]): Promise<BoardSearchIndex> {
+  if (categoryIds && !categoryIds.length) return {};
+  const request = supabase
     .from('board_posts')
     .select('id, category_id, title, content, archived_at, created_at, last_reply_at, author:profiles!board_posts_author_id_fkey(id, name, profile_scope, community_memberships(community_id))')
     .order('created_at', { ascending: false });
+  const { data, error } = await (categoryIds ? request.in('category_id', categoryIds) : request);
 
   if (error) {
     console.error('Error fetching board search index:', error);
@@ -292,20 +298,20 @@ async function fetchPosts(
 }
 
 
-export function useBoardPostCountsQuery(communityId?: string) {
+export function useBoardPostCountsQuery(communityId?: string, categoryIds?: string[], enabled = true) {
   return useQuery({
-    queryKey: queryKeys.boardPostCounts(communityId || ''),
-    queryFn: () => fetchPostCounts(communityId!),
-    enabled: !!communityId,
+    queryKey: [...queryKeys.boardPostCounts(communityId || ''), ...(categoryIds ?? [])],
+    queryFn: () => fetchPostCounts(categoryIds),
+    enabled: !!communityId && enabled && (!categoryIds || categoryIds.length > 0),
     staleTime: 5 * 60 * 1000,
   });
 }
 
-export function useBoardSearchIndexQuery(communityId?: string) {
+export function useBoardSearchIndexQuery(communityId?: string, categoryIds?: string[], enabled = true) {
   return useQuery({
-    queryKey: queryKeys.boardSearchIndex(communityId || ''),
-    queryFn: () => fetchBoardSearchIndex(communityId!),
-    enabled: !!communityId,
+    queryKey: [...queryKeys.boardSearchIndex(communityId || ''), ...(categoryIds ?? [])],
+    queryFn: () => fetchBoardSearchIndex(categoryIds),
+    enabled: !!communityId && enabled && (!categoryIds || categoryIds.length > 0),
     staleTime: 2 * 60 * 1000,
   });
 }

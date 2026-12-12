@@ -1,4 +1,6 @@
-import { insideStudio, tellStudio } from '../../lib/studioWorkspace';
+import { useQuery } from '@tanstack/react-query';
+import { StudioPeople } from '../../components/hive/StudioPeople';
+import { insideStudio } from '../../lib/studioWorkspace';
 import { StudioDashboard, type StudioLane } from '../../components/hive/StudioDashboard';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput } from '../../lib/timeInput';
@@ -841,11 +843,13 @@ export default function HiveScreen() {
 
 function HiveHome() {
   const { profile, communityId, communityRole, session, refreshProfile, community, memberships, openHivePicker, wholeHive, switchCommunity, loading: authLoading } = useAuth();
-  const { appNews } = useAppNews();
+  const { appNews } = useAppNews(!insideStudio);
   const router = useRouter();
   const openFeedback = useOpenFeedback();
 
-  const { openWishId, openSurveyId, hive: linkedHiveId, catchup, from } = useLocalSearchParams<{
+  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const { person, openWishId, openSurveyId, hive: linkedHiveId, catchup, from } = useLocalSearchParams<{
+    person?: string;
     openWishId?: string;
     /** A check-in to open on arrival — the check-in email's button (2026-08-15). */
     openSurveyId?: string;
@@ -854,6 +858,11 @@ function HiveHome() {
     catchup?: string;
     from?: string;
   }>();
+  useEffect(() => {
+    if (!insideStudio || !person) return;
+    setOpenPerson(Array.isArray(person) ? person[0] : person);
+    router.setParams({ person: undefined });
+  }, [person, router]);
   const askedWishId = Array.isArray(openWishId) ? openWishId[0] : openWishId;
   const askedHiveId = Array.isArray(linkedHiveId) ? linkedHiveId[0] : linkedHiveId;
 
@@ -1019,7 +1028,7 @@ function HiveHome() {
   const nextCatchUpBatchSize = Math.min(CATCH_UP_BATCH_SIZE, CATCH_UP_MAX_DAYS - catchUpDayCount);
 
   const fetchTodayAnswers = useCallback(async () => {
-    if (!communityId) return;
+    if (insideStudio || !communityId) return;
     const { data, error } = await supabase
       .from('daily_question_answers')
       .select('user_id, answer, created_at, updated_at')
@@ -1049,7 +1058,7 @@ function HiveHome() {
   }, [communityId, todayDateKey, profile?.id]);
 
   const fetchRecentAnswers = useCallback(async () => {
-    if (!communityId) return;
+    if (insideStudio || !communityId) return;
     const dates = getRecentDailyQuestions(questionDeck, catchUpDayCount).map(item => item.dateKey);
     const { data, error } = await supabase
       .from('daily_question_answers')
@@ -1862,7 +1871,28 @@ function HiveHome() {
     communityId ?? undefined,
     currentUserId ?? undefined
   );
-  const [currentMembershipStartedAt, setCurrentMembershipStartedAt] = useState<string | null>(null);
+  const branchMembers = useQuery({
+    queryKey: ['home-members', communityId, currentUserId],
+    enabled: !!communityId && !!currentUserId,
+    staleTime: 2 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('community_memberships')
+        .select('user_id, role, created_at, profiles(id, name, avatar_url)')
+        .eq('community_id', communityId!)
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      type Member = { id: string; name: string; avatar_url?: string | null };
+      const rows = data as unknown as { user_id: string; role: string; created_at: string; profiles: Member | null }[];
+      return {
+        started: rows.find(m => m.user_id === currentUserId)?.created_at,
+        people: rows.flatMap(m => m.profiles?.name && m.user_id === m.profiles.id
+          ? [{ ...m.profiles, role: m.role ?? 'member' }] : []),
+      };
+    },
+  });
+  const currentMembershipStartedAt = branchMembers.data?.started ?? null;
+  const carouselMembers = branchMembers.data?.people ?? [];
 
   // Read state — timestamp-based (for auto-clear) + per-item set (for tap-to-clear)
   const activityReadKey = communityId && currentUserId ? `the-hive:activity-viewed:${communityId}:${currentUserId}` : null;
@@ -2025,7 +2055,7 @@ function HiveHome() {
   // the daily-question Catch-up modal. `from` says where to put you back when
   // the sheet closes — otherwise closing it strands you on the HIVE tab.
   useEffect(() => {
-    if (catchup === '1') {
+    if (!insideStudio && catchup === '1') {
       const origin = Array.isArray(from) ? from[0] : from;
       catchUpReturnRef.current = CATCH_UP_RETURN_PATHS[origin ?? ''] ?? null;
       setShowCatchUpModal(true);
@@ -2124,6 +2154,7 @@ function HiveHome() {
     }
     if (item.related_user_id) {
       const memberId = item.related_user_id;
+      if (insideStudio) return { label: 'Show member', onPress: () => setOpenPerson(memberId) };
       return {
         label: 'Go to profile',
         onPress: () => router.push(
@@ -2164,7 +2195,8 @@ function HiveHome() {
         },
       });
     } else if (destination === 'members') {
-      router.push('/members');
+      if (insideStudio) setOpenPerson(item.sourceId);
+      else router.push('/members');
     } else if (destination === 'wish') {
       openWishFromActivity(item.sourceId);
     } else if (destination === 'event') {
@@ -2264,38 +2296,6 @@ function HiveHome() {
     }, [refetchActivity])
   );
 
-  // Member carousel state
-  const [carouselMembers, setCarouselMembers] = useState<{ id: string; name: string; avatar_url?: string | null; role: string }[]>([]);
-
-  useEffect(() => {
-    if (!communityId) {
-      setCarouselMembers([]);
-      setCurrentMembershipStartedAt(null);
-      return;
-    }
-    supabase
-      .from('community_memberships')
-      .select('user_id, role, created_at, profiles(id, name, avatar_url)')
-      .eq('community_id', communityId)
-      .order('created_at', { ascending: true })
-      .then(({ data }) => {
-        if (data) {
-          const currentMembership = data.find((m: any) => m.user_id === currentUserId);
-          setCurrentMembershipStartedAt(currentMembership?.created_at ?? null);
-          setCarouselMembers(
-            data.map((m: any) => ({
-              id: m.profiles?.id ?? m.user_id,
-              name: m.profiles?.name ?? '',
-              avatar_url: m.profiles?.avatar_url ?? null,
-              role: m.role ?? 'member',
-            })).filter(m => m.name)
-          );
-        } else {
-          setCurrentMembershipStartedAt(null);
-        }
-      });
-  }, [communityId, currentUserId]);
-
   // Use the optimized hive data hook (React Query with caching)
   const {
     publicWishes,
@@ -2304,6 +2304,7 @@ function HiveHome() {
     honeyPotBalance,
     isLoading,
     loading,
+    failed,
     refetch,
   } = useHiveDataQuery(
     communityId ?? undefined,
@@ -2748,7 +2749,7 @@ function HiveHome() {
     && wish.is_active !== false
     && wish.user_id === profile.id
   ), [profile]);
-  const canRefineWish = useCallback((wish: Wish) => (
+  const canRefineWish = useCallback((wish: Wish) => !insideStudio && (
     !!profile && wish.status !== 'fulfilled' && wish.user_id === profile.id
   ), [profile]);
   const canOpenWishActions = useCallback((wish: Wish) => (
@@ -2866,7 +2867,7 @@ function HiveHome() {
   const [unseenNews, setUnseenNews] = useState<AppNewsEntry[]>([]);
   const [newsExpanded, setNewsExpanded] = useState(false);
   useEffect(() => {
-    if (!profile) return;
+    if (insideStudio || !profile) return;
     let cancelled = false;
     // The profile is the truth; the old per-device key is only a fallback for
     // anyone who dismissed this before it moved (Nat 2026-08-02).
@@ -3307,15 +3308,6 @@ function HiveHome() {
   );
 
   function renderStudioHome() {
-    const shortcuts: Record<HomeShortcutKey, () => void> = {
-      honey_pot: () => router.push('/honey-pot' as never),
-      boards: openBoardsHome, messages: () => router.push('/messages'),
-      members: () => router.push('/members'), meetings: () => router.push('/meetings'),
-      profile: () => router.push('/profile'), clive: () => router.push('/(app)' as never),
-      feedback: () => openFeedback({ pathname: '/hive' }),
-      swap_hives: () => tellStudio('branches'),
-      admin: () => router.push('/admin'),
-    };
     const lanes: Record<Exclude<HomeSectionKey, 'shortcuts'>, StudioLane> = {
       activity: {
         id: 'activity', title: 'Recent Activity', short: 'Activity', count: visibleActivityItems.length,
@@ -3329,20 +3321,6 @@ function HiveHome() {
         </>,
         cards: <>
           <ConfettiBurst visible={showActivityConfetti} onDone={() => setShowActivityConfetti(false)} />
-          {unseenNews.length > 0 && <details>
-            <summary>HIVE updates ({unseenNews.length})</summary>
-            {unseenNews.map(entry => <div key={entry.id} className="hs-card">
-              <strong>{entry.title}</strong>
-              {entry.detail && <p>{entry.detail}</p>}
-              {entry.href && <button onClick={() => {
-                if (!entry.href) return;
-                dismissAppNews();
-                if (entry.href.pathname === '/app-feedback') openFeedback({ pathname: '/hive' });
-                else router.push({ pathname: entry.href.pathname as never, params: { from: 'hive', ...entry.href.params } });
-              }}>{entry.action ?? 'Take a look'}</button>}
-            </div>)}
-            <button onClick={dismissAppNews}>Dismiss updates</button>
-          </details>}
           {visibleActivityItems.map(item => {
             const unread = item.timestamp > sessionReadAt && !readItemIds.has(item.id);
             const destination = getActivityDestination(item);
@@ -3398,6 +3376,7 @@ function HiveHome() {
       },
       events: {
         id: 'events', title: 'Upcoming Events', short: 'Events', count: visibleUpcomingEvents.length,
+        retry: failed.events ? () => void refetch() : undefined,
         loading: loading.events, empty: hideBirthdayEvents ? 'No upcoming events with birthdays hidden.' : 'No upcoming events.',
         actions: <>
           <button onClick={() => setShowYearCalendar(true)}>Year calendar</button>
@@ -3424,7 +3403,8 @@ function HiveHome() {
       },
       wishes: {
         id: 'wishes', title: getHdWishTabLabel('public'), short: 'Wishes', count: visibleHdWishes.length,
-        loading: loading.publicWishes && loading.grantedWishes, empty: hdWishesEmptyText,
+        retry: (wishStatusTab === 'public' ? failed.publicWishes : failed.grantedWishes) ? () => void refetch() : undefined,
+        loading: wishStatusTab === 'public' ? loading.publicWishes : loading.grantedWishes, empty: hdWishesEmptyText,
         actions: <>
           <button aria-pressed={wishStatusTab === 'public'} onClick={() => setWishStatusTab('public')}>Open {publicHdWishes.length}</button>
           <button aria-pressed={wishStatusTab === 'granted'} onClick={() => setWishStatusTab('granted')}>Granted {grantedHdWishes.length}</button>
@@ -3440,22 +3420,11 @@ function HiveHome() {
     return <StudioDashboard key={communityId}
       tech={community?.slug === 'tech'}
       lanes={sectionOrder.flatMap(key => key === 'shortcuts' ? [] : [lanes[key]])}
-      question={{
-        prompt: todayQuestion.text, answered: !!mySubmittedAnswer,
-        answer: () => openAnswerModal({ question: todayQuestion, index: todayIndex, dateKey: todayDateKey }, mySubmittedAnswer),
-        catchUp: () => setShowCatchUpModal(true),
-        report: () => router.push({ pathname: '/(app)/members', params: { view: 'swarm' } }),
-        openMember: id => router.push(id === profile?.id ? '/profile' : { pathname: '/(app)/members', params: { memberId: id } }),
-        members: carouselMembers.map(member => ({ ...member,
-          answer: member.id === profile?.id ? mySubmittedAnswer : memberAnswers.get(member.id) ?? '',
-        })).sort((a, b) => Number(!!b.answer) - Number(!!a.answer)
-          || (answerTimestamps.get(b.id) ?? '').localeCompare(answerTimestamps.get(a.id) ?? '')),
-      }}
-      shortcuts={homeShortcuts.map(key => <button key={key} onClick={shortcuts[key]}>
-        {HOME_SHORTCUT_META[key].label}
-        {key === 'honey_pot' && duesEnabled && !loading.honeyPot ? ' · $' + (honeyPotBalance?.toFixed(0) ?? '0') : ''}
-      </button>)}
-      customize={() => { if (!savingSectionOrder) { setEditingShortcutSlot(null); setCustomizeMode(true); } }}
+      people={branchMembers.isError ? <button className="hs-retry" onClick={() => void branchMembers.refetch()}>
+        Couldn’t load branch members. Try again
+      </button> : !branchMembers.isLoading && <StudioPeople members={carouselMembers} userId={currentUserId} branch={communityId}
+        selected={openPerson} choose={setOpenPerson} wishes={publicHdWishes}
+        loading={loading.publicWishes} failed={failed.publicWishes} retry={() => void refetch()} onOpen={openWishFromActivity} />}
     />;
   }
 
@@ -3482,7 +3451,7 @@ function HiveHome() {
     <SafeAreaView className="flex-1" style={{ backgroundColor: '#faf8f3' }} edges={['top']}>
       <AppHeader title="Home" />
 
-      {insideStudio && !customizeMode ? renderStudioHome() : (
+      {insideStudio ? renderStudioHome() : (
       <BounceScrollView
         ref={homeScrollRef}
         className="flex-1"
@@ -3800,7 +3769,7 @@ function HiveHome() {
             <ThinkingBee />
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: '#bd9348' }}>
-                Clive is gathering the latest HIVE buzz...
+                {insideStudio ? 'Loading activity…' : 'Clive is gathering the latest HIVE buzz...'}
               </Text>
               <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 12, color: '#7b6b59', marginTop: 2 }}>
                 Pulling activity, events, questions, and your to-dos.
@@ -4765,7 +4734,7 @@ function HiveHome() {
         communityId={communityId}
         userId={profile?.id}
         onSave={async () => { setShowAddWishModal(false); await refetch(); }}
-        onRefineWithClive={(roughWish) => {
+        onRefineWithClive={insideStudio ? undefined : (roughWish) => {
           setShowAddWishModal(false);
           router.push({ pathname: '/', params: { prefill: `I want to wish for: ${roughWish}` } });
         }}

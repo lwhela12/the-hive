@@ -775,11 +775,11 @@ export function MeetingSummary({ meeting: initialMeeting, onBack, onMeetingUpdat
       const total = data?.preview_counts?.total ?? 0;
       showAlert(
         'Preview ready',
-        `Clive found ${total} proposed update${total === 1 ? '' : 's'} to look over before anything is created.`
+        `Review ${total} proposed update${total === 1 ? '' : 's'} before anything is created.`
       );
     } catch (error) {
       console.error('Error previewing meeting notes:', error);
-      showAlert('Preview failed', 'Clive could not read those notes just now. Please try again.');
+      showAlert('Preview failed', 'We couldn’t read those notes just now. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -821,7 +821,7 @@ export function MeetingSummary({ meeting: initialMeeting, onBack, onMeetingUpdat
       showAlert('Notes applied', `Created ${made}.`);
     } catch (error) {
       console.error('Error applying meeting notes:', error);
-      showAlert('Apply failed', 'Clive could not apply those notes just now. Please try again.');
+      showAlert('Apply failed', 'We couldn’t apply those notes just now. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -912,7 +912,7 @@ export function MeetingSummary({ meeting: initialMeeting, onBack, onMeetingUpdat
         onMeetingUpdated?.(updated as Meeting);
       }
       setCorrectionOpen(false);
-      showAlert('Summary corrected', 'Members and Clive will now use your corrected recap. The automatic original is still preserved.');
+      showAlert('Summary corrected', 'Members will now see your corrected recap. The automatic original is still preserved.');
     } catch (error) {
       console.error('Error correcting meeting summary:', error);
       showAlert('Not saved', 'The corrected summary could not be saved just now. Please try again.');
@@ -1791,7 +1791,7 @@ export function MeetingSummary({ meeting: initialMeeting, onBack, onMeetingUpdat
           <View className="mb-6 bg-honey-50 border border-honey-200 rounded-xl p-4">
             <Text className="text-honey-900 font-semibold">Notes imported</Text>
             <Text className="text-honey-800 mt-1">
-              Have Clive read them and propose action items, calendar events and board
+              Preview suggested action items, calendar events and board
               posts. Nothing is created until you say so.
             </Text>
             <Pressable
@@ -1808,7 +1808,7 @@ export function MeetingSummary({ meeting: initialMeeting, onBack, onMeetingUpdat
 
         {notesHavePreview && (
           <View className="mb-6 bg-honey-50 border border-honey-200 rounded-xl p-4">
-            <Text className="text-honey-900 font-semibold">What Clive found</Text>
+            <Text className="text-honey-900 font-semibold">Suggested updates</Text>
             <Text className="text-honey-800 mt-1">
               {selectedCount} of {proposalCount} ticked. Untick anything you'd rather not create.
             </Text>

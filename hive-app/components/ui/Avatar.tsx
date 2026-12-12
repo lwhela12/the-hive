@@ -201,14 +201,15 @@ interface AvatarProps {
 
 export function Avatar({ name, url, uri, size = 40 }: AvatarProps) {
   const source = useSignedAvatar(url ?? uri);
-
-  if (source) {
+  const [failed, setFailed] = useState<string>();
+  if (source && failed !== source) {
     return (
       <Image
         source={{ uri: source }}
         style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e5e7eb' }}
         contentFit="cover"
         cachePolicy="memory-disk"
+        onError={() => setFailed(source)}
         accessibilityLabel={`${name}'s photo`}
       />
     );

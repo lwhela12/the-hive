@@ -441,8 +441,7 @@ export function AudioRecorder({ onComplete, onCancel }: AudioRecorderProps) {
               Built for full HIVE meetings
             </Text>
             <Text className="text-gray-600 text-xs text-center mt-1">
-              Record the full 2 hour meeting. When you stop, Clive saves the audio,
-              keeps the transcript, and pulls out action items.
+              When you stop recording, HIVE saves the audio and prepares a transcript and suggested action items.
             </Text>
           </View>
         )}

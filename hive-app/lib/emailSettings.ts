@@ -1,3 +1,5 @@
+import { insideStudio } from './studioWorkspace';
+
 /**
  * The emails HIVE sends, and the one list that describes them.
  *
@@ -107,3 +109,15 @@ export const EMAIL_SETTINGS: EmailSetting[] = [
     hint: 'A reply on something you put on a board.',
   },
 ];
+
+// Keep existing email opt-outs accessible without promoting retired tools.
+export const memberEmailSettings: EmailSetting[] = insideStudio ? EMAIL_SETTINGS.map(setting => {
+  switch (setting.column) {
+    case 'email_newsletter_enabled': return { ...setting, label: 'Newsletter emails', hint: '' };
+    case 'email_message_enabled': return { ...setting, label: 'Conversation emails', hint: '' };
+    case 'email_mention_enabled': return { ...setting, hint: 'When someone tags you or your branch.' };
+    case 'email_midpoint_checkin_enabled': return { ...setting, hint: 'A reminder to check in near the end of the month.' };
+    case 'email_post_meeting_recap_enabled': return { ...setting, hint: 'A link to the meeting recap.' };
+    default: return setting;
+  }
+}) : EMAIL_SETTINGS;

@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { WishManageModal } from '../wishes/WishManageModal';
 import { AddWishModal } from '../wishes/AddWishModal';
 import { EditButton } from '../ui/EditButton';
@@ -683,7 +684,7 @@ export function SurveyQuestionField({
         </Text>
       </View>
 
-      {question.id === 'q_quarter_miq' && (
+      {question.id === 'q_quarter_miq' && (!insideStudio || miqEntries.length > 0) && (
         <View style={{ backgroundColor: tint.wash, borderWidth: 1, borderColor: tint.line(0.5), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10, gap: 4 }}>
           {miqEntries.length > 0 ? (
             miqEntries.map(([label, answer]) => (
@@ -786,7 +787,7 @@ export function SurveyQuestionField({
 
           </View>}
           {showNewWish && <View style={{ gap: 12, paddingHorizontal: 14 }}>
-            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            {!insideStudio && <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
               <Pressable accessibilityRole="button" onPress={() => setWriteOwnWish(true)} style={{ padding: 12, borderRadius: 10, backgroundColor: tint.wash }}>
                 <Text style={{ fontFamily: 'Lato_700Bold', color: tint.ink }}>Write my own</Text>
               </Pressable>
@@ -797,8 +798,8 @@ export function SurveyQuestionField({
               } })} style={{ padding: 12, borderRadius: 10, backgroundColor: tint.accent }}>
                 <Text style={{ fontFamily: 'Lato_700Bold', color: 'white' }}>Refine with Clive ✨</Text>
               </Pressable>}
-            </View>
-            {(writeOwnWish || !!textValue.trim()) && <>
+            </View>}
+            {(insideStudio || writeOwnWish || !!textValue.trim()) && <>
               <VoiceTextInput value={textValue} multiline communityId={communityId}
                 placeholder="What would you like this HIVE to help you with?"
                 onChangeText={next => { onChange(next); onSetAnswer?.('q_hd_wish_id', ''); }} />

@@ -1,3 +1,4 @@
+import { insideStudio } from '../lib/studioWorkspace';
 import { legacyEntry, continueInStudio } from '../lib/legacyEntry';
 import type { BranchDestination } from '../lib/hooks/useAuth';
 import { STUDIO_BASE, memberPath } from '../lib/studioMount';
@@ -363,8 +364,9 @@ function RootLayoutInner() {
     setWholeHiveState(next);
   }, []);
   const routePlace = placeForRoute(pathname);
-  const wholeHive =
-    routePlace === 'wide' ? true : routePlace === 'hive' ? false : wholeHiveChoice;
+  // The Studio header always stays in a real branch, including on return
+  // from admin and legacy all-branch bookmarks.
+  const wholeHive = !insideStudio && (routePlace === 'wide' ? true : routePlace === 'hive' ? false : wholeHiveChoice);
   const topChrome = wholeHive ? HIVE_WIDE_HEADER : hiveAccent(community);
   const statusBarStyle = luminance(topChrome) < 0.45 ? 'light' : 'dark';
 
@@ -548,7 +550,7 @@ function RootLayoutInner() {
           id: userId,
           name: authUser.user_metadata?.full_name || 'New Member',
           email: authUser.email || '',
-          avatar_url: authUser.user_metadata?.avatar_url || null,
+          avatar_url: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null,
           role: 'member',
         })
         .select()
