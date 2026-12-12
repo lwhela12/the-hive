@@ -2889,6 +2889,7 @@ export default function MeetingHelperScreen() {
       const canPost = deck.plan.hasHelpFocusHeader && help.ownedBoard && !help.loading && !help.failed
         && canAnnounceFocus(monthKey, todayIso, theme);
       const composing = canPost && editingFocus === monthKey;
+      const focusInk = deckIsOg ? '#452714' : '#22364b';
 
       return (
         <View key={monthStart.toISOString()} style={{ flex: 1 }}>
@@ -2909,16 +2910,20 @@ export default function MeetingHelperScreen() {
             {help.failed && <Pressable onPress={help.retry} accessibilityRole="button">
               <Text style={{ color: CHARCOAL, textDecorationLine: 'underline' }}>Couldn’t check HIVE Help updates. Retry</Text>
             </Pressable>}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: sz(8, 5) }}>
-              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: sz(19, 12), color: GOLD_DEEP, textAlign: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center',
+              backgroundColor: '#efc372', borderRadius: sz(12, 9), paddingVertical: canPost ? 4 : 9, paddingHorizontal: 8,
+              gap: 6, minHeight: 44, marginBottom: sz(8, 5) }}>
+              <Text accessibilityRole="header" style={{ fontFamily: 'Lato_700Bold', fontSize: sz(19, 13), color: focusInk, textAlign: 'center', flexShrink: 1 }}>
                 {help.loading && !theme ? 'Checking HIVE Help…' : helpHeading(theme)}
               </Text>
-              {canPost && <Pressable accessibilityRole="button" disabled={!!monthFocusSaving} hitSlop={6}
+              {canPost && <Pressable accessibilityRole="button" disabled={!!monthFocusSaving} hitSlop={4}
+                accessibilityLabel={`${composing ? 'Cancel' : 'Prepare post'} for ${monthLabel} HIVE Help`}
+                style={{ minHeight: 36, justifyContent: 'center', borderRadius: 7, paddingHorizontal: 12, backgroundColor: focusInk }}
                 onPress={() => {
                   if (!composing) setMonthFocusDrafts(drafts => ({ ...drafts, [monthKey]: drafts[monthKey] ?? theme?.focus ?? '' }));
                   setEditingFocus(composing ? null : monthKey);
                 }}>
-                <Text style={{ color: CHARCOAL, fontSize: sz(16, 12), textDecorationLine: 'underline' }}>
+                <Text style={{ color: '#fff9eb', fontFamily: 'Lato_700Bold', fontSize: sz(16, 13) }}>
                   {composing ? 'Cancel' : 'Prepare post'}
                 </Text>
               </Pressable>}
