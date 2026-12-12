@@ -301,11 +301,18 @@ export default function AppLayout() {
       // Carry the destination through login. A texted link lands here signed
       // out just as often as signed in, and dropping it sent people to Home.
       const returnTo = currentReturnTo(pathname);
-      router.replace(
+      const openLogin = () => router.replace(
         returnTo
           ? ({ pathname: '/(auth)/login', params: { returnTo } } as never)
           : '/(auth)/login'
       );
+      if (studioDocument && returnTo) {
+        // Let Expo finish setting the initial web history entry first. Otherwise
+        // a reload at sign-in can lose a direct link's destination and query.
+        const frame = requestAnimationFrame(openLogin);
+        return () => cancelAnimationFrame(frame);
+      }
+      openLogin();
     } else if (!communityId) {
       router.replace('/join');
     }

@@ -100,6 +100,7 @@ for (const [method, headers, status] of [
 const apparel = 'https://savedyouaseatstudios.com/hive/members/hoodie-studio';
 assert.equal(studioReturnPath(apparel), '/hive/members/branches');
 assert.equal(studioReturnPath(apparel + '?returnTo=%2Fmeeting-helper'), '/hive/members/meeting-helper');
+assert.equal(studioReturnPath(apparel + '?returnTo=%2Fmeeting-helper%3Fball%3D2026'), '/hive/members/meeting-helper?ball=2026');
 assert.equal(studioReturnPath(apparel + '?returnTo=%2Fendofmonth%3Fpart%3D2'), '/hive/members/endofmonth?part=2');
 assert.equal(studioReturnPath(apparel + '?returnTo=%2F%2Fexample.invalid'), '/hive/members/branches');
 
