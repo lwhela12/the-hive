@@ -1,8 +1,12 @@
 // Studio controls the 2027 menu. Existing records and native routes stay intact.
 export const STUDIO_TOOLS = new Set([
-  'home', 'boards', 'meetings', 'surveys', 'meeting-helper',
+  'home', 'calendar', 'wishes', 'boards', 'meetings', 'surveys', 'meeting-helper',
   'honey-pot', 'settings', 'feedback', 'admin',
 ]);
+
+export function studioHomeView(view: unknown) {
+  return view === 'calendar' || view === 'wishes' ? view : 'home';
+}
 
 export function studioRedirect(path: string) {
   if (path === '/hive-wide-boards') return '/board';

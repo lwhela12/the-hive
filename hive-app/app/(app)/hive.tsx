@@ -1,4 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCalendarHelp } from '../../lib/hooks/useCalendarHelp';
+import { helpHeading } from '../../lib/calendarHelp';
+import { studioHomeView } from '../../lib/studioViews';
+import { StudioCalendar } from '../../components/hive/StudioCalendar';
 import { StudioPeople } from '../../components/hive/StudioPeople';
 import { insideStudio } from '../../lib/studioWorkspace';
 import { StudioDashboard, type StudioLane } from '../../components/hive/StudioDashboard';
@@ -129,8 +133,10 @@ function YearCalendarSheet({
   hiveName: string;
   onClose: () => void;
 }) {
+  const { profile, communityId } = useAuth();
+  const help = useCalendarHelp(profile?.id, communityId, visible);
   const months = useMemo(() => {
-    const today = new Date();
+    const today = new Date(pacificToday() + 'T12:00:00');
     const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const result: { key: string; label: string; events: Event[] }[] = [];
 
@@ -180,8 +186,11 @@ function YearCalendarSheet({
           </View>
           <BounceScrollView showsVerticalScrollIndicator contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
             <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, lineHeight: 19, color: '#6f6559', marginBottom: 14 }}>
-              Birthdays stay visible here even when you hide them from the short list on Home.
+              Birthdays stay visible here even when you hide them from the month view.
             </Text>
+            {help.failed && <Pressable accessibilityRole="button" onPress={help.retry}>
+              <Text style={{ color: '#643907', textDecorationLine: 'underline', padding: 12 }}>Couldn’t check HIVE Help updates. Retry</Text>
+            </Pressable>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {months.map((month) => (
                 <View
@@ -192,8 +201,12 @@ function YearCalendarSheet({
                     borderRadius: 16, backgroundColor: '#ffffff', overflow: 'hidden',
                   }}
                 >
-                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14, color: '#8a6b30', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fdf3dc' }}>
+                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14, color: '#fff7e1', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#4b2c17' }}>
                     {month.label}
+                  </Text>
+                  <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14, lineHeight: 20,
+                    color: '#402512', backgroundColor: '#efc36f', paddingHorizontal: 14, paddingVertical: 9 }}>
+                    {help.loading && !help.forMonth(month.key) ? 'Checking HIVE Help…' : helpHeading(help.forMonth(month.key))}
                   </Text>
                   {month.events.length === 0 ? (
                     <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 12.5, color: '#9a8060', paddingHorizontal: 14, paddingVertical: 12 }}>
@@ -233,6 +246,7 @@ function YearCalendarSheet({
 
 type HomeTodo = {
   id: string;
+  due?: string | null;
   emoji: string;
   /** Ionicons name — the check-in's one true mark (gold outline) beats emoji. */
   iconName?: string;
@@ -848,7 +862,10 @@ function HiveHome() {
   const openFeedback = useOpenFeedback();
 
   const [openPerson, setOpenPerson] = useState<string | null>(null);
-  const { person, openWishId, openSurveyId, hive: linkedHiveId, catchup, from } = useLocalSearchParams<{
+  const { person, openWishId, openSurveyId, hive: linkedHiveId, catchup, from, view, month, day } = useLocalSearchParams<{
+    view?: string;
+    month?: string;
+    day?: string;
     person?: string;
     openWishId?: string;
     /** A check-in to open on arrival — the check-in email's button (2026-08-15). */
@@ -858,11 +875,6 @@ function HiveHome() {
     catchup?: string;
     from?: string;
   }>();
-  useEffect(() => {
-    if (!insideStudio || !person) return;
-    setOpenPerson(Array.isArray(person) ? person[0] : person);
-    router.setParams({ person: undefined });
-  }, [person, router]);
   const askedWishId = Array.isArray(openWishId) ? openWishId[0] : openWishId;
   const askedHiveId = Array.isArray(linkedHiveId) ? linkedHiveId[0] : linkedHiveId;
 
@@ -1289,6 +1301,11 @@ function HiveHome() {
   const [eventError, setEventError] = useState<string | null>(null);
   const [homeActionItems, setHomeActionItems] = useState<ActionItem[]>([]);
   const [homeActionLoading, setHomeActionLoading] = useState(false);
+  const [actionLoadFailed, setActionLoadFailed] = useState(false);
+  const actionRequest = useRef(0);
+  const actionScope = useMemo(() => ({ member: profile?.id, branch: communityId }), [profile?.id, communityId]);
+  const activeActionScope = useRef(actionScope);
+  const changingActions = useRef(new Set<string>());
   const [duesCoveredThisQuarter, setDuesCoveredThisQuarter] = useState(false);
   const [duesStatusLoading, setDuesStatusLoading] = useState(false);
   const [duesStatusChecked, setDuesStatusChecked] = useState(false);
@@ -1387,9 +1404,12 @@ function HiveHome() {
   }, []);
 
   const fetchMyActionItems = useCallback(async () => {
-    if (!profile?.id || !communityId) return;
+    // A slow save from the old branch cannot start a refresh in this one.
+    if (!profile?.id || !communityId || activeActionScope.current !== actionScope) return;
+    const request = ++actionRequest.current;
+    setActionLoadFailed(false);
     setHomeActionLoading(true);
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('action_items')
       .select('*, about:profiles!related_user_id(name)')
       .eq('assigned_to', profile.id)
@@ -1397,18 +1417,8 @@ function HiveHome() {
       .order('due_date', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false });
 
-    if (error && String(error.message ?? '').includes('archived_at')) {
-      const fallback = await supabase
-        .from('action_items')
-        .select('*, about:profiles!related_user_id(name)')
-        .eq('assigned_to', profile.id)
-        .eq('community_id', communityId)
-        .order('due_date', { ascending: true, nullsFirst: false })
-        .order('created_at', { ascending: false });
-      data = fallback.data;
-      error = fallback.error;
-    }
-
+    if (request !== actionRequest.current) return;
+    setActionLoadFailed(!!error);
     if (error) {
       console.warn('Could not load action items', error);
       setHomeActionItems([]);
@@ -1429,9 +1439,23 @@ function HiveHome() {
       ));
     }
     setHomeActionLoading(false);
-  }, [profile?.id, communityId]);
+  }, [profile?.id, communityId, actionScope]);
 
-  useEffect(() => { fetchMyActionItems(); }, [fetchMyActionItems]);
+  useEffect(() => {
+    activeActionScope.current = actionScope;
+    setHomeActionItems([]);
+    setSelectedActionItemId(null);
+    setOpenPerson(null);
+    void fetchMyActionItems();
+    return () => { actionRequest.current++; };
+  }, [actionScope, fetchMyActionItems]);
+
+  useEffect(() => {
+    if (!insideStudio || !person || !communityId || !profile?.id) return;
+    setOpenPerson(Array.isArray(person) ? person[0] : person);
+    router.setParams({ person: undefined, view: 'wishes' });
+  }, [person, router, communityId, profile?.id]);
+
 
   const fetchMyDuesStatus = useCallback(async () => {
     // A HIVE with no Honey Pot has no dues to check — skip the transactions
@@ -1494,6 +1518,9 @@ function HiveHome() {
     setManagingWish((current) => (current && current.community_id !== communityId ? null : current));
     setWishToGrant((current) => (current && current.community_id !== communityId ? null : current));
     setSelectedActionItemId((current) => (current ? null : current));
+    setShowAddTaskModal(false);
+    setTaskError(null);
+    setNewTaskText('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [communityId]);
 
@@ -1546,6 +1573,8 @@ function HiveHome() {
   }, [getCurrentDuesReminderPeriodKey]);
 
   const toggleActionItem = useCallback(async (item: ActionItem) => {
+    if (changingActions.current.has(item.id)) return;
+    changingActions.current.add(item.id);
     const completed = !item.completed;
     const completedAt = completed ? new Date().toISOString() : null;
     setHomeActionItems(prev => prev.map(action => (
@@ -1555,12 +1584,13 @@ function HiveHome() {
     )));
     if (completed) triggerCompletion();
 
-    const { error } = await supabase
-      .from('action_items')
-      .update({ completed, completed_at: completedAt } as any)
-      .eq('id', item.id);
-
-    if (error) {
+    try {
+      const { error } = await supabase
+        .from('action_items')
+        .update({ completed, completed_at: completedAt } as any)
+        .eq('id', item.id);
+      if (error) throw error;
+    } catch (error) {
       console.warn('Could not update action item', error);
       setHomeActionItems(prev => prev.map(action => (
         action.id === item.id ? item : action
@@ -1571,6 +1601,8 @@ function HiveHome() {
         'That tick did not save',
         'Your task is back the way it was. Check your connection and tap it again.',
       );
+    } finally {
+      changingActions.current.delete(item.id);
     }
   }, [triggerCompletion]);
 
@@ -1668,6 +1700,7 @@ function HiveHome() {
     } as any);
     taskSaveInFlight.current = false;
     setSavingTask(false);
+    if (activeActionScope.current !== actionScope) return;
 
     if (error) {
       console.warn('Could not add task', error);
@@ -1750,6 +1783,8 @@ function HiveHome() {
     if (activeSurveyStorageKey) removeStoredItem(activeSurveyStorageKey);
     clearSelectedWishResume();
     setSelectedWish(null);
+    setOpenPerson(null);
+    setShowYearCalendar(false);
     setActiveSurvey(null);
     setEditingWish(null);
     setManagingWish(null);
@@ -2154,7 +2189,10 @@ function HiveHome() {
     }
     if (item.related_user_id) {
       const memberId = item.related_user_id;
-      if (insideStudio) return { label: 'Show member', onPress: () => setOpenPerson(memberId) };
+      if (insideStudio) return { label: 'See wishes', onPress: () => {
+        setSelectedActionItemId(null);
+        router.setParams({ view: 'wishes', person: memberId });
+      } };
       return {
         label: 'Go to profile',
         onPress: () => router.push(
@@ -2195,7 +2233,7 @@ function HiveHome() {
         },
       });
     } else if (destination === 'members') {
-      if (insideStudio) setOpenPerson(item.sourceId);
+      if (insideStudio) router.setParams({ view: 'wishes', person: item.sourceId });
       else router.push('/members');
     } else if (destination === 'wish') {
       openWishFromActivity(item.sourceId);
@@ -3008,6 +3046,7 @@ function HiveHome() {
 
       return {
         id: `survey-${s.id}`,
+        due: s.due_date?.slice(0, 10),
         // One mark per rhythm: the clipboard for the monthly, the season
         // marks for the quarter and the year.
         emoji: seasonKind ? SEASON_CHECK_IN_EMOJI[seasonKind] : '📋',
@@ -3051,6 +3090,7 @@ function HiveHome() {
         .join(' · ');
       return {
         id: `action-${a.id}`,
+        due: a.due_date,
         // HIVE Help wears the handshake everywhere, so the mark means the same
         // thing on Home as it does in the tune-up (Nat 2026-07-26). That
         // distinction used to be carried by a drawn icon; it is an emoji now,
@@ -3091,6 +3131,7 @@ function HiveHome() {
       const isDueToday = formatDateKey(today) === dueDateKey;
       return [{
         id: `quarterly-dues-${year}-q${quarter}`,
+        due: dueDateKey,
         emoji: '🍯',
         title: isDueToday ? 'Quarterly dues are due today!' : `Q${quarter} dues are due ${dueDateLabel}`,
         detail: duesStatusLoading
@@ -3308,7 +3349,8 @@ function HiveHome() {
   );
 
   function renderStudioHome() {
-    const lanes: Record<Exclude<HomeSectionKey, 'shortcuts'>, StudioLane> = {
+    const page = openWishId || person ? 'wishes' : studioHomeView(view);
+    const lanes: Record<'activity' | 'wishes', StudioLane> = {
       activity: {
         id: 'activity', title: 'Recent Activity', short: 'Activity', count: visibleActivityItems.length,
         loading: activityLoading, empty: activityMentionsOnly ? 'No mentions yet.' : 'No recent activity.',
@@ -3325,8 +3367,8 @@ function HiveHome() {
             const unread = item.timestamp > sessionReadAt && !readItemIds.has(item.id);
             const destination = getActivityDestination(item);
             const label = !destination ? 'HIVE' : {
-              board: 'Boards', members: 'Members', messages: 'Messages', wish: 'HD Wishes',
-              event: 'Events', tuneup: 'Check-in', buzz: 'The Buzz',
+              board: 'Discussions', members: 'Wishes', messages: 'Messages', wish: 'Wishes',
+              event: 'Calendar', tuneup: 'Check-in', buzz: 'The Buzz',
             }[destination];
             const body = <>
               <div className="hs-title">{item.text}</div>
@@ -3341,68 +3383,8 @@ function HiveHome() {
           })}
         </>,
       },
-      todos: {
-        id: 'todos', title: 'My To Do List', short: 'Tasks', count: visibleTodos.length,
-        loading: homeActionLoading, empty: todoStatusTab === 'open' ? 'You’re all caught up.' : 'No completed tasks yet.',
-        actions: <>
-          <button aria-pressed={todoStatusTab === 'open'} onClick={() => setTodoStatusTab('open')}>Open {openTodos.length}</button>
-          <button aria-pressed={todoStatusTab === 'done'} onClick={() => setTodoStatusTab('done')}>Done {doneTodos.length}</button>
-          {todoStatusTab === 'done' && completedActionCount > 0 && <button onClick={archiveCompletedActionItems}>Archive all</button>}
-        </>,
-        cards: <>
-          <ConfettiBurst visible={showConfetti} onDone={() => setShowConfetti(false)} />
-          {visibleTodos.map(todo => {
-            const archive = todo.onArchive ?? todo.onLongPress;
-            const cta = todo.cta?.replace(/[›→]/g, '').trim();
-            return <div key={todo.id} className="hs-card" data-done={!!todo.isDone}>
-              <div className="hs-task">
-                {todo.onToggle && <button className="hs-check" aria-label={(todo.isDone ? 'Reopen ' : 'Complete ') + todo.title}
-                  aria-pressed={!!todo.isDone} onClick={todo.onToggle}>
-                  {todo.isDone && <Ionicons name="checkmark" color="#fff" size={15} />}
-                </button>}
-                <button className="hs-title" onClick={todo.onPress}>{todo.title}</button>
-              </div>
-              {(todo.detail || archive || cta) && <div className="hs-foot">
-                {todo.detail && <span className={todo.detail.startsWith('Due ') ? 'hs-tag hs-due' : ''}>{todo.detail}</span>}
-                {!todo.isDone && cta && <button className="hs-cta" onClick={todo.ctaOnPress ?? todo.onPress}>{cta}</button>}
-                {archive && <button className="hs-cta" onClick={archive} title="Archive task" aria-label={'Archive ' + todo.title}>
-                  <Ionicons name="archive-outline" size={16} color="#5C515C" />
-                </button>}
-              </div>}
-            </div>;
-          })}
-        </>,
-        add: { label: 'Add task', open: () => { setNewTaskText(''); setTaskError(null); setShowAddTaskModal(true); } },
-      },
-      events: {
-        id: 'events', title: 'Upcoming Events', short: 'Events', count: visibleUpcomingEvents.length,
-        retry: failed.events ? () => void refetch() : undefined,
-        loading: loading.events, empty: hideBirthdayEvents ? 'No upcoming events with birthdays hidden.' : 'No upcoming events.',
-        actions: <>
-          <button onClick={() => setShowYearCalendar(true)}>Year calendar</button>
-          <button aria-pressed={!hideBirthdayEvents} title={hideBirthdayEvents ? 'Show birthdays' : 'Hide birthdays'} onClick={toggleHideBirthdayEvents}>Birthdays</button>
-          <button onClick={showMorePastEvents} disabled={pastEventsLoading}>{pastEventsLoading ? 'Loading…' : pastMonthsShown ? 'Earlier' : 'Past'}</button>
-          {pastMonthsShown > 0 && <button onClick={collapsePastEvents}>Hide past</button>}
-        </>,
-        cards: <>
-          {pastMonthsShown > 0 && <div className="hs-card">
-            <strong>Since {pastWindowLabel}</strong>
-            {!pastEventMonthGroups.length && <p>No past events in this period.</p>}
-            {pastEventMonthGroups.map(group => <div key={group.key}><div className="hs-foot">{group.label}</div>
-              {group.events.map(event => <p key={event.id}>{formatDateShort(event.event_date)} · {event.title}
-                {event.event_time ? ' · ' + formatTimeRange(event.event_time, event.end_time) : ''}
-                {event.location && isInvitedToEvent(event as never, memberships.map(m => m.community_id)) ? ' · ' + event.location : ''}
-              </p>)}
-            </div>)}
-          </div>}
-          {!!visibleUpcomingEvents.length && <div className="hs-events">
-            <EventsList events={visibleUpcomingEvents} onEditEvent={openEditEvent} />
-          </div>}
-        </>,
-        add: { label: 'Add event', open: openCreateEvent },
-      },
       wishes: {
-        id: 'wishes', title: getHdWishTabLabel('public'), short: 'Wishes', count: visibleHdWishes.length,
+        id: 'wishes', title: wishStatusTab === 'public' ? 'Open wishes' : 'Granted wishes', short: 'Wishes', count: visibleHdWishes.length,
         retry: (wishStatusTab === 'public' ? failed.publicWishes : failed.grantedWishes) ? () => void refetch() : undefined,
         loading: wishStatusTab === 'public' ? loading.publicWishes : loading.grantedWishes, empty: hdWishesEmptyText,
         actions: <>
@@ -3417,10 +3399,52 @@ function HiveHome() {
         add: { label: 'Add wish', open: () => setShowAddWishModal(true) },
       },
     };
-    return <StudioDashboard key={communityId}
-      tech={community?.slug === 'tech'}
-      activity={lanes.activity}
-      lanes={sectionOrder.flatMap(key => key === 'shortcuts' || key === 'activity' ? [] : [lanes[key]])}
+    const taskLane = (completed: boolean): StudioLane => {
+      const cards = completed ? doneTodos : openTodos;
+      const title = completed ? 'Done' : 'Open cards';
+      return {
+        id: completed ? 'done' : 'open', title, short: title, count: cards.length,
+        loading: homeActionLoading, retry: actionLoadFailed ? () => void fetchMyActionItems() : undefined,
+        empty: completed ? 'No completed cards yet.' : 'You’re all caught up.',
+        actions: completed && completedActionCount > 0 ?
+          <button type="button" onClick={archiveCompletedActionItems}>Archive completed cards</button> : null,
+        cards: <>
+          {!completed && <ConfettiBurst visible={showConfetti} onDone={() => setShowConfetti(false)} />}
+          {cards.map(todo => {
+            const archive = todo.onArchive ?? todo.onLongPress;
+            const cta = todo.cta?.replace(/[›→]/g, '').trim();
+            return <article key={todo.id} className="hs-card" data-done={completed} draggable={todo.id.startsWith('action-') && Boolean(todo.onToggle)}>
+              <div className="hs-task">
+                {todo.onToggle && <button type="button" className="hs-check" aria-label={(completed ? 'Reopen ' : 'Complete ') + todo.title}
+                  aria-pressed={completed} onClick={todo.onToggle}>
+                  {completed && <Ionicons name="checkmark" color="#fff" size={15} />}
+                </button>}
+                <button className="hs-title" type="button" onClick={todo.onPress}>{todo.title}</button>
+              </div>
+              {(todo.detail || archive || cta) && <div className="hs-foot">
+                {todo.detail && <span className={todo.detail.startsWith('Due ') ? 'hs-tag hs-due' : ''}>{todo.detail}</span>}
+                {!completed && cta && <button className="hs-cta" type="button" onClick={todo.ctaOnPress ?? todo.onPress}>{cta}</button>}
+                {archive && <button className="hs-cta" type="button" onClick={archive} title="Archive card" aria-label={'Archive ' + todo.title}>
+                  <Ionicons name="archive-outline" size={16} color="#5C515C" />
+                </button>}
+              </div>}
+            </article>;
+          })}
+        </>,
+        add: completed ? undefined : { label: 'Add card', open: () => {
+          setNewTaskText(''); setTaskError(null); setShowAddTaskModal(true);
+        } },
+      };
+    };
+    return <StudioDashboard key={communityId} view={page} tech={community?.slug === 'tech'}
+      activity={lanes.activity} active={taskLane(false)} done={taskLane(true)} wishes={lanes.wishes}
+      calendar={<StudioCalendar today={todayKey} member={currentUserId} branch={communityId}
+        events={upcomingEvents} tasks={openTodos} busy={loading.events}
+        retry={failed.events ? () => void refetch() : undefined} monthParam={month} dayParam={day}
+        hideBirthdays={hideBirthdayEvents} toggleBirthdays={toggleHideBirthdayEvents}
+        openYear={() => setShowYearCalendar(true)}
+        add={selected => { openCreateEvent(); if (selected) setEventDate(formatDateForInput(selected)); }}
+        renderEvents={rows => <EventsList events={rows} onEditEvent={openEditEvent} />} />}
       people={branchMembers.isError ? <button className="hs-retry" onClick={() => void branchMembers.refetch()}>
         Couldn’t load branch members. Try again
       </button> : !branchMembers.isLoading && <StudioPeople members={carouselMembers} userId={currentUserId} branch={communityId}
@@ -4534,6 +4558,7 @@ function HiveHome() {
                           event sheet reads like Clive's bar and the boards
                           instead of like a grey web form. */}
                       <ComposerBar
+                        tone="light"
                         variant="form"
                         containerClassName="mb-3"
                         placeholder="Event Title"
@@ -4637,6 +4662,7 @@ function HiveHome() {
                       {/* The mic was on a strip under this box. It is inside the
                           border now, on the box's own footer. */}
                       <ComposerBar
+                        tone="light"
                         variant="form"
                         containerClassName="mb-4"
                         placeholder="Description (optional)"
@@ -4764,13 +4790,14 @@ function HiveHome() {
           <Pressable onPress={e => e.stopPropagation()} style={{ backgroundColor: '#fffdf5', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '88%', overflow: 'hidden' }}>
             <BounceScrollView contentContainerStyle={{ padding: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             <View style={{ width: 36, height: 4, backgroundColor: 'rgba(189,147,72,0.3)', borderRadius: 2, alignSelf: 'center', marginBottom: 20 }} />
-            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#2d2d2d', marginBottom: 4 }}>Add a Task</Text>
-            <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: '#9a8060', marginBottom: 16 }}>Add something to your personal to-do list</Text>
+            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#2d2d2d', marginBottom: 4 }}>{insideStudio ? 'Add a card' : 'Add a Task'}</Text>
+            <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: insideStudio ? '#75511E' : '#9a8060', marginBottom: 16 }}>{insideStudio ? 'This card is for you in this HIVE.' : 'Add something to your personal to-do list'}</Text>
             {/* A task is words, so it gets the shared box with the mic on its
                 own footer — the mic used to sit on a strip underneath.
                 The cap was 300 characters, which runs out inside one honest
                 sentence about what you actually have to do; 1,000 now. */}
             <ComposerBar
+              tone="light"
               variant="form"
               containerClassName="mb-4"
               value={newTaskText}
@@ -4797,15 +4824,15 @@ function HiveHome() {
               onPress={handleAddTask}
               disabled={savingTask || !newTaskText.trim()}
               style={({ pressed }) => ({
-                backgroundColor: newTaskText.trim() ? '#bd9348' : '#e5e7eb',
+                backgroundColor: insideStudio ? (newTaskText.trim() ? '#58320F' : '#E8CEA0') : newTaskText.trim() ? '#bd9348' : '#e5e7eb',
                 borderRadius: 14,
                 paddingVertical: 14,
                 alignItems: 'center',
                 opacity: pressed ? 0.8 : 1,
               })}
             >
-              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 16, color: newTaskText.trim() ? 'white' : '#a09274' }}>
-                {savingTask ? 'Saving...' : 'Add Task'}
+              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 16, color: newTaskText.trim() ? 'white' : insideStudio ? '#694619' : '#a09274' }}>
+                {savingTask ? 'Saving…' : insideStudio ? 'Add card' : 'Add Task'}
               </Text>
             </Pressable>
             </BounceScrollView>
@@ -4846,11 +4873,11 @@ function HiveHome() {
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#2d2d2d', marginBottom: 4 }}>Task</Text>
+                    <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 18, color: '#2d2d2d', marginBottom: 4 }}>{insideStudio ? 'Card' : 'Task'}</Text>
                     <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: '#9a8060' }}>
                       {selectedActionItem.completed
                         ? `Completed${selectedActionItem.completed_at ? ` · ${formatDateShort(selectedActionItem.completed_at)}` : ''}`
-                        : selectedActionItem.due_date ? `Due ${formatDateShort(selectedActionItem.due_date)}` : 'On your personal to-do list'}
+                        : selectedActionItem.due_date ? `Due ${formatDateShort(selectedActionItem.due_date)}` : insideStudio ? 'On your board' : 'On your personal to-do list'}
                     </Text>
                   </View>
                   <CloseButton
@@ -4869,6 +4896,7 @@ function HiveHome() {
                 {editingActionItemId === selectedActionItem.id ? (
                   <View style={{ marginBottom: 18 }}>
                     <ComposerBar
+                      tone="light"
                       variant="form"
                       value={taskEditText}
                       onChangeText={(next) => {

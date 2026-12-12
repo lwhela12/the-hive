@@ -205,12 +205,12 @@ export function QuickAdd({
           <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: 21, color: INK }}>Quick Add</Text>
+                <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: 21, color: INK }}>{insideStudio ? 'Meeting note' : 'Quick Add'}</Text>
                 <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 12.5, color: QUIET, marginTop: 3 }}>
                   {insideStudio ? 'Add a note to the News from Nat meeting slide.' : 'Put the thought where you will find it later.'}
                 </Text>
               </View>
-              <Pressable onPress={onClose} accessibilityLabel="Close Quick Add" hitSlop={8}>
+              <Pressable onPress={onClose} accessibilityLabel={insideStudio ? 'Close meeting note' : 'Close Quick Add'} hitSlop={8}>
                 <Ionicons name="close" size={24} color={INK} />
               </Pressable>
             </View>

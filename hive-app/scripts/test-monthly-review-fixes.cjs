@@ -49,7 +49,7 @@ assert.equal(eligibleSurveyEvent(privateOgBirthday, ['og', 'tech'], start, '2026
 assert.equal(eligibleSurveyEvent(privateOgBirthday, ['tech'], start, '2026-10-28'), false, 'OG birthday stays private');
 assert.equal(eligibleSurveyEvent(privateTechEvent, ['og', 'tech'], start, '2026-10-28'), true, 'Tech member sees private Tech event');
 assert.equal(eligibleSurveyEvent(privateTechEvent, ['og'], start, '2026-10-28'), false, 'OG-only member cannot see private Tech event');
-assert.equal(surveyEventVisibilityLabel(meetingDates[0]), 'OG HIVE');
+assert.equal(surveyEventVisibilityLabel(meetingDates[0]), 'Legacy HIVE');
 assert.equal(surveyEventVisibilityLabel(meetingDates[1]), 'HIVE-Wide', 'visibility label does not imply Tech invites everyone');
 assert.equal(surveyEventVisibilityLabel(privateTechEvent), 'Tech HIVE');
 assert.equal(isInvitedToEvent(meetingDates[0], ['og']), true, 'OG member can see own meeting time');
@@ -80,6 +80,30 @@ const surveyCalendarSource = fs.readFileSync(path.resolve('components/surveys/Bu
 assert.ok(surveyCalendarSource.includes('>Upcoming events:</Text>'));
 assert.ok(!surveyCalendarSource.includes('Show all ') && !surveyCalendarSource.includes('rows.slice(0, 5)'), 'the full qualifying list renders without a toggle');
 
+// The same plan drives Calendar, the year sheet and Meeting Helper.
+const { calendarHelp, helpHeading, canAnnounceFocus } = load(path.resolve('lib/calendarHelp.ts'));
+const { HIVE_HELP_2027 } = load(path.resolve('lib/hiveHelp2027.ts'));
+assert.equal(HIVE_HELP_2027.length, 12);
+for (let number = 1; number <= 12; number++) {
+  const month = String(number).padStart(2, '0');
+  const theme = calendarHelp('2027-' + month);
+  assert.equal(theme.month, number);
+  assert.equal(theme.status, [3, 4, 5].includes(number) ? 'proposed' : 'planned');
+  assert.equal(helpHeading(theme).includes('proposed'), theme.status === 'proposed');
+  assert.equal(calendarHelp('2026-' + month), null);
+  assert.equal(calendarHelp('2028-' + month), null);
+}
+assert.equal(calendarHelp('2027-13'), null);
+assert.equal(canAnnounceFocus('2027-03', '2026-12-12', calendarHelp('2027-03')), true);
+assert.equal(canAnnounceFocus('2027-04', '2026-12-12', calendarHelp('2027-04')), false);
+assert.equal(canAnnounceFocus('2026-12', '2027-01-01', null), false);
+assert.equal(canAnnounceFocus('2027-01', '2026-12-12', { status: 'posted' }), false);
+assert.equal(calendarHelp('2027-01').focus, 'Meet the group and establish the year');
+assert.equal(calendarHelp('2027-03', [
+  { title: 'March HIVE Help — next year', created_at: '2028-03-01T10:00:00Z' },
+  { title: 'March HIVE Helpers — updated plan', created_at: '2027-02-15T10:00:00Z' },
+  { title: 'March HIVE Help — prior plan', created_at: '2026-12-30T10:00:00Z' },
+]).focus, 'Updated plan');
 const helpPosts = [
   { id: 'quarter', title: 'HIVE Help — Meals for our neighbors', content: 'Quarter overview', created_at: '2026-10-01T19:00:00Z', visibility: 'all_hives' },
   { id: 'oct', title: 'October HIVE Help — collect your plastic to-go containers', content: 'Existing October thread', created_at: '2026-09-23T18:00:00Z', visibility: 'members' },

@@ -1,3 +1,5 @@
+import { canAnnounceFocus, helpHeading } from '../../lib/calendarHelp';
+import { useCalendarHelp } from '../../lib/hooks/useCalendarHelp';
 import { insideStudio } from '../../lib/studioWorkspace';
 import { MeetingNoteSection } from '../../components/meetings/MeetingNoteSection';
 import { hiveClothingOrderUrl, openHiveClothing } from '../../lib/hoodieOrdering';
@@ -834,7 +836,7 @@ export default function MeetingHelperScreen() {
   const [wishes, setWishes] = useState<DeckWish[]>([]);
   const [grantedWishes, setGrantedWishes] = useState<GrantedWish[]>([]);
   const [pastHangs, setPastHangs] = useState<DeckEvent[]>([]);
-  const [helperPosts, setHelperPosts] = useState<HangIdea[]>([]);
+  const help = useCalendarHelp(profile?.id, communityId);
   const [completedAssists, setCompletedAssists] = useState<
     { id: string; description: string; assignedTo: string | null; relatedUserId: string | null; assigneeName: string }[]
   >([]);
@@ -1034,9 +1036,9 @@ export default function MeetingHelperScreen() {
     return () => clearInterval(tick);
   }, []);
 
-  // Each month's HIVE Help focus lives in that month's calendar header —
-  // type it there and the "{Month} HIVE Helpers — {focus}" board thread is
-  // created automatically.
+  // Annual suggestions are read-only until the board owner chooses to post.
+  const [editingFocus, setEditingFocus] = useState<string | null>(null);
+  const postingFocus = useRef(false);
   const [monthFocusDrafts, setMonthFocusDrafts] = useState<Record<string, string>>({});
   const [monthFocusSaving, setMonthFocusSaving] = useState<string | null>(null);
 
@@ -1383,28 +1385,6 @@ export default function MeetingHelperScreen() {
         })));
       })().catch((error) => console.warn('Could not load live notes', error)),
 
-      // Kudos: recent 15-min helper posts from the helper log board
-      (async () => {
-        const { data: categories } = await supabase
-          .from('board_categories')
-          .select('id, name, status')
-          .eq('community_id', communityId)
-          .or('topic_kind.eq.helper_log,name.ilike.%HIVE Helpers%');
-        const helperBoard = ((categories ?? []) as { id: string; status?: string | null }[])
-          .find((row) => !row.status || row.status === 'active');
-        if (!helperBoard) {
-          setHelperPosts([]);
-          return;
-        }
-        const { data: posts } = await supabase
-          .from('board_posts')
-          .select('id, title')
-          .eq('category_id', helperBoard.id)
-          .gte('created_at', sinceIso)
-          .order('created_at', { ascending: false })
-          .limit(6);
-        setHelperPosts((posts ?? []) as HangIdea[]);
-      })().catch((error) => console.warn('Could not load helper posts', error)),
     ]);
   }, [communityId, deckIsOg]);
 
@@ -1542,7 +1522,7 @@ export default function MeetingHelperScreen() {
       // The idea has been claimed — disarm so the next day you tap starts fresh.
       setArmedHangIdea(null);
       await loadDeckData();
-      if (deckSlug === 'tech') showAlert('On the calendar', `${newEvent.title} is saved. Find its details and info link under Upcoming Events on Tech HIVE Home.`);
+      if (deckSlug === 'tech') showAlert('On the calendar', `${newEvent.title} is saved. Find its details and info link in the Tech HIVE calendar.`);
     } catch (error: any) {
       setQuickAddError(userFacingError(error, 'The event did not save. Your details are still here — please try again.'));
     } finally {
@@ -1586,23 +1566,17 @@ export default function MeetingHelperScreen() {
     await loadDeckData();
   };
 
-  const handlePostHelpFocus = async (monthLabel: string) => {
-    const focus = (monthFocusDrafts[monthLabel] ?? '').trim();
-    if (!focus || !communityId || !profile || monthFocusSaving) return;
-    setMonthFocusSaving(monthLabel);
+  const handlePostHelpFocus = async (monthLabel: string, monthKey: string) => {
+    const focus = (monthFocusDrafts[monthKey] ?? '').trim();
+    if (!focus || !communityId || !profile || postingFocus.current || editingFocus !== monthKey ||
+        !deck.plan.hasHelpFocusHeader || !help.ownedBoard || help.failed || help.loading ||
+        !canAnnounceFocus(monthKey, getLocalIsoDate(new Date()), help.forMonth(monthKey))) return;
+    postingFocus.current = true;
+    setMonthFocusSaving(monthKey);
     try {
-      const { data: categories } = await supabase
-        .from('board_categories')
-        .select('id, name, status')
-        .eq('community_id', communityId)
-        .or('topic_kind.eq.helper_log,name.ilike.%HIVE Helpers%');
-      const helperBoard = ((categories ?? []) as { id: string; status?: string | null }[])
-        .find((row) => !row.status || row.status === 'active');
-      if (!helperBoard) throw new Error('No HIVE Help board found');
-
       const { error } = await (supabase as any).from('board_posts').insert({
         community_id: communityId,
-        category_id: helperBoard.id,
+        category_id: help.ownedBoard,
         author_id: profile.id,
         title: `${monthLabel} HIVE Help — ${focus}`,
         content: `${monthLabel}'s HIVE Help focus: ${focus}\n\n(Decided together at the meeting — log your helps in this thread!)`,
@@ -1614,7 +1588,7 @@ export default function MeetingHelperScreen() {
       if (members.length > 0) {
         const monthMeeting = events.find(
           (event) => event.event_type === 'meeting'
-            && new Date(`${event.event_date}T12:00:00`).toLocaleString('en-US', { month: 'long' }) === monthLabel
+            && event.event_date.slice(0, 7) === monthKey
         );
 
         // One live focus at a time. Every earlier focus's still-open to-do
@@ -1644,12 +1618,14 @@ export default function MeetingHelperScreen() {
         if (fanError) console.warn('Focus to-do fan-out skipped:', fanError);
       }
 
-      setMonthFocusDrafts((drafts) => ({ ...drafts, [monthLabel]: '' }));
-      await loadDeckData();
+      setMonthFocusDrafts((drafts) => ({ ...drafts, [monthKey]: '' }));
+      setEditingFocus(null);
+      await Promise.all([help.retry(), loadDeckData()]);
     } catch (error) {
       console.error('Could not post HIVE Help focus:', error);
-      showAlert('Hmm', 'Could not post the new focus — try again, or use the Boards tab.');
+      showAlert('Hmm', 'Could not post the new focus — try again, or open Discussions.');
     } finally {
+      postingFocus.current = false;
       setMonthFocusSaving(null);
     }
   };
@@ -2908,19 +2884,16 @@ export default function MeetingHelperScreen() {
       }
 
       const monthLabel = monthStart.toLocaleDateString('en-US', { month: 'long' });
-      // This month's HIVE Help focus lives right in the calendar header —
-      // read from the "{Month} HIVE Helpers — {focus}" board thread, or type
-      // it here and the thread is created automatically.
-      // Canonical: "{Month} HIVE Help — {Focus}"; legacy "HIVE Helpers" still parses.
-      const focusPattern = new RegExp(`^${monthLabel}\\s+HIVE Help(?:ers)?\\s*[—–-]+\\s*(.+)$`, 'i');
-      const existingFocus = helperPosts
-        .map((post) => (post.title ?? '').trim().match(focusPattern)?.[1])
-        .find((match) => !!match);
+      const monthKey = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}`;
+      const theme = help.forMonth(monthKey);
+      const canPost = deck.plan.hasHelpFocusHeader && help.ownedBoard && !help.loading && !help.failed
+        && canAnnounceFocus(monthKey, todayIso, theme);
+      const composing = canPost && editingFocus === monthKey;
 
       return (
         <View key={monthStart.toISOString()} style={{ flex: 1 }}>
           <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: sz(26, 16), color: CHARCOAL, marginBottom: sz(8, 5) }}>
-            {monthLabel}
+            {monthLabel} {monthStart.getFullYear()}
           </Text>
           <View
             style={{
@@ -2931,43 +2904,43 @@ export default function MeetingHelperScreen() {
               padding: sz(10, 6),
             }}
           >
-            {/* The month's HIVE Help focus lives top-center of the calendar —
-                type it here and the board thread is created automatically.
-                Only for a HIVE that has chosen to run HIVE Help: Tech is
-                still deciding whether it wants one, so Tech's calendar
-                doesn't carry the controls for running it. */}
-            {!deck.plan.hasHelpFocusHeader ? null : existingFocus ? (
-              <Text
-                numberOfLines={1}
-                style={{ fontFamily: 'Lato_400Regular', fontStyle: 'italic', fontSize: sz(19, 12), color: GOLD_DEEP, textAlign: 'center', marginBottom: sz(8, 5) }}
-              >
-                Help Focus: {existingFocus.replace(/!+$/, '')}
+            {/* The shared monthly heading is visible to both branches. Only
+                Legacy's existing meeting workflow can publish a focus. */}
+            {help.failed && <Pressable onPress={help.retry} accessibilityRole="button">
+              <Text style={{ color: CHARCOAL, textDecorationLine: 'underline' }}>Couldn’t check HIVE Help updates. Retry</Text>
+            </Pressable>}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: sz(8, 5) }}>
+              <Text style={{ fontFamily: 'Lato_700Bold', fontSize: sz(19, 12), color: GOLD_DEEP, textAlign: 'center' }}>
+                {help.loading && !theme ? 'Checking HIVE Help…' : helpHeading(theme)}
               </Text>
-            ) : (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: sz(8, 5), justifyContent: 'center', marginBottom: sz(8, 5) }}>
-                <Text style={{ fontFamily: 'Lato_400Regular', fontStyle: 'italic', fontSize: sz(18, 11), color: GOLD_DEEP }}>
-                  Help Focus:
+              {canPost && <Pressable accessibilityRole="button" disabled={!!monthFocusSaving} hitSlop={6}
+                onPress={() => {
+                  if (!composing) setMonthFocusDrafts(drafts => ({ ...drafts, [monthKey]: drafts[monthKey] ?? theme?.focus ?? '' }));
+                  setEditingFocus(composing ? null : monthKey);
+                }}>
+                <Text style={{ color: CHARCOAL, fontSize: sz(16, 12), textDecorationLine: 'underline' }}>
+                  {composing ? 'Cancel' : 'Prepare post'}
                 </Text>
-                {/* A month's focus is a phrase somebody says out loud in the
-                    room — "pick up trash on your walk" — so it takes the
-                    composer and its microphone rather than a bare underline.
-                    Press enter and the board thread is created. */}
-                <ComposerBar
-                  variant="form"
-                  value={monthFocusDrafts[monthLabel] ?? ''}
-                  onChangeText={(next) => setMonthFocusDrafts((drafts) => ({
-                    ...drafts,
-                    [monthLabel]: typeof next === 'function' ? next(drafts[monthLabel] ?? '') : next,
-                  }))}
-                  onSubmit={() => handlePostHelpFocus(monthLabel)}
-                  submitting={monthFocusSaving === monthLabel}
-                  placeholder={monthFocusSaving === monthLabel ? 'posting…' : 'type it, press enter'}
-                  multiline={false}
-                  containerClassName="flex-1"
-                  fieldClassName={isTV ? 'text-[18px]' : 'text-[12px]'}
-                />
-              </View>
-            )}
+              </Pressable>}
+            </View>
+            {composing && <View style={{ marginBottom: sz(8, 5) }}>
+              <Text style={{ fontSize: sz(16, 12), color: CHARCOAL }}>
+                Enter posts to HIVE Help and replaces open Legacy focus reminders.
+              </Text>
+              <ComposerBar
+                variant="form"
+                value={monthFocusDrafts[monthKey] ?? ''}
+                onChangeText={(next) => setMonthFocusDrafts((drafts) => ({
+                  ...drafts,
+                  [monthKey]: typeof next === 'function' ? next(drafts[monthKey] ?? '') : next,
+                }))}
+                onSubmit={() => handlePostHelpFocus(monthLabel, monthKey)}
+                submitting={monthFocusSaving === monthKey}
+                placeholder={monthFocusSaving === monthKey ? 'Posting…' : 'Monthly focus'}
+                multiline={false}
+                fieldClassName={isTV ? 'text-[18px]' : 'text-[12px]'}
+              />
+            </View>}
             <View style={{ flexDirection: 'row', marginBottom: sz(6, 4) }}>
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayLabel) => (
                 <Text

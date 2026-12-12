@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { dashboardCss } from './studioDashboardStyle';
 
 export type StudioLane = {
@@ -16,16 +16,41 @@ export type StudioLane = {
 
 // Web-only content for the Studio rail. Lanes use the same view models and
 // action callbacks as the native home, including survey receipts and scope.
-export function StudioDashboard({ lanes, activity, tech, people }: {
+export function StudioDashboard({ view, active, done, activity, wishes, calendar, tech, people }: {
+  view: 'home' | 'calendar' | 'wishes';
+  active: StudioLane;
+  done: StudioLane;
   activity: StudioLane;
-  lanes: StudioLane[];
+  wishes: StudioLane;
+  calendar: ReactNode;
   tech: boolean;
   people: ReactNode;
 }) {
-  const rail = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const selected = useRef(0);
+  // Only a layout hint. The member app never receives planning cards.
+  const docked = view === 'home' && window.frameElement?.getAttribute('data-hive-lane') === 'yes';
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width:660px)').matches);
+  useEffect(() => {
+    const screen = window.matchMedia('(max-width:660px)');
+    const resize = () => setCompact(screen.matches);
+    screen.addEventListener('change', resize);
+    return () => screen.removeEventListener('change', resize);
+  }, []);
+  const oneLane = docked || compact;
   const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [view]);
+  // A drop uses the same saved completion action as the keyboard/tap check.
+  // Only real action cards are draggable. Surveys keep their own completion rules.
+  const drag = useRef<HTMLButtonElement | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  function resetDrag() {
+    drag.current = null;
+    setOver(null);
+  }
+  function target(event: DragEvent) {
+    if (!drag.current?.isConnected) return null;
+    const lane = (event.target as Element).closest<HTMLElement>('[data-lane]');
+    return lane && !lane.contains(drag.current) ? lane.dataset.lane : null;
+  }
   const details = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const activityBar = useRef<HTMLDivElement>(null);
@@ -43,45 +68,37 @@ export function StudioDashboard({ lanes, activity, tech, people }: {
     return () => document.removeEventListener('keydown', dismiss);
   }, [open]);
   return (
-    <div className="hs-board" data-tech={tech}>
+    <div className="hs-board" data-tech={tech} data-view={view} data-docked={docked}>
       <style>{dashboardCss}</style>
-      {people}
-      <div className="hs-overflow">
-        <nav className="hs-jump" aria-label="Dashboard columns">
-          {lanes.map((lane, index) => (
-            <button key={lane.id} aria-pressed={index === active} onClick={() => {
-              const el = rail.current?.children[index] as HTMLElement | undefined;
-              if (el) rail.current?.scrollTo({ left: el.offsetLeft, behavior: 'instant' });
-              selected.current = index;
-              setActive(index);
-            }}>{lane.short}</button>
-          ))}
-        </nav>
-      </div>
-      <div className="hs-lanes" ref={rail} onScroll={event => {
-        const el = event.currentTarget;
-        const step = (el.children[1] as HTMLElement | undefined)?.offsetLeft;
-        if (!step) return;
-        const first = Math.max(0, Math.round(el.scrollLeft / step));
-        const end = first + Math.max(1, Math.round(el.clientWidth / step));
-        if (selected.current < first || selected.current >= end) {
-          selected.current = Math.min(lanes.length - 1, first);
-          setActive(selected.current);
-        }
-      }}>
-        {lanes.map(lane => (
-          <section className="hs-lane" key={lane.id} aria-label={lane.title}>
-            <header>
-              <h2>{lane.title}</h2>
-              <span className="hs-count">{lane.loading ? '…' : lane.retry && !lane.count ? '–' : lane.count}</span>
-            </header>
-            <div className="hs-tools">{lane.actions}</div>
-            <LaneCards lane={lane} />
-            {lane.add && <button className="hs-add" onClick={lane.add.open}><span aria-hidden="true">+</span>{lane.add.label}</button>}
-          </section>
-        ))}
-      </div>
-      <div className="hs-activity" ref={activityBar}>
+      {view === 'wishes' ? <section className="hs-wishes">
+        {people}
+        <div className="hs-tools">{wishes.actions}
+          {wishes.add && <button type="button" className="hs-new" onClick={wishes.add.open}>+ {wishes.add.label}</button>}
+        </div>
+        <LaneCards key={wishes.title} lane={wishes} />
+      </section> : view === 'calendar' ? calendar : <div className="hs-lanes" data-single={oneLane}
+        onDragStart={event => {
+          if (oneLane) { event.preventDefault(); return; }
+          const check = (event.target as Element).closest('article')?.querySelector<HTMLButtonElement>('.hs-check');
+          if (!check) { event.preventDefault(); return; }
+          drag.current = check;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', '');
+        }}
+        onDragOver={event => {
+          const dest = target(event);
+          if (dest) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }
+          setOver(dest ?? null);
+        }}
+        onDragEnd={resetDrag}
+        onDrop={event => {
+          if (target(event)) { event.preventDefault(); drag.current?.click(); }
+          resetDrag();
+        }}>
+        <TaskLane lane={active} over={over} completed={oneLane ? done : undefined} />
+        {!oneLane && <TaskLane lane={done} over={over} />}
+      </div>}
+      {view === 'home' && <div className="hs-activity" ref={activityBar}>
         <button ref={toggle} type="button" className="hs-toggle" aria-expanded={open}
           aria-controls={details} onClick={() => setOpen(value => !value)}>
           <span>{activity.title} ({activity.loading ? '…' : activity.count})</span>
@@ -93,9 +110,25 @@ export function StudioDashboard({ lanes, activity, tech, people }: {
           <div className="hs-tools">{activity.actions}</div>
           <LaneCards lane={activity} />
         </div>
-      </div>
+      </div>}
     </div>
   );
+}
+
+function TaskLane({ lane, completed, over }: { lane: StudioLane; completed?: StudioLane; over: string | null }) {
+  const [showingDone, setShowingDone] = useState(false);
+  const current = completed && showingDone ? completed : lane;
+  return <section className="hs-lane" data-lane={current.id} data-drop={current.id === over} aria-label={current.title}>
+    <header>
+      <h2>{completed && !showingDone ? 'My cards' : current.title}</h2>
+      <span className="hs-count">{current.loading ? '…' : current.count}</span>
+      {completed && <button type="button" aria-pressed={showingDone}
+        onClick={() => setShowingDone(!showingDone)}>{showingDone ? 'Open' : 'Done'} · {showingDone ? lane.count : completed.count}</button>}
+    </header>
+    {current.actions && <div className="hs-tools">{current.actions}</div>}
+    <LaneCards key={current.id} lane={current} />
+    {current.add && <button type="button" className="hs-add" onClick={current.add.open}>+ {current.add.label}</button>}
+  </section>;
 }
 
 function LaneCards({ lane }: { lane: StudioLane }) {

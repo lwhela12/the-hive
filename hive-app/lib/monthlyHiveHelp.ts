@@ -1,4 +1,4 @@
-type HelpPost = { title: string; content: string | null; created_at: string };
+type HelpPost = { title: string; content?: string | null; created_at: string };
 
 /** The previous month permits a focus to be announced before its quarter starts. */
 export function monthlyHelpWindow(month: string) {
@@ -14,7 +14,13 @@ export function monthlyHelpWindow(month: string) {
 export function currentMonthlyHelpPost<T extends HelpPost>(posts: T[], month: string): T | null {
   const { earliest, label } = monthlyHelpWindow(month);
   const title = new RegExp(`^${label}\\s+HIVE Help(?:ers)?\\s*[—–-]+\\s*\\S`, 'i');
-  return posts.filter(post => post.created_at.slice(0, 10) >= earliest && title.test(post.title))
+  // A reused month name from the next year must never replace an older focus.
+  const [year, number] = month.split('-').map(Number);
+  const end = new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+  return posts.filter(post => {
+    const published = post.created_at.slice(0, 10);
+    return published >= earliest && published < end && title.test(post.title);
+  })
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 }
 

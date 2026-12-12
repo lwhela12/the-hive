@@ -1,6 +1,6 @@
-import { STUDIO_TOOLS } from '../../lib/studioViews';
-import { useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'expo-router';
+import { STUDIO_TOOLS, studioHomeView } from '../../lib/studioViews';
+import { useEffect } from 'react';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { clearBoardNavigationState } from '../../lib/boardNavigation';
 import { resetHomeNavigationState } from '../../lib/homeNavigation';
@@ -8,7 +8,6 @@ import { activeKeyForPath, ADMIN_DESTINATION, destinationsForPlace } from '../..
 import { hiveDisplayName } from '../../lib/hiveBrand';
 import { hasMeetingDeck } from '../../lib/checkIns';
 import { tellStudio } from '../../lib/studioWorkspace';
-import { QuickAdd } from './QuickAdd';
 import { useOpenFeedback } from '../../lib/openFeedback';
 import { signOutMember } from '../../lib/signOutMember';
 import { useStudioShell } from './StudioUmbrellaRail';
@@ -30,7 +29,8 @@ export function StudioBridge() {
   const router = useRouter();
   const openFeedback = useOpenFeedback();
   const guest = window.frameElement?.getAttribute('data-guest') === 'yes';
-  const [adding, setAdding] = useState(false);
+  const { view, person, openWishId } = useGlobalSearchParams();
+  const home = person || openWishId ? 'wishes' : studioHomeView(view);
   useEffect(() => {
     const isAdmin = communityRole === 'admin' || communityRole === 'treasurer';
     const isOwner = profile?.is_owner === true;
@@ -39,14 +39,14 @@ export function StudioBridge() {
       .filter(item => item.key !== 'meeting-helper' || hasMeetingDeck(community));
     if (isAdmin || isOwner) tools.push(ADMIN_DESTINATION);
     const inSurvey = /^\/(beforewemeet|endofmonth|checkin|halfway)(?:\/|$)/.test(pathname);
-    const current = inSurvey ? 'surveys' : activeKeyForPath(pathname);
+    const current = inSurvey ? 'surveys' : pathname === '/hive' ? home : activeKeyForPath(pathname);
     function publish() {
       tellStudio('state', {
         branches: memberships.map(({ community: branch }) => ({
           key: branch.slug, label: hiveDisplayName(branch.name),
         })),
         active: community?.slug,
-        tools: tools.map(({ key }) => key),
+        tools: tools.flatMap(({ key }) => key === 'home' ? ['home', 'calendar', 'wishes'] : [key]),
         selected: current === 'hive-wide' ? 'home' : current,
       });
     }
@@ -60,9 +60,7 @@ export function StudioBridge() {
         void signOutMember();
         return;
       }
-      if (type === 'add' && (isAdmin || isOwner)) return setAdding(true);
       if (type === 'branch') {
-        setAdding(false);
         const branch = memberships.find(m => m.community.slug === key);
         if (!branch) return;
         const unsupported = current === 'meeting-helper' && !hasMeetingDeck(branch.community);
@@ -75,9 +73,14 @@ export function StudioBridge() {
         return;
       }
       if (type !== 'tool') return;
+      const section = studioHomeView(key);
+      if (section !== 'home' && tools.some(item => item.key === 'home')) {
+        resetHomeNavigationState();
+        router.replace({ pathname: '/hive', params: { view: section } });
+        return;
+      }
       const target = tools.find(item => item.key === key);
       if (!target) return;
-      setAdding(false);
       if (key === 'boards') clearBoardNavigationState(communityId);
       if (key === 'home') resetHomeNavigationState();
       if (key === 'feedback') return openFeedback();
@@ -96,10 +99,7 @@ export function StudioBridge() {
       window.removeEventListener('message', receive);
       window.removeEventListener('keydown', shortcut);
     };
-  }, [community, communityId, communityRole, memberships, profile?.is_owner, pathname,
+  }, [community, communityId, communityRole, memberships, profile?.is_owner, pathname, home,
     switchCommunity, router, guest, openFeedback]);
-  return <>
-    {guest && <GuestProjects />}
-    {adding && <QuickAdd visible onClose={() => setAdding(false)} onSaved={() => router.replace(pathname as never)} />}
-  </>;
+  return guest ? <GuestProjects /> : null;
 }

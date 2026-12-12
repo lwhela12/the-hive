@@ -15,10 +15,14 @@ function readHelpers(file) {
   return helpers;
 }
 
-const { BOARD_NAMES, STUDIO_TOOLS, studioRedirect, studioBoardGroup } = readHelpers('studioViews.ts');
+const { BOARD_NAMES, STUDIO_TOOLS, studioHomeView, studioRedirect, studioBoardGroup } = readHelpers('studioViews.ts');
 const { branchMemberAsk } = readHelpers('wishDisplay.ts');
 assert.deepEqual(BOARD_NAMES, ['HIVE Approved', 'HIVE Help', 'General Discussion']);
-for (const tool of ['home', 'meetings', 'meeting-helper', 'surveys', 'boards', 'honey-pot', 'feedback', 'settings', 'admin']) {
+for (const view of ['wishes', 'calendar']) assert.equal(studioHomeView(view), view);
+for (const other of ['members', 'profile', 'planning', 'settings', ['wishes'], undefined]) {
+  assert.equal(studioHomeView(other), 'home', 'invalid view cannot open other routes');
+}
+for (const tool of ['home', 'calendar', 'wishes', 'meetings', 'meeting-helper', 'surveys', 'boards', 'honey-pot', 'feedback', 'settings', 'admin']) {
   assert(STUDIO_TOOLS.has(tool), tool);
 }
 for (const tool of ['clive', 'hive-wide', 'messages', 'profile', 'members', 'buzz', 'newsletter', 'daily', 'planning']) {

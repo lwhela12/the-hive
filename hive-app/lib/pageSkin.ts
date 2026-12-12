@@ -79,17 +79,17 @@ const DARK: PageSkin = {
 // Shared member views already support light and dark backgrounds.
 export const STUDIO_SKIN: PageSkin = {
   dark: true,
-  page: '#0E1021',
-  card: '#171D36',
-  cardPressed: '#292F49',
-  border: 'rgba(226,193,137,0.24)',
-  borderStrong: 'rgba(226,193,137,0.48)',
-  ink: '#F8F0E1',
-  inkBody: '#ECE6DA',
-  inkSoft: '#BDC1D5',
-  inkFaint: '#A5ABC4',
-  gold: '#F6DCAA',
-  field: '#0A0D1D',
+  page: '#402817',
+  card: '#65401F',
+  cardPressed: '#835124',
+  border: 'rgba(246,202,120,0.48)',
+  borderStrong: 'rgba(246,202,120,0.74)',
+  ink: '#FFF9E9',
+  inkBody: '#FFF2D7',
+  inkSoft: '#F6E4C5',
+  inkFaint: '#EED7AB',
+  gold: '#FFD78D',
+  field: '#331F12',
 };
 
 /** The skin for wherever this reader is standing right now. */

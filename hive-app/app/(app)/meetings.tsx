@@ -16,6 +16,7 @@ import { pickMultipleImages, takePhoto, getImageExtension, getContentType } from
 import { MeetingSummary } from '../../components/meetings/MeetingSummary';
 import { BallWinsButton } from '../../components/meetings/BallWins';
 import { ScheduleMeetingModal } from '../../components/meetings/ScheduleMeetingModal';
+import { QuickAdd } from '../../components/navigation/QuickAdd';
 import { AppHeader } from '../../components/navigation';
 import { userFacingError } from '../../lib/userFacingError';
 import { FadeIn } from '../../components/ui/FadeIn';
@@ -190,6 +191,9 @@ export default function MeetingsScreen() {
   const { width } = useWindowDimensions();
   const useCompactActions = width < 640;
   const isAdmin = communityRole === 'admin' || profile?.role === 'admin';
+  const canAddNote = insideStudio && (profile?.is_owner || communityRole === 'admin' || communityRole === 'treasurer');
+  const [noteBranch, setNoteBranch] = useState<string | null>(null);
+  useEffect(() => { setNoteBranch(null); }, [communityId]);
   // The 2026-08-07 decision gated the check-ins in Admin and on the direct
   // tune-up route, but this screen kept offering OG's tune-up pills and the
   // (Nat, 2026-08-11: "I dont want these blindly brought over from OG hive").
@@ -1294,17 +1298,22 @@ export default function MeetingsScreen() {
   const sideBySide = insideStudio && width >= 820 && upcomingMeetings.length > 0;
   const tech = community?.slug === 'tech';
   const studioCard = insideStudio ? {
-    backgroundColor: tech ? '#E5EBF1' : '#F6ECD9', borderLeftWidth: 4, borderLeftColor: tech ? '#2F82C2' : '#CD9F45',
+    backgroundColor: '#FFF9EB', borderLeftWidth: 4, borderLeftColor: tech ? '#2C506E' : '#B0711E',
     borderRadius: 15,
   } : undefined;
-  const heading = insideStudio ? { color: STUDIO_SKIN.ink, fontFamily: 'Lato_700Bold', fontSize: 16 } : undefined;
+  const heading = insideStudio ? { color: tech ? '#223446' : '#432717', fontFamily: 'Lato_700Bold', fontSize: 16 } : undefined;
   const column = insideStudio ? {
     flex: sideBySide ? 1 : undefined, minWidth: 0, padding: 14, borderRadius: 18, borderWidth: 1,
-    borderColor: STUDIO_SKIN.border, backgroundColor: '#141932',
+    borderColor: '#8C581F', backgroundColor: '#F1CB85',
   } : undefined;
   const dateStyle = insideStudio ? { color: '#5C515C' } : undefined;
   return (
-    <SafeAreaView className="flex-1 bg-honey-50" style={insideStudio ? { backgroundColor: STUDIO_SKIN.page } : undefined} edges={['top']}>
+    <SafeAreaView className="flex-1 bg-honey-50" style={insideStudio ? {
+      backgroundColor: '#E6AE53',
+      // The Studio host supplies these images to its web-only member pane.
+      ...{ backgroundImage: `linear-gradient(115deg,#fff1bfab,#ce802828),url('/world/scenes/hive-${tech ? 'tech' : 'legacy'}-2027.webp')`,
+        backgroundSize: 'cover', backgroundPosition: 'center' },
+    } : undefined} edges={['top']}>
       <AppHeader title="Meetings" />
 
       <BounceScrollView
@@ -1317,7 +1326,7 @@ export default function MeetingsScreen() {
         {/* Meetings actions */}
         <View
           style={{
-            backgroundColor: insideStudio ? STUDIO_SKIN.card : '#2b2b2a',
+            backgroundColor: insideStudio ? (tech ? '#223446' : '#452918') : '#2b2b2a',
             borderWidth: insideStudio ? 1 : 0, borderColor: STUDIO_SKIN.border,
             borderRadius: 20,
             padding: 20,
@@ -1402,7 +1411,7 @@ export default function MeetingsScreen() {
               style={({ pressed }) => ({
                 flex: useCompactActions ? undefined : 1,
                 width: useCompactActions ? '48%' : undefined,
-                backgroundColor: 'rgba(255,255,255,0.08)',
+                backgroundColor: insideStudio ? (tech ? '#365B79' : '#845519') : 'rgba(255,255,255,0.08)',
                 borderRadius: 14,
                 paddingVertical: 16,
                 alignItems: 'center',
@@ -1416,6 +1425,19 @@ export default function MeetingsScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {canAddNote && communityId && <>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add meeting note"
+              onPress={() => setNoteBranch(communityId)}
+              style={{ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 7,
+                marginTop: 12, minHeight: 44, paddingHorizontal: 18, backgroundColor: '#f3c876',
+                borderWidth: 1, borderColor: '#ac7023', borderRadius: 12 }}>
+              <Ionicons name="add-outline" size={19} color="#392310" />
+              <Text style={{ fontFamily: 'Lato_700Bold', color: '#392310', fontSize: 15 }}>Meeting note</Text>
+            </Pressable>
+            {noteBranch === communityId && <QuickAdd visible initialDestination="meeting"
+              onClose={() => setNoteBranch(null)} onSaved={() => void onRefresh()} />}
+          </>}
 
           {/* Arrival Board pill removed — the deck's Room slide covers it
               (arrivals are the first thing the deck shows, non-negotiable,

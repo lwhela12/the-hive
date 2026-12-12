@@ -21,23 +21,23 @@ const styles = `
   --edge:#ce9e47; --card:linear-gradient(160deg,#fdf6e8,#eee2ca); --ink:#292331;
   color:#f9f1e4; font:15px/1.45 Lato_400Regular,system-ui,sans-serif; overflow:auto;
   padding:22px 24px max(22px,env(safe-area-inset-bottom)); flex:1; min-height:0;
-  background:linear-gradient(135deg,#0f1225,#080a16 70%,#161423); overflow-wrap:anywhere
+  background:linear-gradient(115deg,#391d0bd9,#532c0c93),url('/world/scenes/hive-legacy-2027.webp') center / cover #573318; overflow-wrap:anywhere
 }
-.hc[data-tech=true] { --edge:#6da5db; --card:linear-gradient(165deg,#fffaf2,#e2ebf4) }
+.hc[data-tech=true] { --edge:#30465c; background-image:linear-gradient(115deg,#341f0ff5,#91592088),url('/world/scenes/hive-tech-2027.webp') }
 .hc * { box-sizing:border-box }
 .hc h2,.hc h3,.hc p { margin:0 }
 .hc>header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px }
 .hc>header span { color:#f6dcaa; font:12px/1.6 Lato_700Bold,system-ui,sans-serif; letter-spacing:.1em; text-transform:uppercase }
 .hc h2 { font:24px/1.5 LibreBaskerville_700Bold,Georgia,serif }
 .hc h3 { font:18px/1.45 LibreBaskerville_700Bold,Georgia,serif }
-.hc input,.hc button { font:inherit; background:#151b34; color:inherit; border-radius:24px; border:1px solid #e2c18966; padding:9px 15px; min-height:44px }
+.hc input,.hc button { font:inherit; background:#382313; color:inherit; border-radius:24px; border:1px solid #e2c18966; padding:9px 15px; min-height:44px }
 .hc button { cursor:pointer }
 .hc input { width:min(100%,330px); min-width:0 }
-.hc input::placeholder { color:#c0c3d3 }
+.hc input::placeholder { color:#f2dfb8 }
 .hc :focus-visible { outline:3px solid #ffb950; outline-offset:2px }
 .hc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,296px),1fr)); gap:15px; align-items:start }
-.hc-board { padding:18px; background:linear-gradient(160deg,#19213e,#10152b); border:1px solid #e2c1894d; border-radius:18px }
-.hc-board>p { font-size:14px; color:#c6c7d8; margin:6px 0 16px }
+.hc-board { padding:18px; background:linear-gradient(160deg,#75491d,#452917); border:1px solid #e2c1894d; border-radius:18px }
+.hc-board>p { font-size:14px; color:#fcf1da; margin:6px 0 16px }
 .hc .hc-topic { padding:15px; background:var(--card); color:var(--ink); border-left:4px solid var(--edge); border-radius:14px }
 .hc .hc-topic { display:block; text-align:left; width:100%; margin-top:10px }
 .hc .hc-topic:hover { box-shadow:0 0 0 2px var(--edge) }
