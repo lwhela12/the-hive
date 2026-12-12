@@ -8,6 +8,9 @@
 // the SPF and MX records Resend uses for the return path, but it is not a
 // verified sending domain.
 
+import { metric } from '@vercel/functions';
+import { randomUUID } from 'node:crypto';
+
 const PRODUCT = 'HIVE';
 const FROM = 'HIVE <hello@the-hive.app>';
 const TO = ['savedyouaseatstudios@gmail.com'];
@@ -19,6 +22,7 @@ const LOGO = 'https://the-hive.app/assets/hive-logo-email.png';
 
 // The subject words are exact — the tally greps "Wait list —" and "Wish —".
 const TOPICS = {
+  feedback: { subject: 'Site feedback',label: 'Site feedback',                     needsMessage: true },
   wish:     { subject: 'Wish',     label: "Wishlist: something I'd love to see", needsMessage: true },
   question: { subject: 'Question', label: 'A question',                        needsMessage: true },
   hello:    { subject: 'Hello',    label: 'Just saying hello',                 needsMessage: false },
@@ -61,7 +65,8 @@ export default async function handler(req, res) {
   const name = String(body.name || '').trim().slice(0, 200);
   const email = String(body.email || '').trim();
   const message = String(body.message || '').trim();
-  const topic = TOPICS[String(body.topic || '')];
+  const topicKey = String(body.topic || '');
+  const topic = Object.hasOwn(TOPICS, topicKey) ? TOPICS[topicKey] : undefined;
 
   if (!topic) return res.status(400).json({ error: 'Pick what this is about.' });
   if (!name) return res.status(400).json({ error: 'Please add your name.' });
@@ -70,7 +75,20 @@ export default async function handler(req, res) {
   if (message.length > 5000) return res.status(400).json({ error: 'That message is a bit long. Trim it and try again.' });
 
   const key = process.env.RESEND_API_KEY;
-  if (!key) return res.status(503).json({ error: 'not_configured' });
+  const operationId = 'hive-letter-' + (typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{12,80}$/.test(body.operationId)
+    ? body.operationId : randomUUID());
+  function record(outcome) {
+    if (outcome !== 'success') console.error('[hive]', JSON.stringify({ route: '/api/hello', outcome, topic: topicKey }));
+    try {
+      metric('hive.contact.submitted', 1, { outcome, topic: topicKey });
+    } catch {
+      console.warn('[hive]', JSON.stringify({ route: '/api/hello', outcome: 'metrics_unavailable' }));
+    }
+  }
+  if (!key) {
+    record('not_configured');
+    return res.status(503).json({ error: 'not_configured' });
+  }
 
   const subject = `${topic.subject} — ${PRODUCT}`;
   const text = `Name: ${name}\nEmail: ${email}\nTopic: ${topic.label}\nMessage: ${message || '(none)'}`;
@@ -96,16 +114,40 @@ export default async function handler(req, res) {
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': operationId },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ from: FROM, to: TO, cc: CC, reply_to: email, subject, text, html }),
     });
-    if (!r.ok) {
-      console.error('resend failed', r.status, await r.text());
+    const receipt = r.ok ? await r.json() : null;
+    if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
+      record('mail_unconfirmed');
       return res.status(502).json({ error: 'send_failed' });
     }
-    return res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('resend threw', err);
+  } catch {
+    record('mail_unconfirmed');
     return res.status(502).json({ error: 'send_failed' });
   }
+
+  // Only the visitor's explicit feedback choice creates a Studio review card.
+  // Contact details stay in the existing email. The form cannot pick a workspace.
+  if (topicKey === 'feedback') {
+    try {
+      const response = await fetch('https://savedyouaseatstudios.com/api/studio/site-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://the-hive.app' },
+        body: JSON.stringify({
+          site: 'HIVE', planet: 'HIVE', pageUrl: 'https://the-hive.app/#hello',
+          senderName: 'HIVE website visitor', message, operationId,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const card = response.ok ? await response.json() : null;
+      if (!card?.ok || !card.taskId || card.planet !== 'HIVE') throw new Error('Unconfirmed feedback receipt');
+    } catch {
+      record('card_unconfirmed');
+      return res.status(503).json({ error: 'card_unconfirmed', mailAccepted: true });
+    }
+  }
+  record('success');
+  return res.status(200).json({ ok: true });
 }

@@ -505,18 +505,18 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
 
 .hello-card{
   padding:28px;text-align:left;
-  background:var(--parchment);
+  background:var(--navy);color:var(--paper);
   border:1px solid rgba(189,147,72,.32);
   border-radius:20px;
   box-shadow:0 14px 36px rgba(138,106,47,.08);
 }
 .hello-card label{
-  display:block;margin:0 0 15px;font-weight:700;font-size:.86rem;color:var(--charcoal);
+  display:block;margin:0 0 15px;font-weight:700;font-size:.9rem;color:var(--paper);
 }
 .hello-card input,.hello-card select,.hello-card textarea{
   display:block;width:100%;min-height:46px;margin-top:6px;
   padding:10px 14px;border:1.5px solid rgba(189,147,72,.44);border-radius:12px;
-  background:#fff;color:var(--charcoal);font:inherit;font-weight:400;font-size:.97rem;
+  background:#fff;color:var(--charcoal);font:inherit;font-weight:400;font-size:1rem;
   transition:border-color .16s,box-shadow .16s;
 }
 .hello-card select{
@@ -525,15 +525,16 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
   background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;
   background-size:6px 6px,6px 6px;background-repeat:no-repeat;
 }
-.hello-card input:focus,.hello-card select:focus,.hello-card textarea:focus{
-  outline:none;border-color:var(--deepgold);
-  box-shadow:0 0 0 3px rgba(189,147,72,.18);
+.hello-card input:focus,.hello-card select:focus,.hello-card textarea:focus,.hello-card button:focus-visible{
+  outline:3px solid var(--goldlight);outline-offset:2px;border-color:var(--navy);
 }
 .hello-card textarea{min-height:112px;resize:vertical}
 .hello-card .hello-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .hello-card .hello-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.hello-card .hello-status{min-height:1.4em;margin:12px 0 0;font-size:.92rem;font-weight:700;color:var(--deepgold)}
-.hello-card #hello-optional{font-weight:400;color:var(--label)}
+.hello-card .hello-status{min-height:1.4em;margin:12px 0 0;font-size:.92rem;font-weight:700;color:var(--goldlight)}
+.hello-card #hello-feedback{font-size:.94rem;line-height:1.4;color:var(--mist);margin:0 0 12px}
+.hello-card #hello-feedback[hidden]{display:none}
+.hello-card #hello-optional{font-weight:400;color:var(--mist)}
 
 /* ---------- footer ---------- */
 footer{padding:44px 0 48px;text-align:center}
@@ -825,7 +826,7 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
       <div class="hello-intro">
         <p class="eyebrow">The door&rsquo;s open</p>
         <h2 id="hello-h">Say hello</h2>
-        <p>A wish you&rsquo;d love to see, a question about a HIVE, or just a quick hello &mdash; it goes straight to Nat.</p>
+        <p>Send Nat a wish, ask about a HIVE or tell us what could work better.</p>
         <figure class="community-frame">
           <img src="assets/2026-09-nevada-spca-donation-day.jpg" width="1200" height="800" alt="HIVE Help donation drop-off at the Nevada SPCA with a dog wearing a bumblebee costume">
           <figcaption><span>HIVE Help</span> Nevada SPCA Donation Day</figcaption>
@@ -841,10 +842,12 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
           <select name="topic" required>
             <option value="" selected disabled>Choose a reason</option>
             <option value="wish">Wishlist: something I&rsquo;d love to see</option>
-            <option value="question">A question or site feedback</option>
+            <option value="question">A question</option>
+            <option value="feedback">Site feedback</option>
             <option value="hello">Just saying hello</option>
           </select>
         </label>
+        <p id="hello-feedback" hidden>Site feedback goes to the Studio and HIVE team. Leave out private details.</p>
         <label>Message <span id="hello-optional">(optional for hello)</span><textarea name="message" maxlength="5000" rows="4"></textarea></label>
         <label class="hello-trap" aria-hidden="true">Leave this empty<input name="hive-jar" tabindex="-1" autocomplete="off"></label>
         <button class="btn solid" type="submit">Send <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
@@ -876,8 +879,13 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
   var form = document.getElementById('hello-form');
   var topic = form.elements.topic, message = form.elements.message;
   var status = form.querySelector('.hello-status'), button = form.querySelector('button[type="submit"]');
+  var pendingLetter;
   function updateMessage() {
-    message.required = topic.value === 'wish' || topic.value === 'question';
+    var feedback = topic.value === 'feedback';
+    document.getElementById('hello-feedback').hidden = !feedback;
+    if (feedback) message.setAttribute('aria-describedby', 'hello-feedback');
+    else message.removeAttribute('aria-describedby');
+    message.required = feedback || topic.value === 'wish' || topic.value === 'question';
     document.getElementById('hello-optional').hidden = message.required;
   }
   topic.addEventListener('change', updateMessage);
@@ -885,21 +893,42 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (button.disabled || !form.reportValidity()) return;
-    button.disabled = true;
+    if (message.required && !message.value.trim()) {
+      status.textContent = 'Please add a message.';
+      message.focus();
+      return;
+    }
+    var data = Object.fromEntries(new FormData(form).entries());
+    var snapshot = JSON.stringify(data);
+    if (!pendingLetter || pendingLetter.snapshot !== snapshot) {
+      pendingLetter = { snapshot: snapshot, id: crypto.randomUUID() };
+    }
+    data.operationId = pendingLetter.id;
+    var fields = form.querySelectorAll('input, select, textarea, button');
+    fields.forEach(function (el) { el.disabled = true; });
     status.textContent = 'Sending\u2026';
     try {
       var response = await fetch('/api/hello', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+        body: JSON.stringify(data)
       });
       var result = await response.json().catch(function () { return {}; });
-      if (!response.ok || !result.ok) throw new Error('not sent');
+      if (!response.ok || !result.ok) {
+        if (result.mailAccepted) {
+          status.textContent = 'We received your email. Try again to finish saving the feedback card.';
+          return;
+        }
+        throw new Error('not sent');
+      }
+      pendingLetter = null;
       form.reset(); updateMessage();
       status.textContent = 'Thanks \u2014 your message was sent.';
     } catch (_) {
-      status.textContent = 'That did not go through. Your message is still here; please try again.';
-    } finally { button.disabled = false; }
+      status.textContent = 'We couldn’t confirm delivery. Your message is here to retry.';
+    } finally {
+      fields.forEach(function (el) { el.disabled = false; });
+    }
   });
 })();
 
