@@ -10,6 +10,9 @@ let html = readFileSync(page, 'utf8')
 const refs = [...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)].map(match => match[1].split('?')[0]);
 if (!refs.some(ref => ref.startsWith(base + '/_expo/static/js/'))) throw Error('Missing Studio bundle');
 for (const ref of refs) {
+  // Studio serves its own copy at the origin root. The standalone
+  // installation still needs a complete, independently deployable copy.
+  if (ref === '/site-count-v1.js' && existsSync('dist' + ref)) continue;
   if (ref === base + '/manifest.webmanifest') continue;
   if (!ref.startsWith(base + '/') || !existsSync(dir + ref.slice(base.length))) {
     throw Error('Invalid Studio asset ' + ref);

@@ -14,11 +14,13 @@
           !matchMedia('(display-mode: standalone)').matches) {
         try {
           if (!localStorage.getItem('the-hive-auth') || localStorage.getItem('hive:opened-in-studio')) {
+            document.documentElement.setAttribute('data-opening-studio', '');
             location.replace('https://savedyouaseatstudios.com/hive');
           }
         } catch { /* The application handles restricted storage. */ }
       }
     </script>
+    <script defer src="/site-count-v1.js" data-syas-site="hive-app"></script>
     <meta name="description" content="Member dashboards, meetings and check-ins for Legacy HIVE and Tech HIVE" />
     <!-- The one theme-color in the app. It is the colour of the browser's own
          furniture — the address bar on a phone, the card in the task switcher —
