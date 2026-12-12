@@ -4,6 +4,7 @@ import { hiveClothingOrderUrl, openHiveClothing } from '../../lib/hoodieOrdering
 import { meetingTurnOrder } from '../../lib/meetingTurnOrder';
 import { meetingFocus, storyCutoff } from '../../lib/memberWishStory';
 import { meetingDeck, meetingSlidePosition } from '../../lib/meetingAgenda';
+import { ballChapters, BallWinsButton, BallWinSlide } from '../../components/meetings/BallWins';
 import { MemberWishStory } from '../../components/meetings/MemberWishStory';
 import { meetingVoteResults } from '../../lib/meetingVoteResults';
 import { quarterPulseDeckLines, recentQuarterPulsePeriod, type QuarterPulseCount } from '../../lib/quarterPulse';
@@ -23,6 +24,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
@@ -648,7 +650,8 @@ function formatBalance(balance: number) {
 
 export default function MeetingHelperScreen() {
   const router = useRouter();
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { from, ball } = useLocalSearchParams<{ from?: string; ball?: string }>();
+  const isFocused = useIsFocused();
   // These live as sibling tab screens, so router.back() can't be trusted to
   // return to the launching tab — honor an explicit `from` param instead.
   const closeDeck = () => {
@@ -738,7 +741,16 @@ export default function MeetingHelperScreen() {
   const accentWash = (alpha: number) => `rgba(${accentChannels},${alpha})`;
   const GOLD_SOFT = tintWash(0.5);
 
-  const [slideIndex, setSlideIndex] = useState(0);
+  // Keep the monthly agenda and call in place while opening the Ball insert.
+  const [meetingIndex, setMeetingIndex] = useState(0);
+  const [ballPage, setBallPage] = useState<number | null>(ball === '2026' ? 0 : null);
+  const showingBall = ballPage !== null;
+  const slideIndex = ballPage ?? meetingIndex;
+  // Tabs stay mounted. Reopening the same link is a fresh start, even
+  // after backing out of the insert without changing the route parameter.
+  useEffect(() => {
+    if (isFocused && ball === '2026') setBallPage(0);
+  }, [ball, isFocused]);
 
   // Is there actually a call on? DeckVideo tells us, and the layout gives the
   // panel real room only once there is somebody in it.
@@ -809,7 +821,7 @@ export default function MeetingHelperScreen() {
   useEffect(() => {
     const old = previousSlides.current;
     if (old !== deck.slides) {
-      setSlideIndex(index => Math.max(0, meetingSlidePosition(old[index] ?? '', old, deck.slides)));
+      setMeetingIndex(index => Math.max(0, meetingSlidePosition(old[index] ?? '', old, deck.slides)));
       previousSlides.current = deck.slides;
     }
   }, [deck.slides]);
@@ -1796,7 +1808,7 @@ export default function MeetingHelperScreen() {
     (tv: number, small: number) => Math.round((small + (tv - small) * deckScale) * 100) / 100,
     [deckScale],
   );
-  const contentPadH = sz(150, 44);
+  const contentPadH = showingBall ? sz(84, 36) : sz(150, 44);
   // Trimmed 2026-08-11 (were 72/36 and 96/72): Nat — "I have to scroll just
   // the tiniest bit and that drives me nuts." The footer overlay is ~48px
   // tall, so the bottom pad only needs to clear that, and the top pad was
@@ -1954,6 +1966,12 @@ export default function MeetingHelperScreen() {
   const renderRoom = () => (
     <View style={{ flex: 1 }}>
       <View style={{ alignItems: 'center', marginBottom: sz(24, 14) }}>
+        {/* The year-end shortcut retires from Arrivals. Meetings keeps the replay. */}
+        {pacificCalendarDate(clockNow).getFullYear() === 2026 && (
+          <View style={{ paddingHorizontal: 8, marginBottom: 8 }}>
+            <BallWinsButton onPress={() => goToSlide(0, true)} />
+          </View>
+        )}
         {/* Crest + title mirror the timekeeper clock's lockup: a big mark
             with the words tucked right underneath. Was 300/150 — the crest
             was the single biggest reason this slide overflowed a laptop
@@ -4496,8 +4514,16 @@ export default function MeetingHelperScreen() {
   // send the number).
   const onRoomMoved = useCallback(
     (slideKey: string) => {
+      const page = ballChapters.findIndex(chapter => chapter.key === slideKey);
+      if (page >= 0) {
+        setBallPage(page);
+        return;
+      }
       const position = meetingSlidePosition(slideKey, DECKS[deckSlug].slides, deck.slides);
-      if (position >= 0) setSlideIndex(position);
+      if (position >= 0) {
+        setBallPage(null);
+        setMeetingIndex(position);
+      }
     },
     [deck, deckSlug]
   );
@@ -4588,7 +4614,7 @@ export default function MeetingHelperScreen() {
     }
   }, [isFollowing, deckSession, members, deck.checkInSays]);
 
-  const stateForSlide = (key: DeckSlideKey): Record<string, unknown> | undefined => {
+  const stateForSlide = (key: string): Record<string, unknown> | undefined => {
     if (key === 'spend') return spend as unknown as Record<string, unknown>;
     if (key === 'hummdinger') return { memberId: expandedHummdingerId, visitedIds: [...hummdingerVisited] };
     if (key === 'meetups') return { mode: planMode, card: expandedPlanCard };
@@ -4656,7 +4682,11 @@ export default function MeetingHelperScreen() {
     wrapup: renderWrapup,
     thanks: renderThanks,
   };
-  const slides = deck.slides.map((key) => ({ key, render: SLIDE_RENDERERS[key] }));
+  const slides = showingBall
+    ? ballChapters.map(({ key }, page) => ({
+        key, render: () => <BallWinSlide page={page} scale={1 + deckScale * .48} compact={deckIsNarrow} />,
+      }))
+    : deck.slides.map((key) => ({ key, render: SLIDE_RENDERERS[key] }));
 
   const slideCount = slides.length;
   const clampedIndex = Math.min(slideIndex, slideCount - 1);
@@ -4687,16 +4717,17 @@ export default function MeetingHelperScreen() {
    * - neither → it is just your deck, as it always was
    */
   const goToSlide = useCallback(
-    (next: number) => {
-      const bounded = Math.max(0, Math.min(next, deck.slides.length - 1));
-      const nextKey = deck.slides[bounded];
-      setSlideIndex(bounded);
+    (next: number, inBall = showingBall) => {
+      const bounded = Math.max(0, Math.min(next, (inBall ? ballChapters.length : deck.slides.length) - 1));
+      const nextKey = inBall ? ballChapters[bounded].key : deck.slides[bounded];
+      setBallPage(inBall ? bounded : null);
+      if (!inBall) setMeetingIndex(bounded);
       if (nextKey !== 'hummdinger') setExpandedHummdingerId(null);
       if (expandedCheckInAnswer?.slide !== nextKey) setExpandedCheckInAnswer(null);
       if (isPresenting) publishSlide(nextKey, stateForSlide(nextKey));
       else if (isFollowing) lookAround();
     },
-    [deck, isPresenting, isFollowing, publishSlide, lookAround, spend, expandedCheckInAnswer, expandedHummdingerId, hummdingerVisited, planMode, expandedPlanCard]
+    [deck, showingBall, isPresenting, isFollowing, publishSlide, lookAround, spend, expandedCheckInAnswer, expandedHummdingerId, hummdingerVisited, planMode, expandedPlanCard]
   );
 
   /**
@@ -4790,7 +4821,7 @@ export default function MeetingHelperScreen() {
     // Nobody has the deck. Any member can pick it up — Nat runs OG's night,
     return (
       <Pressable
-        onPress={() => startPresenting(deck.slides[clampedIndex], stateForSlide(activeSlide.key))}
+        onPress={() => startPresenting(activeSlide.key, stateForSlide(activeSlide.key))}
         accessibilityRole="button"
         accessibilityLabel="Present this deck to the room"
         style={({ pressed }) => ({ ...pillStyle('quiet'), opacity: pressed ? 0.7 : 1 })}
@@ -4862,9 +4893,16 @@ export default function MeetingHelperScreen() {
 
   // Keyboard navigation on web: ← → and Space (the TV/laptop use case).
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!isFocused || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (event: any) => {
       if (editKey !== null) return; // don't page while the edit modal is open
+      if (event.defaultPrevented || event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) return;
+      if (event.key === ' ' && event.target?.closest?.('button,a,[role="button"]')) return;
+      if (showingBall && event.key === 'Escape') {
+        event.preventDefault();
+        goToSlide(meetingIndex, false);
+        return;
+      }
       if (event.key === 'ArrowRight' || event.key === ' ' || event.code === 'Space') {
         event.preventDefault();
         goNext();
@@ -4875,9 +4913,9 @@ export default function MeetingHelperScreen() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editKey, goNext, goPrev]);
+  }, [isFocused, editKey, goNext, goPrev, showingBall, goToSlide, meetingIndex]);
 
-  const navStripWidth = sz(96, 52);
+  const navStripWidth = showingBall ? sz(76, 36) : sz(96, 52);
   /**
    * The height a side video column wants: one 16:9 tile per person stacked in a
    * column this narrow, plus Daily's own header and tray, capped by the deck.
@@ -5040,34 +5078,36 @@ export default function MeetingHelperScreen() {
         <View style={{ height: 1, backgroundColor: GOLD_SOFT, marginVertical: sz(18, 11) }} />
 
         <Text style={{ fontFamily: 'Lato_700Bold', fontSize: sz(14, 10), letterSpacing: 2, textTransform: 'uppercase', color: GOLD, marginBottom: sz(10, 7) }}>
-          Tonight
+          {showingBall ? '2026 wins' : 'Tonight'}
         </Text>
         {/* A long roster can outgrow the rail, so it scrolls — and bounces at
             its ends like every other scroller, so a full list says so. */}
         <BounceScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-          {tonightAgenda.map((item, agendaIndex) => {
+          {(showingBall ? ballChapters : tonightAgenda).map((item, agendaIndex) => {
             const slidePosition = slides.findIndex((slide) => slide.key === item.key);
             const isActive = activeKey === item.key;
             return (
               <View key={item.key}>
                 <Pressable
                   onPress={() => goToSlide(slidePosition)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'baseline',
                     gap: sz(10, 7),
-                    paddingVertical: sz(7, 5),
+                    paddingVertical: showingBall ? sz(9, 7) : sz(7, 5),
                     opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: sz(17, 12), color: isActive ? GOLD_DEEP : accentWash(0.45) }}>
+                  <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: sz(17, 12), color: isActive ? GOLD_DEEP : showingBall ? '#836233' : accentWash(0.45) }}>
                     {agendaIndex + 1}
                   </Text>
                   <Text
                     style={{
                       fontFamily: isActive ? 'Lato_700Bold' : 'Lato_400Regular',
                       fontSize: sz(18, 12),
-                      color: isActive ? GOLD_DEEP : 'rgba(49,49,48,0.45)',
+                      color: isActive ? GOLD_DEEP : showingBall ? '#554D43' : 'rgba(49,49,48,0.45)',
                       flex: 1,
                     }}
                   >
@@ -5321,7 +5361,7 @@ export default function MeetingHelperScreen() {
               width: navStripWidth,
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: pressed ? 1 : 0.35,
+              opacity: pressed ? 1 : showingBall ? 0.85 : 0.35,
             })}
           >
             <Ionicons name="chevron-back" size={sz(46, 28)} color={GOLD} />
@@ -5340,7 +5380,7 @@ export default function MeetingHelperScreen() {
               width: navStripWidth,
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: pressed ? 1 : 0.35,
+              opacity: pressed ? 1 : showingBall ? 0.85 : 0.35,
             })}
           >
             <Ionicons name="chevron-forward" size={sz(46, 28)} color={GOLD} />
@@ -5349,18 +5389,18 @@ export default function MeetingHelperScreen() {
 
         {/* Quiet top controls: exit + refresh */}
         <Pressable
-          onPress={closeDeck}
+          onPress={showingBall ? () => goToSlide(meetingIndex, false) : closeDeck}
           accessibilityRole="button"
-          accessibilityLabel="Leave the deck"
+          accessibilityLabel={showingBall ? 'Back to the meeting' : 'Leave the deck'}
           hitSlop={10}
           style={({ pressed }) => ({
             position: 'absolute',
             top: sz(22, 12),
             left: sz(26, 14),
-            opacity: pressed ? 0.9 : 0.35,
+            opacity: pressed || showingBall ? 0.9 : 0.35,
           })}
         >
-          <Ionicons name="close" size={sz(30, 22)} color={GOLD_DEEP} />
+          <Ionicons name={showingBall ? 'arrow-back' : 'close'} size={sz(30, 22)} color={GOLD_DEEP} />
         </Pressable>
         <Pressable
           onPress={() => void refreshDeck()}

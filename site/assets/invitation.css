@@ -190,20 +190,30 @@ dialog:modal > div {max-height:inherit; overflow:auto; overscroll-behavior:conta
 #wins-2026 {padding:11px; outline:3px double var(--gold); outline-offset:-11px}
 #wins-2026:modal {display:flex; flex-direction:column; overflow:hidden}
 #wins-2026:modal .keepsake {max-height:none; min-height:0}
-.keepsake {padding:0 clamp(.85rem,4vw,2.9rem) clamp(1.3rem,2.6vw,2.2rem); scroll-padding-block:1rem}
+.keepsake {padding:0 clamp(.85rem,3vw,2.1rem) clamp(1.3rem,2.6vw,2.2rem); scroll-padding-block:1rem; counter-reset:win}
 .keepsake header {text-align:center}
 .flourish {display:flex; flex:none; align-items:center; justify-content:center; gap:.9rem; margin:0 48px; min-height:3.45rem}
 .flourish::before,.flourish::after {content:""; width:min(6rem,14vw); height:1px; background:var(--gold)}
 .keepsake h2 {font-size:clamp(1.9rem,3.4vw,2.6rem); margin:.26em auto .5em}
-.wins {list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:2.25rem; counter-reset:win}
-.wins li {border-top:1px solid #c99e4999; counter-increment:win; position:relative; padding:.9rem 0 .9rem 2.55rem}
-.wins li::before {content:counter(win,decimal-leading-zero); position:absolute; left:0; top:1rem; font:italic 1.05rem/1.38 var(--serif); color:var(--honey)}
-.wins h3 {font-size:1.15rem; line-height:1.4; letter-spacing:-.025em; color:var(--honey); margin-bottom:.32em}
+.win-chapter {
+  background:var(--slate); color:var(--ivory); padding:.64rem .8rem;
+  font-size:clamp(1.08rem,2.1vw,1.3rem); line-height:1.35; text-align:center;
+  display:flex; align-items:center; justify-content:center; gap:1rem; border-block:1px solid var(--gold);
+}
+.win-chapter::before,.win-chapter::after {content:""; flex:none; width:.33rem; height:.33rem; background:var(--champagne); transform:rotate(45deg)}
+.wins {list-style:none; margin:1.25rem 0 1.6rem; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
+.wins li {counter-increment:win; padding:0 1.1rem; border-left:1px solid #c99e4999}
+.wins li:first-child {padding-left:0; border-left:0}
+.wins li:last-child {padding-right:0}
+.wins h4 {font:400 1.06rem/1.38 var(--serif); letter-spacing:-.025em; color:var(--honey); margin:0 0 .45rem; text-wrap:balance}
+.wins h4::before {content:counter(win,decimal-leading-zero); font-style:italic; margin-right:.55rem}
 .wins p {line-height:1.48; text-wrap:pretty}
 .keepsake .letter-actions {border-top:3px double var(--gold); padding-top:1.25rem; justify-content:center}
 @media (max-width:47rem) {
-  .wins {grid-template-columns:100%}
-  .wins li {padding-left:2rem}
+  .wins {grid-template-columns:100%; margin:.25rem 0 .65rem}
+  .wins li {border-left:0; padding:.85rem 0}
+  .wins li + li {border-top:1px solid #c99e4999}
+  .wins h4 {margin-bottom:.24rem}
   .keepsake .eyebrow {font-size:.68rem; letter-spacing:.15em}
   .keepsake header {padding-top:.45rem}
   .keepsake .letter-actions {flex-direction:column}

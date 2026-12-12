@@ -73,11 +73,28 @@ test('the seal and Legacy share the same accessible 2026 wins sheet, including w
   assert.equal((html.match(/href="#wins-2026"/g) || []).length, 2);
   assert.match(wins, /class="close-letter" href="#top" aria-label="Close 2026 wins"/);
   assert.match(wins, /id="wins-title"/);
-  assert.equal((wins.match(/<li>/g) || []).length, 8);
+  assert.equal((wins.match(/<li>/g) || []).length, 24);
   assert.match(wins, /href="#letter"/);
   assert.match(wins, /href="#hives"/);
   assert.match(read('assets/invitation.css'), /#wins-2026:target:not\(\[data-modal\]\)/);
   assert.doesNotMatch(html, /docs\.google\.com|drive\.google\.com|meet\.google\.com/);
+});
+
+test('the letter and Ball tell the same 24 stories, without presenter prompts or private links', () => {
+  const { renderLetter } = require('../../hive-app/scripts/render-ball-wins.cjs');
+  const chapters = require('../../hive-app/lib/ballWins2026.json');
+  const sheet = html.split('<!-- Begin 2026 wins -->')[1].split('<!-- End 2026 wins -->')[0];
+  assert.equal(html, renderLetter(html), 'Run node hive-app/scripts/render-ball-wins.cjs');
+  assert.deepEqual(Array.from(sheet.matchAll(/<ol class="wins" start="(\d+)">/g), m => +m[1]), [1,4,7,10,13,16,19,22]);
+  assert.equal(new Set(chapters.flatMap(c => c.wins.map(w => w.title))).size, 24);
+  for (const c of chapters) {
+    assert.equal(c.wins.length, 3);
+    assert.ok(!html.includes(c.prompt));
+  }
+  assert.doesNotMatch(sheet, /href=|@|https?:|\b(?:therapy|therapist|sexologist)\b/i);
+  for (const phrase of ['manuscripts', 'Creative Cockpit', 'bottle-walking', 'a year', 'food drive', 'vision board', 'got married']) {
+    assert.ok(sheet.includes(phrase), phrase);
+  }
 });
 
 test('both branches explain the invitation process before requesting an address', () => {

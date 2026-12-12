@@ -14,6 +14,7 @@ import { useAuth } from '../../lib/hooks/useAuth';
 import { useDeepTrail } from '../../lib/hooks/usePathTrail';
 import { pickMultipleImages, takePhoto, getImageExtension, getContentType } from '../../lib/imagePicker';
 import { MeetingSummary } from '../../components/meetings/MeetingSummary';
+import { BallWinsButton } from '../../components/meetings/BallWins';
 import { ScheduleMeetingModal } from '../../components/meetings/ScheduleMeetingModal';
 import { AppHeader } from '../../components/navigation';
 import { userFacingError } from '../../lib/userFacingError';
@@ -1421,6 +1422,9 @@ export default function MeetingsScreen() {
               Nat 2026-08-24) and the /arrival-board route still exists for
               direct links via the long-press sheet. */}
 
+          {meetingDeck && (
+            <BallWinsButton onDark={insideStudio} onPress={() => router.push({ pathname: '/meeting-helper', params: { from: 'meetings', ball: '2026' } })} />
+          )}
           <MemberSurveys key={communityId} from="meetings" />
         </View>
 

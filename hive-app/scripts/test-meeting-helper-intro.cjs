@@ -23,7 +23,7 @@ const shared = fs.readFileSync('lib/hiveWide.ts', 'utf8');
 const sharedModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(shared, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
   { exports: sharedModule.exports, module: sharedModule });
-const context = {
+const fixtures = {
   React, SCOPE_LADDER: sharedModule.exports.SCOPE_LADDER,
   View: ({ children }) => React.createElement('div', null, children),
   Text: ({ children }) => React.createElement('p', null, children),
@@ -31,9 +31,21 @@ const context = {
   sz: (_tv, small) => small, CHARCOAL: '#313130', GOLD: '#2f82c2', GOLD_DEEP: '#011f46',
 };
 const extracted = ['DECKS', 'HIVE_INTRO', 'APP_TOUR', 'renderWhatIsHive'].map(declaration).join('\n');
-vm.runInNewContext(ts.transpileModule(`${extracted}\nthis.result = { DECKS, HIVE_INTRO, APP_TOUR, renderWhatIsHive };`,
-  { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } }).outputText, context);
+const code = ts.transpileModule(`${extracted}\nthis.result = { DECKS, HIVE_INTRO, APP_TOUR, renderWhatIsHive };`,
+  { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } }).outputText;
+const studio = { ...fixtures, insideStudio: true };
+const context = { ...fixtures, insideStudio: false };
+vm.runInNewContext(code, studio);
+vm.runInNewContext(code, context);
 const { DECKS, HIVE_INTRO, APP_TOUR, renderWhatIsHive } = context.result;
+for (const slug of ['default', 'tech']) {
+  const agenda = studio.result.DECKS[slug];
+  assert.deepEqual(Array.from(agenda.slides), Array.from(DECKS[slug].slides), 'The Ball is separate from the ordinary agenda');
+  assert.deepEqual(Array.from(agenda.agenda, item => item.key), Array.from(agenda.slides).filter(key => key !== 'thanks'));
+}
+assert.deepEqual(Array.from(studio.result.APP_TOUR, item => item.what), ['Home', 'Wishes', 'Boards', 'Surveys']);
+assert.match(renderToStaticMarkup(studio.result.renderWhatIsHive()), /Both branches/);
+assert.ok(studio.result.DECKS.default.wrapupReminders.every(line => !line.includes('Newsletter')));
 assert.deepEqual(Array.from(DECKS.tech.slides), ['room', 'outline', 'whatis', 'news', 'treasurer', 'meetups', 'hummdinger', 'wrapup', 'thanks']);
 assert.deepEqual(Array.from(DECKS.default.slides), ['room', 'outline', 'rollcall', 'news', 'treasurer', 'spend', 'meetups', 'hummdinger', 'wrapup', 'thanks']);
 for (const deck of Object.values(DECKS)) {

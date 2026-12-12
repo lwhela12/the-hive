@@ -11,7 +11,7 @@ This folder contains the public HIVE site. The static pages have no build step. 
 
 ## The 2027 invitation
 
-- **A seat at the table** answers "Why HIVE?" The wax seal opens the origin letter. A second sheet, `#wins-2026`, shows a selection of public results for the Bumblebee Ball. Both lead back to the two branches. The sheet uses the published February, March, May, August and September 2026 recaps. Never fetch a member's wish or a meeting transcript in the browser.
+- **A seat at the table** answers "Why HIVE?" The wax seal opens the origin letter. The second sheet, `#wins-2026`, shares 24 anonymous stories with the Ball presentation. They come from the published 2026 recaps and the organizer’s December 12 additions. Edit only public-safe stories in `hive-app/lib/ballWins2026.json`, then run `node hive-app/scripts/render-ball-wins.cjs` from the repository root. The static HTML works without JavaScript. Keep names, speaker notes, private wishes and transcripts out of both the file and the browser.
 - **Find your HIVE** answers "Which branch suits me?" The Tech examples are anonymous retellings of the October and November Google Meet discussions. Membership remains by invitation. Each branch has its own email field and keeps its own draft.
 - **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. The server enforces the Legacy deadline at the start of January 1, 2027 in Los Angeles. The cutoff only applies to new Legacy interest via the site and its newsletter links. Tech stays open. Existing requests and invitations are unaffected.
 
