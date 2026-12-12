@@ -580,13 +580,9 @@ Clive — and `app/index.tsx` had to stop sending every cold load to HIVE-Wide.
 Anything deep-linked from an email carries `?hive=<id>` and holds until the
 switch lands.
 
-## The creed (2026-08-17)
+## Studio Ethos
 
-One HIVE-Wide board, `The HIVE Creed`, holding one pinned page. **Its words live
-on the board and nowhere else** — Nat rewrites a line with no deploy, and
-members can reply to it. `lib/creed.ts` holds only the version stamp and a
-fallback sentence for when the board will not load. **Ticking the box is how you
-accept an invitation**; Accept & Join is disabled until you do.
+[Saved You a Seat Studios Ethos](https://docs.google.com/document/d/10WSC87d4Zljrqxhi5Pmx6jV4B4cM1PjOBXWW09Da4Lk/edit) · [Shared reader](https://savedyouaseatstudios.com/api/ethos)
 
 ## Gotchas — each of these has cost a real session
 

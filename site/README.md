@@ -5,7 +5,7 @@ This folder contains the public HIVE site. The static pages have no build step. 
 - `index.html` provides the sealed letter, two branch links, branch comparison, HIVE Help story, Ethos and contact form.
 - `assets/invitation.css` positions the seal on the envelope, keeps the branch links in flow at text zoom and provides a fragment fallback for the letter.
 - `assets/member-entry.js` manages the menu, the header clearance and the pending sign-in state on all three public pages.
-- `assets/invitation.js` handles fragment history, the contact form and the on-demand public Ethos from `/api/creed`. `#legacy-h` and `#tech-h` show individual branches. `#hives` shows both. `#letter` opens the HIVE origin story.
+- `assets/invitation.js` handles fragment history, the contact form and the on-demand Saved You a Seat Studios Ethos from `https://savedyouaseatstudios.com/api/ethos`. The older `/api/creed` path adapts the same response for cached pages. `#legacy-h` and `#tech-h` show individual branches. `#hives` shows both. `#letter` opens the HIVE origin story.
 - `assets/interest-forms.js` and `assets/public-hives.js` submit interest to the existing endpoint. Legacy keeps its original `default` identifier. Tech uses `tech`. No member sessions or form drafts are stored by the page.
 - `assets/` also contains the 2027 branch seals and optimized WebP copies, locally served Libre Baskerville and Lato, the invitation artwork, and the existing donation day photo. `hive-gold-seal.jpg` is the public sharing image.
 

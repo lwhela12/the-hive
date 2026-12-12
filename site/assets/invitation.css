@@ -377,8 +377,12 @@ figcaption span {font-weight:400; color:var(--ink)}
 .ethosbox summary {display:flex; align-items:center; justify-content:space-between; gap:1rem; color:var(--champagne); padding:1rem clamp(1rem,2vw,1.75rem); font-size:1.1rem; font-weight:700; list-style:none}
 .ethosbox[open] summary svg {transform:rotate(45deg)}
 .ethos-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:1rem clamp(1rem,2vw,1.75rem) 2rem; gap:1.5rem 3rem}
-.ethos-rule {font-size:1.07rem; font-weight:700; margin-bottom:.2rem}
-.ethos-footnote,.ethos-list>p,.ethos-list>button {grid-column:1/-1}
+.ethos-item {border-top:1px solid #e7c8784a; padding-top:1rem; overflow-wrap:anywhere}
+.ethos-rule {font:700 1.07rem/1.45 Lato,system-ui,sans-serif; letter-spacing:normal; text-wrap:pretty; color:#fff9ed; margin:0 0 .35rem}
+.ethos-detail,.ethos-footnote {white-space:pre-line}
+.ethos-item .ethos-detail {margin:0}
+.ethos-item .ethos-footnote {margin:.4rem 0 0}
+.ethos-list>p,.ethos-list>button {grid-column:1/-1}
 .ethos-footnote {font-style:italic; font-size:.93rem}
 .ethos-list button {color:var(--ink); background:var(--champagne); justify-self:start}
 #hello {background:var(--sky)}

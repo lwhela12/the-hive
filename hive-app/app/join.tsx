@@ -13,11 +13,7 @@ import { ComposerBar } from '../components/ui/ComposerBar';
 // The joining itself lives with the in-app invitation card, and both doors —
 // this email-link screen and the card on HIVE-Wide — call the same function.
 import { acceptCommunityInvite } from '../components/ui/PendingInviteDoor';
-import {
-  CREED_AGREE_LABEL,
-  CREED_FALLBACK,
-  parseCreed,
-} from '../lib/creed';
+import { useInviteEthos } from '../lib/hooks/useInviteEthos';
 import { startHiveTour } from '../lib/hooks/useTourMarks';
 import { confirmAction, showAlert } from '../lib/showAlert';
 import { ThinkingBee } from '../components/ui/ThinkingBee';
@@ -55,16 +51,7 @@ export default function JoinScreen() {
   const [loading, setLoading] = useState(true);
   const [invite, setInvite] = useState<InviteWithDetails | null>(null);
   const [inviteBlock, setInviteBlock] = useState<InviteBlock | null>(null);
-  /**
-   * The creed, and whether this person has said yes to it.
-   *
-   * Nat, 2026-08-17: *"you have to click that you agree to the terms in order
-   * to accept the invitation to HIVE."* So Accept & Join stays asleep until the
-   * box is ticked. The words are fetched from the HIVE-Wide creed board, which
-   * is where they live and where she edits them — see lib/creed.ts.
-   */
-  const [creed, setCreed] = useState<string | null>(null);
-  const [agreedToCreed, setAgreedToCreed] = useState(false);
+  const ethos = useInviteEthos(invite?.id);
   const [waitlistName, setWaitlistName] = useState('');
   const [waitlistMessage, setWaitlistMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -432,20 +419,8 @@ export default function JoinScreen() {
     }
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      // Through `hive_creed()`, not the boards table. Somebody standing at an
-      // invitation is not a member of anything yet, and board reads want
-      // membership — so the old query here returned nothing every time and
-      // every joiner read the fallback instead of the creed (migration 201).
-      const { data: text } = await (supabase as any).rpc('hive_creed');
-      if (!cancelled && typeof text === 'string' && text.trim()) setCreed(text);
-    })().catch(() => { /* the fallback below covers it */ });
-    return () => { cancelled = true; };
-  }, []);
-
   const handleAcceptInvite = async () => {
+    if (!ethos.agreed || submitting) return;
     if (!invite) {
       showAlert('No invite found', 'Refresh the page and try again.');
       return;
@@ -627,114 +602,72 @@ export default function JoinScreen() {
             </View>
           </View>
 
-          {/* The creed, and the tick that turns the button on. Nat, 2026-08-17:
-              "you have to click that you agree to the terms in order to accept
-              the invitation to HIVE." It is open on the page rather than behind
-              a link — somebody about to agree to something should be able to
-              read it without leaving. */}
+          {/* Keep the full text on the page with the required agreement. */}
           <View className="bg-white rounded-2xl p-5 shadow-sm mb-4">
-            <Text style={{ fontFamily: 'LibreBaskerville_700Bold', color: inviteAccent }} className="text-lg mb-1">
-              The HIVE Ethos
+            <Text style={{ fontFamily: 'LibreBaskerville_700Bold', color: inviteAccent }} className="text-lg mb-3">
+              Saved You a Seat Studios Ethos
             </Text>
-            <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/60 text-sm mb-3">
-              Every HIVE runs on the same handful of promises.
-            </Text>
-
-            {/* All of it, on the page. It used to be clamped to 190px with a
-                "Read all of it" link underneath, which meant the thing you are
-                agreeing to was three promises and a scroll bar. Nat, 2026-08-21:
-                *"i want the whole thing visible."* The page scrolls; this does
-                not need to scroll inside it as well. */}
-            <View>
-              {/* Thirteen promises, drawn as thirteen promises. This printed
-                  the whole page as one block with the asterisks stripped out,
-                  which is why Nat read it as "one long sentence" (2026-08-21). */}
-              {parseCreed(creed ?? CREED_FALLBACK).map((line, index) => {
-                if (line.kind === 'aside') {
-                  return (
-                    <Text
-                      key={index}
-                      style={{ fontFamily: 'Lato_400Regular' }}
-                      className="text-charcoal/50 text-[13px] italic mb-3"
-                    >
-                      {line.text}
-                    </Text>
-                  );
-                }
-
-                if (line.kind === 'note') {
-                  return (
-                    <Text
-                      key={index}
-                      style={{ fontFamily: 'Lato_400Regular', lineHeight: 19 }}
-                      className="text-charcoal/50 text-[12.5px] mt-3"
-                    >
-                      {line.text}
-                    </Text>
-                  );
-                }
-
-                return (
-                  <View key={index} className="flex-row mb-3">
-                    <Text style={{ color: inviteAccent, lineHeight: 22 }} className="text-[15px] mr-2">
-                      •
-                    </Text>
-                    <View className="flex-1">
-                      <Text
-                        style={{ fontFamily: 'Lato_700Bold', lineHeight: 22 }}
-                        className="text-charcoal text-[15px]"
-                      >
-                        {line.title}
-                      </Text>
-                      {line.detail ? (
-                        <Text
-                          style={{ fontFamily: 'Lato_400Regular', lineHeight: 20 }}
-                          className="text-charcoal/70 text-[14px]"
-                        >
-                          {line.detail}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-
+            {ethos.failed ? (
+              <View>
+                <Text accessibilityRole="alert" className="text-charcoal">The Studio Ethos couldn’t load. Check your connection and try again.</Text>
+                <Pressable accessibilityRole="button" onPress={ethos.retry} className="py-4">
+                  <Text style={{ fontFamily: 'Lato_700Bold', color: inviteAccent }}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : !ethos.entries ? (
+              <Text accessibilityLiveRegion="polite" className="text-charcoal">Opening the Studio Ethos…</Text>
+            ) : ethos.entries.map((entry, index) => (
+              <View key={index} className="mb-4">
+                <Text style={{ fontFamily: 'Lato_700Bold', lineHeight: 22 }} className="text-charcoal text-[16px]">
+                  {entry.title}
+                </Text>
+                {entry.lines.map((line, i) => (
+                  <Text key={i} style={{ fontFamily: 'Lato_400Regular', lineHeight: 21 }}
+                    className="text-charcoal/80 text-[15px]">{line}</Text>
+                ))}
+              </View>
+            ))}
+            {ethos.changed && <Text accessibilityRole="alert" className="text-charcoal">
+              The Ethos changed while you were reading. Please review the updated text before agreeing.
+            </Text>}
             <Pressable
-              onPress={() => setAgreedToCreed((yes) => !yes)}
+              disabled={!ethos.entries || submitting}
+              onPress={ethos.toggle}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: agreedToCreed }}
+              aria-checked={ethos.agreed}
+              aria-disabled={!ethos.entries || submitting}
+              accessibilityState={{ checked: ethos.agreed, disabled: !ethos.entries || submitting }}
               className="flex-row items-center mt-4 pt-4 border-t border-cream active:opacity-70"
             >
               <View
                 style={{
                   width: 24, height: 24, borderRadius: 7, borderWidth: 2,
                   borderColor: inviteAccent,
-                  backgroundColor: agreedToCreed ? inviteAccent : 'transparent',
+                  backgroundColor: ethos.agreed ? inviteAccent : 'transparent',
                   alignItems: 'center', justifyContent: 'center', marginRight: 12,
                 }}
               >
-                {agreedToCreed && (
+                {ethos.agreed && (
                   <Text style={{ color: 'white', fontFamily: 'Lato_700Bold', fontSize: 15 }}>✓</Text>
                 )}
               </View>
               <Text style={{ fontFamily: 'Lato_700Bold', flex: 1 }} className="text-charcoal text-[15px]">
-                {CREED_AGREE_LABEL}
+                I have read the Studio Ethos and I am in.
               </Text>
             </Pressable>
           </View>
 
           <Pressable
             onPress={handleAcceptInvite}
-            disabled={submitting || !agreedToCreed}
+            disabled={submitting || !ethos.agreed}
             style={{
               backgroundColor: inviteAccent,
-              opacity: submitting ? 0.5 : agreedToCreed ? 1 : 0.35,
+              opacity: submitting ? 0.5 : ethos.agreed ? 1 : 0.35,
             }}
             className="py-4 rounded-xl items-center mb-3 active:opacity-80"
           >
             <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-white text-lg">
-              {submitting ? 'Joining...' : agreedToCreed ? 'Accept & Join' : 'Agree to the ethos first'}
+              {submitting ? 'Joining...' : ethos.agreed ? 'Accept & Join' : 'Agree to the Ethos first'}
             </Text>
           </Pressable>
 

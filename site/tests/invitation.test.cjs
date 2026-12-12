@@ -51,7 +51,8 @@ test('both invitations, the origin letter and contact paths work as native links
   assert.match(html, /id="interest-fallback".*mailto:/);
   assert.match(html, /id="hello-fallback".*mailto:/);
   assert.equal((html.match(/<form hidden /g) || []).length, 3);
-  assert.match(read('assets/invitation.js'), /requestJSON\('\/api\/creed'\)/);
+  assert.ok(read('assets/invitation.js').includes("requestJSON('https://savedyouaseatstudios.com/api/ethos')"));
+  assert.match(html, /Saved You a Seat Studios Ethos/);
   assert.doesNotMatch(read('assets/invitation.css'), /backdrop-filter\s*:\s*blur/);
 });
 

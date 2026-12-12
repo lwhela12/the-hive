@@ -90,76 +90,68 @@
   document.getElementById('hello-fallback').hidden = true;
 })();
 
-// Read only the existing public text, on demand. There is no second copy of the rules.
+// One Studio source. Only load while the reader is open and keep the same
+// DOM on an unchanged response so a screen reader doesn't repeat the text.
 (function () {
   const details = document.getElementById('ethos-details');
   const ethosText = document.getElementById('ethostext');
-  let loading = false, loaded = false;
+  let loading = false, current = '', timer;
 
-  function unmark(line) {
-    return line.replace(/^\*\*/, '').replace(/\*\*$/, '').replace(/^\*/, '').replace(/\*$/, '').replace(/\*/g, '');
-  }
-
-  function renderEthos(content) {
-    var lines = content.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
-    ethosText.textContent = '';
-    var currentCard = null;
-    lines.forEach(function (line) {
-      if (line === '---' || line.indexOf('This page is the creed.') === 0 || line.indexOf('This page is the ethos.') === 0) return;
-      if (line.indexOf('Some of this comes from') === 0) {
-        currentCard = null;
-        var fn = document.createElement('p');
-        fn.className = 'ethos-footnote';
-        fn.textContent = unmark(line);
-        ethosText.appendChild(fn);
-      } else if (/^\*\*.*\*\*$/.test(line)) {
-        currentCard = document.createElement('div');
-        currentCard.className = 'ethos-item';
-        var rule = document.createElement('p');
-        rule.className = 'ethos-rule';
-        rule.textContent = unmark(line);
-        currentCard.appendChild(rule);
-        ethosText.appendChild(currentCard);
-      } else if (/^\*.*\*$/.test(line)) {
-        currentCard = null;
-        var stamp = document.createElement('p');
-        stamp.className = 'ethos-stamp';
-        stamp.textContent = unmark(line);
-        ethosText.appendChild(stamp);
-      } else {
-        var detail = document.createElement('p');
-        detail.className = 'ethos-detail';
-        detail.textContent = unmark(line);
-        if (currentCard) currentCard.appendChild(detail);
-        else ethosText.appendChild(detail);
+  function renderEthos(entries) {
+    const fragment = document.createDocumentFragment();
+    for (const { title, lines } of entries) {
+      if (typeof title !== 'string' || !title.trim() || !Array.isArray(lines) || !lines.length) throw new Error('Incomplete text');
+      const item = document.createElement('div');
+      item.className = 'ethos-item';
+      const rule = document.createElement('h3');
+      rule.className = 'ethos-rule';
+      rule.textContent = title;
+      item.appendChild(rule);
+      for (const line of lines) {
+        if (typeof line !== 'string' || !line.trim()) throw new Error('Incomplete text');
+        const detail = document.createElement('p');
+        detail.className = line.startsWith('Reference:') ? 'ethos-footnote' : 'ethos-detail';
+        detail.textContent = line;
+        item.appendChild(detail);
       }
-    });
-    ethosText.classList.remove('loading');
+      fragment.appendChild(item);
+    }
+    ethosText.replaceChildren(fragment);
   }
+
   async function loadEthos() {
-    if (loaded || loading || !details.open) return;
+    if (loading || !details.open || document.hidden || !window.HivePublic?.requestJSON) return;
     loading = true;
-    ethosText.textContent = 'Opening the Ethos…';
+    if (!current) ethosText.textContent = 'Opening the Studio Ethos…';
     try {
-      const { ok, body: result } = await window.HivePublic.requestJSON('/api/creed');
-      if (!ok) throw new Error('Unavailable');
-      if (!result?.creed?.content?.trim()) throw new Error('Empty response');
-      renderEthos(result.creed.content);
-      loaded = true;
+      const { ok, body } = await window.HivePublic.requestJSON('https://savedyouaseatstudios.com/api/ethos');
+      if (!ok || !Array.isArray(body?.entries) || !body.entries.length) throw new Error('Unavailable');
+      const revision = JSON.stringify(body.entries);
+      if (revision !== current) renderEthos(body.entries);
+      current = revision;
     } catch {
+      current = '';
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'btn';
       retry.textContent = 'Try again';
       retry.addEventListener('click', loadEthos);
       const note = document.createElement('p');
-      note.textContent = 'The Ethos couldn’t load. Check your connection and try again.';
+      note.textContent = 'The Studio Ethos couldn’t load. Check your connection and try again.';
       ethosText.replaceChildren(note, retry);
     } finally {
       loading = false;
     }
   }
-  details.addEventListener('toggle', loadEthos);
+  function onReaderChange() {
+    clearInterval(timer);
+    if (!details.open || document.hidden) return;
+    loadEthos();
+    timer = setInterval(loadEthos, 60000);
+  }
+  details.addEventListener('toggle', onReaderChange);
+  document.addEventListener('visibilitychange', onReaderChange);
+  window.addEventListener('pageshow', event => { if (event.persisted) onReaderChange(); });
   function openFromLink() {
     if (location.hash === '#ethos') details.open = true;
   }
@@ -169,8 +161,8 @@
       if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) details.open = true;
     });
   });
+  if (details.open) onReaderChange();
   openFromLink();
-  if (details.open) loadEthos();
 })();
 
 // Both branches stay in the DOM so switching preserves email drafts and retry IDs.

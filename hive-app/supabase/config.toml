@@ -249,3 +249,6 @@ verify_jwt = false
 # the search. Both are spelled out at the top of the function.
 [functions.import-meet-transcripts]
 verify_jwt = false
+
+[functions.studio-ethos]
+verify_jwt = true
