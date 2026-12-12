@@ -25,11 +25,12 @@ if (process.env.EXPO_PUBLIC_BUILD_ID) {
     }
   }
 }
-// A shortcut installed from HIVE opens the same branch chooser, never the
-// public Studio storefront. The older standalone installation keeps its ID.
+// A Studio shortcut opens the member workspace. Keep the original shortcut ID.
 const manifest = JSON.parse(readFileSync(dir + '/manifest.json', 'utf8'));
 manifest.scope = '/hive';
-manifest.start_url = base + '/branches';
+manifest.id ??= base + '/branches';
+manifest.start_url = '/hive';
+manifest.theme_color = manifest.background_color = '#090D1E';
 manifest.icons = manifest.icons.map(icon => {
   if (!existsSync(dir + icon.src)) throw Error('Missing HIVE install icon');
   return { ...icon, src: base + icon.src };

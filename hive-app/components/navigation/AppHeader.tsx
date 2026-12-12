@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { useAuth } from '../../lib/hooks/useAuth';
 import { HIVE_WIDE_HEADER, hiveAccent, hiveDisplayName } from '../../lib/hiveBrand';
 import { BackButton } from '../ui/BackButton';
+import { insideStudio } from '../../lib/studioWorkspace';
 
 interface AppHeaderProps {
   title: string;
@@ -48,6 +49,20 @@ export const AppHeader = memo(function AppHeader({
   tone = 'hive',
 }: AppHeaderProps) {
   const { community, wholeHive } = useAuth();
+  // Studio already names the branch and selected tool. Preserve in-page
+  // actions and detail navigation, without drawing another masthead.
+  if (insideStudio) {
+    if (!onBackPress && !rightElement) return null;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
+        backgroundColor: '#151B33', paddingHorizontal: 12, paddingVertical: 2 }}>
+        {onBackPress ? <BackButton onPress={onBackPress} color="#F6DCAA" /> : null}
+        {titleIcon}
+        <Text numberOfLines={1} style={{ flex: 1, color: '#F8F0E1', fontFamily: 'Lato_700Bold', fontSize: 15 }}>{title}</Text>
+        {rightElement}
+      </View>
+    );
+  }
 
   // The header follows the reader, rather than each page having to remember to
   // say where it is.

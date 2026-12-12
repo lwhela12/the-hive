@@ -1,3 +1,5 @@
+import { insideStudio, tellStudio } from '../../lib/studioWorkspace';
+import { StudioDashboard, type StudioLane } from '../../components/hive/StudioDashboard';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput } from '../../lib/timeInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -62,7 +64,7 @@ import {
 } from '../../components/hive/skeletons';
 import { AppHeader } from '../../components/navigation';
 import { userFacingError } from '../../lib/userFacingError';
-import { hiveAccent, hiveTagMark } from '../../lib/hiveBrand';
+import { hiveAccent, hiveDisplayName, hiveTagMark } from '../../lib/hiveBrand';
 import { useAddToCalendar } from '../../components/ui/AddToCalendarDialog';
 import { ScopeBadge } from '../../components/ui/ScopeBadge';
 import { EventScopeFields, saveBirthdayScope, type EventAudience } from '../../components/events/EventAudienceToggle';
@@ -470,22 +472,23 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
                   )}
                 />
               ) : (
-                <Text className="text-2xl">{getEventEmoji(event)}</Text>
+                insideStudio ? <Ionicons name={event.event_type === 'birthday' ? 'gift-outline' : 'calendar-outline'} size={20} color="#584456" />
+                  : <Text className="text-2xl">{getEventEmoji(event)}</Text>
               )}
             </View>
             <View className="flex-1">
               <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-charcoal">{event.title}</Text>
               <View className="flex-row flex-wrap items-center mt-1">
-                <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-sm text-charcoal/60">
+                <Text style={{ fontFamily: 'Lato_400Regular', ...(insideStudio && { color: '#5C515C' }) }} className="text-sm text-charcoal/60">
                   {formatDateRangeShort(event.event_date, event.end_date)}
                 </Text>
                 {event.event_time && (
-                  <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-sm text-charcoal/60">
+                  <Text style={{ fontFamily: 'Lato_400Regular', ...(insideStudio && { color: '#5C515C' }) }} className="text-sm text-charcoal/60">
                     {' '}at {formatTimeRange(event.event_time, event.end_time)}
                   </Text>
                 )}
                 {!event.event_time && !!event.end_date && (
-                  <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-sm text-charcoal/60">
+                  <Text style={{ fontFamily: 'Lato_400Regular', ...(insideStudio && { color: '#5C515C' }) }} className="text-sm text-charcoal/60">
                     {' '}· all day
                   </Text>
                 )}
@@ -609,7 +612,7 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
                   }}
                   className="bg-cream border border-gold/20 py-1.5 px-3 rounded-full flex-row items-center active:bg-gold/10"
                 >
-                  <Text className="text-xs mr-1.5">📹</Text>
+                  {insideStudio ? <Ionicons name="videocam-outline" size={14} color="#503F43" style={{ marginRight: 5 }} /> : <Text className="text-xs mr-1.5">📹</Text>}
                   <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-xs">
                     Join Google Meet
                   </Text>
@@ -632,7 +635,7 @@ function EventsList({ events, onEditEvent }: { events: Event[]; onEditEvent: (ev
                 }}
                 className="bg-cream border border-gold/20 py-1.5 px-3 rounded-full flex-row items-center active:bg-gold/10"
               >
-                <Text className="text-xs mr-1.5">📅</Text>
+                {insideStudio ? <Ionicons name="calendar-outline" size={14} color="#503F43" style={{ marginRight: 5 }} /> : <Text className="text-xs mr-1.5">📅</Text>}
                 <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-xs">
                   Add to Calendar
                 </Text>
@@ -830,6 +833,13 @@ function SectionMoveButton({ direction, disabled, onPress }: {
 }
 
 export default function HiveScreen() {
+  const { communityId } = useAuth();
+  // A branch change must drop the previous branch's sheets, answers and drafts
+  // before the new home can draw. Query data remains keyed by membership.
+  return <HiveHome key={insideStudio ? communityId : undefined} />;
+}
+
+function HiveHome() {
   const { profile, communityId, communityRole, session, refreshProfile, community, memberships, openHivePicker, wholeHive, switchCommunity, loading: authLoading } = useAuth();
   const { appNews } = useAppNews();
   const router = useRouter();
@@ -3296,6 +3306,159 @@ export default function HiveScreen() {
     </>
   );
 
+  function renderStudioHome() {
+    const shortcuts: Record<HomeShortcutKey, () => void> = {
+      honey_pot: () => router.push('/honey-pot' as never),
+      boards: openBoardsHome, messages: () => router.push('/messages'),
+      members: () => router.push('/members'), meetings: () => router.push('/meetings'),
+      profile: () => router.push('/profile'), clive: () => router.push('/(app)' as never),
+      feedback: () => openFeedback({ pathname: '/hive' }),
+      swap_hives: () => tellStudio('branches'),
+      admin: () => router.push('/admin'),
+    };
+    const lanes: Record<Exclude<HomeSectionKey, 'shortcuts'>, StudioLane> = {
+      activity: {
+        id: 'activity', title: 'Recent Activity', short: 'Activity', count: visibleActivityItems.length,
+        loading: activityLoading, empty: activityMentionsOnly ? 'No mentions yet.' : 'No recent activity.',
+        actions: <>
+          <button aria-pressed={activityMentionsOnly} onClick={toggleActivityMentionsOnly}>Mentions</button>
+          {hasUnreadActivity && <button onClick={markAllActivityRead}>Mark all read</button>}
+          <button onClick={handleActivityRefresh} disabled={isActivityChecking} aria-label="Refresh activity" title="Refresh activity">
+            <Ionicons name="refresh-outline" color="#F6DCAA" size={16} />
+          </button>
+        </>,
+        cards: <>
+          <ConfettiBurst visible={showActivityConfetti} onDone={() => setShowActivityConfetti(false)} />
+          {unseenNews.length > 0 && <details>
+            <summary>HIVE updates ({unseenNews.length})</summary>
+            {unseenNews.map(entry => <div key={entry.id} className="hs-card">
+              <strong>{entry.title}</strong>
+              {entry.detail && <p>{entry.detail}</p>}
+              {entry.href && <button onClick={() => {
+                if (!entry.href) return;
+                dismissAppNews();
+                if (entry.href.pathname === '/app-feedback') openFeedback({ pathname: '/hive' });
+                else router.push({ pathname: entry.href.pathname as never, params: { from: 'hive', ...entry.href.params } });
+              }}>{entry.action ?? 'Take a look'}</button>}
+            </div>)}
+            <button onClick={dismissAppNews}>Dismiss updates</button>
+          </details>}
+          {visibleActivityItems.map(item => {
+            const unread = item.timestamp > sessionReadAt && !readItemIds.has(item.id);
+            const destination = getActivityDestination(item);
+            const label = !destination ? 'HIVE' : {
+              board: 'Boards', members: 'Members', messages: 'Messages', wish: 'HD Wishes',
+              event: 'Events', tuneup: 'Check-in', buzz: 'The Buzz',
+            }[destination];
+            const body = <>
+              <div className="hs-title">{item.text}</div>
+              <div className="hs-foot">
+                <span className="hs-tag">{label}</span>{unread && <strong>New</strong>}
+                <time dateTime={item.timestamp}>{getRelativeTime(item.timestamp)}</time>
+              </div>
+            </>;
+            return unread || destination
+              ? <button key={item.id} className="hs-card" data-read={!unread} onClick={() => handleActivityPress(item)}>{body}</button>
+              : <div key={item.id} className="hs-card" data-read="true">{body}</div>;
+          })}
+        </>,
+      },
+      todos: {
+        id: 'todos', title: 'My To Do List', short: 'Tasks', count: visibleTodos.length,
+        loading: homeActionLoading, empty: todoStatusTab === 'open' ? 'You’re all caught up.' : 'No completed tasks yet.',
+        actions: <>
+          <button aria-pressed={todoStatusTab === 'open'} onClick={() => setTodoStatusTab('open')}>Open {openTodos.length}</button>
+          <button aria-pressed={todoStatusTab === 'done'} onClick={() => setTodoStatusTab('done')}>Done {doneTodos.length}</button>
+          {todoStatusTab === 'done' && completedActionCount > 0 && <button onClick={archiveCompletedActionItems}>Archive all</button>}
+        </>,
+        cards: <>
+          <ConfettiBurst visible={showConfetti} onDone={() => setShowConfetti(false)} />
+          {visibleTodos.map(todo => {
+            const archive = todo.onArchive ?? todo.onLongPress;
+            const cta = todo.cta?.replace(/[›→]/g, '').trim();
+            return <div key={todo.id} className="hs-card" data-done={!!todo.isDone}>
+              <div className="hs-task">
+                {todo.onToggle && <button className="hs-check" aria-label={(todo.isDone ? 'Reopen ' : 'Complete ') + todo.title}
+                  aria-pressed={!!todo.isDone} onClick={todo.onToggle}>
+                  {todo.isDone && <Ionicons name="checkmark" color="#fff" size={15} />}
+                </button>}
+                <button className="hs-title" onClick={todo.onPress}>{todo.title}</button>
+              </div>
+              {(todo.detail || archive || cta) && <div className="hs-foot">
+                {todo.detail && <span className={todo.detail.startsWith('Due ') ? 'hs-tag hs-due' : ''}>{todo.detail}</span>}
+                {!todo.isDone && cta && <button className="hs-cta" onClick={todo.ctaOnPress ?? todo.onPress}>{cta}</button>}
+                {archive && <button className="hs-cta" onClick={archive} title="Archive task" aria-label={'Archive ' + todo.title}>
+                  <Ionicons name="archive-outline" size={16} color="#5C515C" />
+                </button>}
+              </div>}
+            </div>;
+          })}
+        </>,
+        add: { label: 'Add task', open: () => { setNewTaskText(''); setTaskError(null); setShowAddTaskModal(true); } },
+      },
+      events: {
+        id: 'events', title: 'Upcoming Events', short: 'Events', count: visibleUpcomingEvents.length,
+        loading: loading.events, empty: hideBirthdayEvents ? 'No upcoming events with birthdays hidden.' : 'No upcoming events.',
+        actions: <>
+          <button onClick={() => setShowYearCalendar(true)}>Year calendar</button>
+          <button aria-pressed={!hideBirthdayEvents} title={hideBirthdayEvents ? 'Show birthdays' : 'Hide birthdays'} onClick={toggleHideBirthdayEvents}>Birthdays</button>
+          <button onClick={showMorePastEvents} disabled={pastEventsLoading}>{pastEventsLoading ? 'Loading…' : pastMonthsShown ? 'Earlier' : 'Past'}</button>
+          {pastMonthsShown > 0 && <button onClick={collapsePastEvents}>Hide past</button>}
+        </>,
+        cards: <>
+          {pastMonthsShown > 0 && <div className="hs-card">
+            <strong>Since {pastWindowLabel}</strong>
+            {!pastEventMonthGroups.length && <p>No past events in this period.</p>}
+            {pastEventMonthGroups.map(group => <div key={group.key}><div className="hs-foot">{group.label}</div>
+              {group.events.map(event => <p key={event.id}>{formatDateShort(event.event_date)} · {event.title}
+                {event.event_time ? ' · ' + formatTimeRange(event.event_time, event.end_time) : ''}
+                {event.location && isInvitedToEvent(event as never, memberships.map(m => m.community_id)) ? ' · ' + event.location : ''}
+              </p>)}
+            </div>)}
+          </div>}
+          {!!visibleUpcomingEvents.length && <div className="hs-events">
+            <EventsList events={visibleUpcomingEvents} onEditEvent={openEditEvent} />
+          </div>}
+        </>,
+        add: { label: 'Add event', open: openCreateEvent },
+      },
+      wishes: {
+        id: 'wishes', title: getHdWishTabLabel('public'), short: 'Wishes', count: visibleHdWishes.length,
+        loading: loading.publicWishes && loading.grantedWishes, empty: hdWishesEmptyText,
+        actions: <>
+          <button aria-pressed={wishStatusTab === 'public'} onClick={() => setWishStatusTab('public')}>Open {publicHdWishes.length}</button>
+          <button aria-pressed={wishStatusTab === 'granted'} onClick={() => setWishStatusTab('granted')}>Granted {grantedHdWishes.length}</button>
+        </>,
+        cards: visibleHdWishes.map(wish => <div className="hs-wish" key={wish.id}>
+          <WishCard wish={wish} onPress={() => openWishFromActivity(wish.id)}
+            canEdit={canOpenWishActions(wish)} canDelete={canDeleteWish(wish)}
+            onManage={() => setManagingWish(wish)} showBodyPreview={!useMobileLayout} />
+        </div>),
+        add: { label: 'Add wish', open: () => setShowAddWishModal(true) },
+      },
+    };
+    return <StudioDashboard key={communityId}
+      tech={community?.slug === 'tech'}
+      lanes={sectionOrder.flatMap(key => key === 'shortcuts' ? [] : [lanes[key]])}
+      question={{
+        prompt: todayQuestion.text, answered: !!mySubmittedAnswer,
+        answer: () => openAnswerModal({ question: todayQuestion, index: todayIndex, dateKey: todayDateKey }, mySubmittedAnswer),
+        catchUp: () => setShowCatchUpModal(true),
+        report: () => router.push({ pathname: '/(app)/members', params: { view: 'swarm' } }),
+        openMember: id => router.push(id === profile?.id ? '/profile' : { pathname: '/(app)/members', params: { memberId: id } }),
+        members: carouselMembers.map(member => ({ ...member,
+          answer: member.id === profile?.id ? mySubmittedAnswer : memberAnswers.get(member.id) ?? '',
+        })).sort((a, b) => Number(!!b.answer) - Number(!!a.answer)
+          || (answerTimestamps.get(b.id) ?? '').localeCompare(answerTimestamps.get(a.id) ?? '')),
+      }}
+      shortcuts={homeShortcuts.map(key => <button key={key} onClick={shortcuts[key]}>
+        {HOME_SHORTCUT_META[key].label}
+        {key === 'honey_pot' && duesEnabled && !loading.honeyPot ? ' · $' + (honeyPotBalance?.toFixed(0) ?? '0') : ''}
+      </button>)}
+      customize={() => { if (!savingSectionOrder) { setEditingShortcutSlot(null); setCustomizeMode(true); } }}
+    />;
+  }
+
   // Show wish detail fullscreen
   if (selectedWish) {
     return (
@@ -3319,6 +3482,7 @@ export default function HiveScreen() {
     <SafeAreaView className="flex-1" style={{ backgroundColor: '#faf8f3' }} edges={['top']}>
       <AppHeader title="Home" />
 
+      {insideStudio && !customizeMode ? renderStudioHome() : (
       <BounceScrollView
         ref={homeScrollRef}
         className="flex-1"
@@ -3335,7 +3499,7 @@ export default function HiveScreen() {
         {/* What's new — a strip, not a pop-up. Tapping opens the list; the x
             marks everything read and it doesn't come back until we ship
             something else. */}
-        {unseenNews.length > 0 ? (
+        {!insideStudio && unseenNews.length > 0 ? (
           <View style={{ backgroundColor: '#fdf3dc', borderBottomWidth: 1, borderBottomColor: 'rgba(222,193,129,0.75)' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Pressable
@@ -3417,7 +3581,7 @@ export default function HiveScreen() {
         ) : null}
 
         {/* Combined Daily Question + Member Answer Bubbles */}
-        <View style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(189,147,72,0.45)', backgroundColor: '#fffbf0' }}>
+        {!insideStudio && <View style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(189,147,72,0.45)', backgroundColor: '#fffbf0' }}>
           <View style={{ flexDirection: 'row' }}>
 
             {/* Left: fixed question panel */}
@@ -3608,7 +3772,7 @@ export default function HiveScreen() {
             </ScrollView>
 
           </View>
-        </View>
+        </View>}
 
         {/* Main Content */}
         <View className="p-4" onTouchStart={() => setExpandedAnswerId(null)}>
@@ -4291,6 +4455,7 @@ export default function HiveScreen() {
 
         </View>
       </BounceScrollView>
+      )}
 
       {/* Add/Edit/View Event Modal */}
       <Modal visible={showEventModal} animationType="slide" transparent onRequestClose={() => setShowEventModal(false)}>
@@ -4560,7 +4725,7 @@ export default function HiveScreen() {
       <YearCalendarSheet
         visible={showYearCalendar}
         events={upcomingEvents}
-        hiveName={community?.name || 'This HIVE'}
+        hiveName={community?.name ? hiveDisplayName(community.name) : 'This HIVE'}
         onClose={() => setShowYearCalendar(false)}
       />
 

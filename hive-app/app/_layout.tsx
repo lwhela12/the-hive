@@ -807,6 +807,9 @@ function RootLayoutInner() {
   // Move into another hive. Everything the app reads is keyed by community id,
   // so setting it here is the whole switch — the React Query keys change with
   // it and each screen refetches on its own.
+  // Persist in tap order, independently of navigation. A late response must
+  // never pull someone back to a tool they have already left.
+  const branchSave = useRef(Promise.resolve());
   const switchCommunity = useCallback(async (nextCommunityId: string, destination?: BranchDestination) => {
     const target = memberships.find(m => m.community_id === nextCommunityId);
     // Not a member? Then there is nothing to switch to. The picker only ever
@@ -826,12 +829,11 @@ function RootLayoutInner() {
       setProfile(prev => (prev ? { ...prev, current_community_id: target.community_id } : prev));
 
       if (profile?.id) {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ current_community_id: target.community_id })
-          .eq('id', profile.id);
-        // A failed write only costs us the memory of this choice next time.
-        if (error) console.error('[Auth] Could not remember hive choice:', error.message);
+        branchSave.current = branchSave.current.then(async () => {
+          const { error } = await supabase.from('profiles')
+            .update({ current_community_id: target.community_id }).eq('id', profile.id);
+          if (error) throw error;
+        }).catch(() => console.warn('[HIVE] Could not remember branch for next time'));
       }
     }
 

@@ -15,6 +15,8 @@ import { CelebrationOverlay } from '../../components/ui/CelebrationOverlay';
 import { HivePicker } from '../../components/hive/HivePicker';
 import { SideRail } from '../../components/navigation';
 import { StudioUmbrellaRail } from '../../components/navigation/StudioUmbrellaRail';
+import { StudioBridge } from '../../components/navigation/StudioBridge';
+import { insideStudio, returnToWorkspace, studioDocument, tellStudio } from '../../lib/studioWorkspace';
 import { getLastAppPathAsync, getLastAppTabName, saveLastAppPath } from '../../lib/navigationState';
 import { placeForRoute } from '../../lib/navigation';
 import { currentReturnTo } from '../../lib/authReturnTo';
@@ -173,7 +175,7 @@ export default function AppLayout() {
   // Use mobile layout for narrow screens (< 768px) regardless of platform
   const useMobileLayout = width < 768;
   const compactStudio = Platform.OS === 'web' && (width < 760 || height < 500);
-  const contentInsets = compactStudio ? { ...insets, top: 0 } : insets;
+  const contentInsets = compactStudio || insideStudio ? { ...insets, top: 0 } : insets;
   const useImmersiveProfileGarden = pathname === '/profile' && width > height && height < 540;
   const { isBrowserMode } = useWebAppDisplayMode();
   // The bottom bar is gone (2026-08-03) — the rail carries navigation now. The
@@ -276,6 +278,14 @@ export default function AppLayout() {
   // (e.g., opening /board directly from a home screen bookmark).
   useEffect(() => {
     if (loading) return;
+    if (insideStudio && (!session || !communityId)) {
+      tellStudio(session ? 'join' : 'login');
+      return;
+    }
+    if (studioDocument && session && communityId) {
+      returnToWorkspace();
+      return;
+    }
     if (!session) {
       // Carry the destination through login. A texted link lands here signed
       // out just as often as signed in, and dropping it sent people to Home.
@@ -299,7 +309,7 @@ export default function AppLayout() {
   // On the way in it draws no bee, because the boot splash is still on top with
   // one. Later — switching HIVE, signing out — the splash is long gone and
   // ArrivalScreen draws the bee itself.
-  if (!shellIsUp) return <ArrivalScreen background={skin.page} />;
+  if (!shellIsUp || studioDocument) return <ArrivalScreen background={insideStudio || studioDocument ? '#090D1E' : skin.page} />;
 
   // "Which hive?" stands in front of the whole app rather than living at its own
   // address, because the tabs underneath belong to whichever hive you pick — and
@@ -317,15 +327,16 @@ export default function AppLayout() {
           removed: Tabs still owns the routing and the per-screen state, and
           fighting that would mean rebuilding navigation instead of re-dressing
           it (Nat 2026-08-03). */}
-      {compactStudio && (
+      {insideStudio && <StudioBridge unread={totalUnreadDMs} />}
+      {!insideStudio && compactStudio && (
         <View style={{ paddingTop: insets.top, backgroundColor: topChrome, zIndex: 100 }}>
           <StudioUmbrellaRail isNarrow />
         </View>
       )}
       <SafeAreaInsetsContext.Provider value={contentInsets}>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-      {!compactStudio && <StudioUmbrellaRail isNarrow={false} />}
-      {!useImmersiveProfileGarden && pathname !== '/branches' ? (
+      {!insideStudio && !compactStudio && <StudioUmbrellaRail isNarrow={false} />}
+      {!insideStudio && !useImmersiveProfileGarden && pathname !== '/branches' ? (
         <SideRail
           startBig={railStartsBig}
           unreadDMCount={totalUnreadDMs}
@@ -726,7 +737,7 @@ export default function AppLayout() {
           nobody thought to add it to, and gives the composer at the bottom of
           a thread a floor to sit on instead of the window's edge (Nat
           2026-08-05). */}
-      {pathname !== '/branches' ? <PathFooter /> : null}
+      {!insideStudio && pathname !== '/branches' ? <PathFooter /> : null}
 
       {/* Confetti for a granted wish, over every tab. Mounted once, and mounted
           INSIDE the content column rather than beside it (Nat 2026-08-04: "he's

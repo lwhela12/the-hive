@@ -1,3 +1,6 @@
+import { insideStudio } from '../../lib/studioWorkspace';
+import { STUDIO_SKIN } from '../../lib/pageSkin';
+import { Ionicons } from '@expo/vector-icons';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { parseTimeInput, timeWindowError } from '../../lib/timeInput';
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -1287,8 +1290,20 @@ export default function MeetingsScreen() {
     ? meetingEvents.find((event) => event.id === notesImportForm.linkedEventId)
     : null;
 
+  const sideBySide = insideStudio && width >= 820 && upcomingMeetings.length > 0;
+  const tech = community?.slug === 'tech';
+  const studioCard = insideStudio ? {
+    backgroundColor: tech ? '#E5EBF1' : '#F6ECD9', borderLeftWidth: 4, borderLeftColor: tech ? '#2F82C2' : '#CD9F45',
+    borderRadius: 15,
+  } : undefined;
+  const heading = insideStudio ? { color: STUDIO_SKIN.ink, fontFamily: 'Lato_700Bold', fontSize: 16 } : undefined;
+  const column = insideStudio ? {
+    flex: sideBySide ? 1 : undefined, minWidth: 0, padding: 14, borderRadius: 18, borderWidth: 1,
+    borderColor: STUDIO_SKIN.border, backgroundColor: '#141932',
+  } : undefined;
+  const dateStyle = insideStudio ? { color: '#5C515C' } : undefined;
   return (
-    <SafeAreaView className="flex-1 bg-honey-50" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-honey-50" style={insideStudio ? { backgroundColor: STUDIO_SKIN.page } : undefined} edges={['top']}>
       <AppHeader title="Meetings" />
 
       <BounceScrollView
@@ -1301,7 +1316,8 @@ export default function MeetingsScreen() {
         {/* Meetings actions */}
         <View
           style={{
-            backgroundColor: '#2b2b2a',
+            backgroundColor: insideStudio ? STUDIO_SKIN.card : '#2b2b2a',
+            borderWidth: insideStudio ? 1 : 0, borderColor: STUDIO_SKIN.border,
             borderRadius: 20,
             padding: 20,
             marginBottom: 20,
@@ -1312,7 +1328,7 @@ export default function MeetingsScreen() {
               copy of the list (Nat, 2026-08-19). The empty state stays: with
               nothing scheduled there is nothing below to point at. */}
           {!nextMeeting && (
-            <Text style={{ fontFamily: 'Lato_400Regular', color: 'rgba(255,255,255,0.4)', fontSize: 13, marginBottom: 18 }}>
+            <Text style={{ fontFamily: 'Lato_400Regular', color: insideStudio ? STUDIO_SKIN.inkSoft : 'rgba(255,255,255,0.4)', fontSize: 13, marginBottom: 18 }}>
               No upcoming meetings scheduled
             </Text>
           )}
@@ -1335,7 +1351,7 @@ export default function MeetingsScreen() {
                 because the long-press sheet is the only door to the Arrival
                 Board, which shows check-in answers. The deck's agenda is OG's
                 night (News from Nat, Treasurer, HummDinger), not a template. */}
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Meeting Helper"
               onPress={() => {
                 if (!meetingDeck) return;
                 router.push({ pathname: '/meeting-helper', params: { from: 'meetings' } });
@@ -1348,18 +1364,19 @@ export default function MeetingsScreen() {
                 flex: useCompactActions ? undefined : 1,
                 width: useCompactActions ? '48%' : undefined,
                 // Gold now that it is the way IN, not one tool among several.
-                backgroundColor: meetingDeck ? '#bd9348' : 'rgba(255,255,255,0.08)',
+                backgroundColor: meetingDeck ? (insideStudio ? (tech ? '#25507B' : '#80571A') : '#bd9348') : 'rgba(255,255,255,0.08)',
                 borderRadius: 14,
                 paddingVertical: 16,
                 alignItems: 'center',
                 opacity: pressed ? 0.75 : 1,
               })}
             >
-              <Text style={{ fontSize: 22, marginBottom: 4 }}>🎞️</Text>
+              {insideStudio ? <Ionicons name="easel-outline" size={23} color="#FFF5E5" style={{ marginBottom: 6 }} />
+                : <Text style={{ fontSize: 22, marginBottom: 4 }}>🎞️</Text>}
               <Text style={{ fontFamily: 'Lato_700Bold', color: meetingDeck ? '#fff' : 'rgba(255,255,255,0.35)', fontSize: 13 }}>
                 Meeting Helper
               </Text>
-              <Text
+              {(!insideStudio || !meetingDeck) && <Text
                 style={{
                   fontFamily: 'Lato_400Regular',
                   color: meetingDeck ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.3)',
@@ -1368,7 +1385,7 @@ export default function MeetingsScreen() {
                 }}
               >
                 {meetingDeck ? (hiveOnMeet ? '' : 'the faces and the deck') : 'coming soon'}
-              </Text>
+              </Text>}
             </Pressable>
 
             {/* Gemini notes belong to one exact Tech meeting. Their one clear
@@ -1379,7 +1396,7 @@ export default function MeetingsScreen() {
 
 
             {/* Schedule */}
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Schedule a meeting"
               onPress={() => setShowScheduler(true)}
               style={({ pressed }) => ({
                 flex: useCompactActions ? undefined : 1,
@@ -1391,7 +1408,8 @@ export default function MeetingsScreen() {
                 opacity: pressed ? 0.75 : 1,
               })}
             >
-              <Text style={{ fontSize: 22, marginBottom: 4 }}>📅</Text>
+              {insideStudio ? <Ionicons name="calendar-outline" size={23} color="#FFF5E5" style={{ marginBottom: 6 }} />
+                : <Text style={{ fontSize: 22, marginBottom: 4 }}>📅</Text>}
               <Text style={{ fontFamily: 'Lato_700Bold', color: '#fff', fontSize: 13 }}>
                 Schedule
               </Text>
@@ -1406,25 +1424,27 @@ export default function MeetingsScreen() {
           <MemberSurveys key={communityId} from="meetings" />
         </View>
 
+        <View style={insideStudio ? { flexDirection: sideBySide ? 'row' : 'column', gap: 16 } : undefined}>
+        {(initialLoading || upcomingMeetings.length > 0) && <View style={column}>
         {/* Upcoming Meetings */}
         {initialLoading && <UpcomingMeetingsSkeleton />}
         {!initialLoading && upcomingMeetings.length > 0 && (
           <FadeIn>
           <View className="mb-6">
-            <Text className="text-lg font-semibold text-gray-800 mb-3">
+            <Text style={heading} className="text-lg font-semibold text-gray-800 mb-3">
               Upcoming Meetings
             </Text>
             {upcomingMeetings.map((event) => (
               <View
                 key={event.id}
-                className="bg-white rounded-xl p-4 mb-3 shadow-sm"
+                style={studioCard} className="bg-white rounded-xl p-4 mb-3 shadow-sm"
               >
                 <View className="flex-row items-start justify-between">
                   <View className="flex-1">
                     <Text className="font-semibold text-gray-800">
                       {normalizeHiveBrandText(event.title)}
                     </Text>
-                    <Text className="text-sm text-label mt-1">
+                    <Text style={dateStyle} className="text-sm text-label mt-1">
                       {formatDateLong(event.event_date)}
                       {/* `formatTimeRange`, not the raw column — this line was
                           printing "September 3, 2026 at 17:30:00" (Nat,
@@ -1456,7 +1476,7 @@ export default function MeetingsScreen() {
                           className="bg-cream border border-gold/20 py-1.5 px-3 rounded-full flex-row items-center active:bg-gold/10 self-start"
                         >
                           <Text className="text-xs mr-1.5">📹</Text>
-                          <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-xs">
+                          <Text style={{ fontFamily: 'Lato_700Bold', ...(insideStudio && { color: '#503F43' }) }} className="text-gold text-xs">
                             Join Google Meet
                           </Text>
                         </Pressable>
@@ -1467,7 +1487,7 @@ export default function MeetingsScreen() {
                           className="bg-cream border border-gold/20 py-1.5 px-3 rounded-full self-start active:opacity-70"
                           style={{ opacity: addingMeetLink ? 0.6 : 1 }}
                         >
-                          <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-xs">
+                          <Text style={{ fontFamily: 'Lato_700Bold', ...(insideStudio && { color: '#503F43' }) }} className="text-gold text-xs">
                             {addingMeetLink ? 'Adding the Meet link…' : 'Add the Google Meet link'}
                           </Text>
                         </Pressable>
@@ -1484,8 +1504,9 @@ export default function MeetingsScreen() {
                             : addToCalendar.open(event)}
                         className="bg-cream border border-gold/20 py-1.5 px-3 rounded-full flex-row items-center active:bg-gold/10 self-start"
                       >
-                        <Text className="text-xs mr-1.5">📅</Text>
-                        <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-xs">
+                        {insideStudio ? <Ionicons name="calendar-outline" size={14} color="#524052" style={{ marginRight: 5 }} />
+                          : <Text className="text-xs mr-1.5">📅</Text>}
+                        <Text style={{ fontFamily: 'Lato_700Bold', ...(insideStudio && { color: '#503F43' }) }} className="text-gold text-xs">
                           {event.google_event_id ? 'Open in Google Calendar' : 'Add to Calendar'}
                         </Text>
                       </Pressable>
@@ -1498,10 +1519,12 @@ export default function MeetingsScreen() {
                     />
                     {isAdmin && (
                       <Pressable
+                        accessibilityRole="button" accessibilityLabel={'Delete ' + event.title}
                         onPress={() => handleDeleteMeeting(event.id, event.title)}
                         className="bg-charcoal px-3 py-2 rounded-lg active:bg-charcoal/80"
                       >
-                        <Text className="text-white font-semibold">X</Text>
+                        {insideStudio ? <Ionicons name="trash-outline" size={15} color="#FFF4E0" />
+                          : <Text className="text-white font-semibold">X</Text>}
                       </Pressable>
                     )}
                   </View>
@@ -1512,8 +1535,10 @@ export default function MeetingsScreen() {
           </FadeIn>
         )}
 
+        </View>}
+        <View style={column}>
         {/* Meeting Summaries Header */}
-        <Text className="text-lg font-semibold text-gray-800 mb-3">
+        <Text style={heading} className="text-lg font-semibold text-gray-800 mb-3">
           Meeting Summaries
         </Text>
 
@@ -1521,8 +1546,9 @@ export default function MeetingsScreen() {
         {initialLoading ? (
           <PastRecordingsSkeleton />
         ) : meetings.length === 0 ? (
-          <View className="bg-white rounded-xl p-8 shadow-sm items-center">
-            <Text className="text-4xl mb-4">📝</Text>
+          <View style={studioCard} className="bg-white rounded-xl p-8 shadow-sm items-center">
+            {insideStudio ? <Ionicons name="documents-outline" color="#544454" size={26} style={{ marginBottom: 12 }} />
+              : <Text className="text-4xl mb-4">📝</Text>}
             <Text className="text-gray-600 text-center">
               No meeting summaries yet.{'\n'}
               The deck's Wrap-Up slide seals the night's notes here when you meet.
@@ -1536,7 +1562,7 @@ export default function MeetingsScreen() {
               return (
             <View
               key={meeting.id}
-              className="bg-white rounded-xl p-4 mb-3 shadow-sm"
+              style={studioCard} className="bg-white rounded-xl p-4 mb-3 shadow-sm"
             >
               <View className="flex-row items-start justify-between">
                 <Pressable
@@ -1546,10 +1572,10 @@ export default function MeetingsScreen() {
                   <Text className="font-semibold text-gray-800">
                     {getMeetingCardTitle(meeting)}
                   </Text>
-                  <Text className="text-sm text-label mt-1">
+                  <Text style={dateStyle} className="text-sm text-label mt-1">
                     {formatDateLong(meeting.date)}
                   </Text>
-                  <Text className="text-sm text-label mt-1">
+                  <Text style={dateStyle} className="text-sm text-label mt-1">
                     Status:{' '}
                     <Text
                       className={
@@ -1594,6 +1620,8 @@ export default function MeetingsScreen() {
           ))}
           </FadeIn>
         )}
+        </View>
+        </View>
       </BounceScrollView>
 
       {/* Schedule Meeting Modal */}

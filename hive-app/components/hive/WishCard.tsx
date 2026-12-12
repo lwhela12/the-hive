@@ -1,3 +1,4 @@
+import { insideStudio } from '../../lib/studioWorkspace';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EditButton } from '../ui/EditButton';
@@ -144,7 +145,7 @@ export function WishCard({
             <Text
               style={{
                 fontFamily: 'Lato_400Regular',
-                color: isGranted ? '#8d7d68' : 'rgba(45,45,45,0.68)',
+                color: insideStudio ? '#5C515C' : isGranted ? '#8d7d68' : 'rgba(45,45,45,0.68)',
                 fontStyle: isGranted ? 'italic' : 'normal',
                 textDecorationLine: isGranted ? 'line-through' : 'none',
                 fontSize: 14,
@@ -157,7 +158,7 @@ export function WishCard({
             </Text>
           )}
           <View className="flex-row items-center mt-3">
-            <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-xs text-charcoal/40">
+            <Text style={{ fontFamily: 'Lato_400Regular', ...(insideStudio && { color: '#5C515C' }) }} className="text-xs text-charcoal/40">
               {isGranted && wish.fulfilled_at
                 ? `Granted · ${formatDateShort(wish.fulfilled_at)}`
                 : formatDateShort(wish.created_at)}

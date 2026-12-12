@@ -1,3 +1,4 @@
+import { insideStudio, tellStudio } from '../../lib/studioWorkspace';
 import { STUDIO_BASE } from '../../lib/studioMount';
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, ActivityIndicator, Platform, ScrollView, TextInput } from 'react-native';
@@ -185,6 +186,9 @@ export default function LoginScreen() {
   const [rememberedEmail, setRememberedEmail] = useState<string | null>(null);
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const safeReturnTo = sanitizeReturnTo(returnTo);
+  useEffect(() => {
+    if (insideStudio) tellStudio('login');
+  }, []);
   const authBusy = loading || emailLoading;
   const googlePending = useRef(false);
   const emailPending = useRef(false);

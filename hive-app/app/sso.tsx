@@ -1,4 +1,5 @@
 import { memberUrl } from '../lib/studioMount';
+import { insideStudio, tellStudio } from '../lib/studioWorkspace';
 import { sanitizeReturnTo } from '../lib/authReturnTo';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
@@ -30,6 +31,7 @@ export default function HiveSsoHandoffScreen() {
       }
 
       if (!token) {
+        if (insideStudio) return tellStudio('login');
         router.replace({ pathname: '/(auth)/login', params: { returnTo: '/branches' } });
         return;
       }
@@ -74,7 +76,8 @@ export default function HiveSsoHandoffScreen() {
         }
 
         const safeReturnTo = sanitizeReturnTo(data.returnTo) || '/branches';
-        window.location.replace(memberUrl(safeReturnTo));
+        if (insideStudio) router.replace((safeReturnTo === '/branches' ? '/hive' : safeReturnTo) as never);
+        else window.location.replace(memberUrl(safeReturnTo));
       } catch {
         setStatus('error');
         setMessage('Connection interrupted during handoff. Please sign in directly.');
@@ -83,6 +86,10 @@ export default function HiveSsoHandoffScreen() {
 
     void run();
   }, []);
+
+  useEffect(() => {
+    if (status === 'error') tellStudio('auth-error');
+  }, [status]);
 
   return (
     <View

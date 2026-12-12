@@ -1,3 +1,4 @@
+import { insideStudio } from './studioWorkspace';
 import { useAuth } from './hooks/useAuth';
 
 /**
@@ -75,10 +76,26 @@ const DARK: PageSkin = {
   field: 'rgba(255,255,255,0.07)',
 };
 
+// Shared member views already support light and dark backgrounds.
+export const STUDIO_SKIN: PageSkin = {
+  dark: true,
+  page: '#0E1021',
+  card: '#171D36',
+  cardPressed: '#292F49',
+  border: 'rgba(226,193,137,0.24)',
+  borderStrong: 'rgba(226,193,137,0.48)',
+  ink: '#F8F0E1',
+  inkBody: '#ECE6DA',
+  inkSoft: '#BDC1D5',
+  inkFaint: '#A5ABC4',
+  gold: '#F6DCAA',
+  field: '#0A0D1D',
+};
+
 /** The skin for wherever this reader is standing right now. */
 export function usePageSkin(): PageSkin {
   const { wholeHive } = useAuth();
-  return wholeHive ? DARK : LIGHT;
+  return insideStudio ? STUDIO_SKIN : wholeHive ? DARK : LIGHT;
 }
 
 /** The skin for a page that is ALWAYS HIVE-Wide, whoever opened it. */

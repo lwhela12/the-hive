@@ -1,3 +1,5 @@
+import { insideStudio } from '../../lib/studioWorkspace';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -11,6 +13,14 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
   const compact = from === 'meetings';
   const { community, communityId, profile } = useAuth();
   const router = useRouter();
+  const studioList = insideStudio && !compact;
+  const tech = community?.slug === 'tech';
+  const row = studioList ? {
+    backgroundColor: tech ? '#E5EBF1' : '#F6ECD9', borderRadius: 14, gap: 12,
+    flexDirection: 'row' as const, alignItems: 'center' as const, borderLeftWidth: 4, borderLeftColor: tech ? '#2F82C2' : '#CD9F45',
+  } : {};
+  const label = { fontFamily: 'Lato_700Bold', color: studioList ? '#241E2A' : 'rgba(255,255,255,0.85)',
+    fontSize: compact ? 13 : 16, flexShrink: 1, flexGrow: studioList ? 1 : 0 };
   const { loading, error, refetch, availableSurveys, myResponses, submitResponse: submitSeasonSurvey } = useSurveys(communityId ?? undefined, profile?.id);
   const [activeSeasonSurvey, setActiveSeasonSurvey] = useState<Survey | null>(null);
   // The monthly check-in is INSIDE the Monthly Tune-up (its check-in step
@@ -43,7 +53,7 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
       <View
           style={{
             marginTop: compact ? 16 : 0,
-            paddingTop: 14,
+            paddingTop: studioList ? 0 : 14,
             borderTopWidth: compact ? 1 : 0,
             borderTopColor: 'rgba(255,255,255,0.12)',
             flexDirection: compact ? 'row' : 'column',
@@ -67,7 +77,7 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
                 { label: 'End of the month', href: '/endofmonth' },
               ] as const).map((tool) => (
                 <Pressable
-                  key={tool.label} accessibilityRole="button"
+                  key={tool.label} accessibilityRole="button" accessibilityLabel={tool.label}
                   onPress={() => router.push({
                     pathname: tool.href,
                     params: { from, hive: community?.slug ?? '' },
@@ -77,12 +87,12 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
                     borderRadius: 999,
                     paddingHorizontal: 14,
                     paddingVertical: 14,
-                    opacity: pressed ? 0.7 : 1,
+                    ...row, opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Text style={{ fontFamily: 'Lato_700Bold', color: 'rgba(255,255,255,0.85)', fontSize: compact ? 13 : 16 }}>
-                    {tool.label}
-                  </Text>
+                  {studioList && <Ionicons name={tool.href === '/beforewemeet' ? 'calendar-outline' : 'checkmark-done-outline'} size={20} color="#443D4C" />}
+                  <Text style={label}>{tool.label}</Text>
+                  {studioList && <Ionicons name="chevron-forward" size={18} color="#443D4C" />}
                 </Pressable>
               ))}
               {openCheckIns.map((survey) => {
@@ -92,16 +102,18 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
                 return (
                   <Pressable
                     key={survey.id} accessibilityRole="button"
+                    accessibilityLabel={kind ? survey.title : checkInDisplayName(survey.title)}
                     onPress={() => setActiveSeasonSurvey(survey)}
                     style={({ pressed }) => ({
                       backgroundColor: 'rgba(255,255,255,0.08)',
                       borderRadius: 999,
                       paddingHorizontal: 14,
                       paddingVertical: 14,
-                      opacity: pressed ? 0.7 : 1,
+                      ...row, opacity: pressed ? 0.7 : 1,
                     })}
                   >
-                    <Text style={{ fontFamily: 'Lato_700Bold', color: 'rgba(255,255,255,0.85)', fontSize: compact ? 13 : 16 }}>
+                    {studioList && <Ionicons name="clipboard-outline" size={20} color="#443D4C" />}
+                    <Text style={label}>
                       {/* A season check-in keeps the name it was launched
                           under — "· Q3 2026" is the half that says WHICH
                           one. Everything else is the monthly pair, and
@@ -111,9 +123,10 @@ export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
                           a screen after the sweep that was meant to retire
                           that word. */}
                       {kind
-                        ? `${SEASON_CHECK_IN_EMOJI[kind]} ${survey.title}`
+                        ? studioList ? survey.title : `${SEASON_CHECK_IN_EMOJI[kind]} ${survey.title}`
                         : checkInDisplayName(survey.title)}
                     </Text>
+                    {studioList && <Ionicons name="chevron-forward" size={18} color="#443D4C" />}
                   </Pressable>
                 );
               })}
