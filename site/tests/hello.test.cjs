@@ -70,10 +70,10 @@ test('explicit site feedback uses the existing mail route and one HIVE review ca
   assert.ok(!JSON.stringify(review).includes(sample.email));
 });
 
-test('questions, wishes and hellos stay on their original paths', async () => {
+test('questions, local causes and hellos stay in the inbox', async () => {
   for (const [topic, subject] of [
     ['question', 'Question'],
-    ['wish', 'Wish'],
+    ['cause', 'HIVE Help'],
     ['hello', 'Hello'],
   ]) {
     const t = offline([mail]);
@@ -108,6 +108,8 @@ test('empty, invalid and honeypot requests do not notify anyone', async () => {
   for (const bad of [
     { message: ' ' },
     { topic: 'toString' },
+    { topic: 'wish' },
+    { topic: 'cause', message: '' },
     { email: 'unknown' },
     { message: 'x'.repeat(5001) },
   ]) {

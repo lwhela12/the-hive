@@ -80,7 +80,8 @@ export function useDeckSession(
   communityId: string | null,
   myId: string | null,
   /** Called when the room moves and you are following. */
-  onRoomMoved: (slideKey: string) => void
+  onRoomMoved: (slideKey: string) => void,
+  ball = false,
 ): UseDeckSession {
   const [session, setSession] = useState<DeckSession | null>(null);
   const [ready, setReady] = useState(false);
@@ -113,6 +114,18 @@ export function useDeckSession(
 
   const readSession = useCallback(async () => {
     if (!communityId) return null;
+    if (ball) {
+      // Only the host's current programme key crosses the branch boundary.
+      const { data, error } = await supabase.rpc('hive_ball_2026_live', { p_room: communityId });
+      if (error) {
+        console.warn('Could not refresh the Ball presentation', error.code);
+        return undefined;
+      }
+      return data?.key ? {
+        community_id: communityId, presenter_id: data.mine ? myIdRef.current || '' : 'host',
+        presenter: { name: 'Host' }, slide_key: data.key, slide_state: null,
+      } : null;
+    }
     const { data, error } = await supabase
       .from('deck_sessions')
       .select('community_id, presenter_id, slide_key, slide_state, presenter:profiles!deck_sessions_presenter_id_fkey(name)')
@@ -123,7 +136,7 @@ export function useDeckSession(
       return undefined;
     }
     return (data as Row | null) ?? null;
-  }, [communityId]);
+  }, [communityId, ball]);
 
   useEffect(() => {
     if (!communityId) {
@@ -174,7 +187,7 @@ export function useDeckSession(
           filter: `community_id=eq.${communityId}`,
         },
         async (payload) => {
-          if (payload.eventType === 'DELETE') {
+          if (!ball && payload.eventType === 'DELETE') {
             ++readSequence;
             apply(null, { moveMe: false });
             return;
@@ -192,6 +205,7 @@ export function useDeckSession(
     // An active room checks again quickly; an idle deck checks less often so it
     // can still discover a new presenter after a missed INSERT.
     const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (roomIsActive || ++pollCount % 4 === 0) void refreshRoom();
     }, 2500);
 
@@ -200,7 +214,7 @@ export function useDeckSession(
       clearInterval(poll);
       supabase.removeChannel(channel);
     };
-  }, [communityId, readSession, toSession]);
+  }, [communityId, readSession, toSession, ball]);
 
   const startPresenting = useCallback(
     async (slideKey: string, state?: Record<string, unknown>) => {
@@ -231,8 +245,8 @@ export function useDeckSession(
   );
 
   const stopPresenting = useCallback(async () => {
-    if (!communityId) return;
-    const { error } = await supabase.from('deck_sessions').delete().eq('community_id', communityId);
+    if (!communityId || !myId) return;
+    const { error } = await supabase.from('deck_sessions').delete().eq('community_id', communityId).eq('presenter_id', myId);
     if (error) {
       console.warn('Could not end the room deck', error);
       setSyncError(true);
@@ -241,7 +255,7 @@ export function useDeckSession(
     setSyncError(false);
     setSession(null);
     setWandered(false);
-  }, [communityId]);
+  }, [communityId, myId]);
 
   // Keep writes in tap order. A fast card-open, option change, and next-slide
   // sequence must reach the room in that order even when requests take longer.

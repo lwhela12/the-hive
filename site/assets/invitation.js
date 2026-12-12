@@ -12,14 +12,14 @@
     document.getElementById('hello-feedback').hidden = !feedback;
     if (feedback) message.setAttribute('aria-describedby', 'hello-feedback');
     else message.removeAttribute('aria-describedby');
-    message.required = feedback || topic.value === 'wish' || topic.value === 'question';
+    message.required = feedback || topic.value === 'cause' || topic.value === 'question';
     document.getElementById('hello-optional').hidden = message.required;
   }
   topic.addEventListener('change', updateMessage);
   updateMessage();
   document.getElementById('suggest-cause').addEventListener('click', function () {
     if (!button.disabled && !message.value.trim()) {
-      topic.value = 'wish';
+      topic.value = 'cause';
       updateMessage();
     }
   });

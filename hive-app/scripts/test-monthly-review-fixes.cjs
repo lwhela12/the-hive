@@ -7,8 +7,8 @@ const ts = require('typescript');
 function load(file) {
   const module = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { module, exports: module.exports, require: name => load(path.resolve(path.dirname(file), `${name}.ts`)), Intl, Date });
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText, { module, exports: module.exports, require: name => name.endsWith('.json') ? require(path.resolve(path.dirname(file), name)) : load(path.resolve(path.dirname(file), `${name}.ts`)), Intl, Date });
   return module.exports;
 }
 

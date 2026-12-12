@@ -14,7 +14,8 @@ import { useAuth } from '../../lib/hooks/useAuth';
 import { useDeepTrail } from '../../lib/hooks/usePathTrail';
 import { pickMultipleImages, takePhoto, getImageExtension, getContentType } from '../../lib/imagePicker';
 import { MeetingSummary } from '../../components/meetings/MeetingSummary';
-import { BallWinsButton } from '../../components/meetings/BallWins';
+import { opensWithBall } from '../../lib/ballProgramme';
+import { pacificCalendarDate } from '../../lib/endOfMonthPeriod';
 import { ScheduleMeetingModal } from '../../components/meetings/ScheduleMeetingModal';
 import { QuickAdd } from '../../components/navigation/QuickAdd';
 import { AppHeader } from '../../components/navigation';
@@ -200,6 +201,7 @@ export default function MeetingsScreen() {
   // Same rule, same shared string, applied to every door on this screen.
 
   const meetingDeck = hasMeetingDeck(community);
+  const ballNight = meetingDeck && opensWithBall(community?.slug || '', undefined, pacificCalendarDate(new Date()));
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -1386,7 +1388,7 @@ export default function MeetingsScreen() {
               <Text style={{ fontFamily: 'Lato_700Bold', color: meetingDeck ? '#fff' : 'rgba(255,255,255,0.35)', fontSize: 13 }}>
                 Meeting Helper
               </Text>
-              {(!insideStudio || !meetingDeck) && <Text
+              {(ballNight || !insideStudio || !meetingDeck) && <Text
                 style={{
                   fontFamily: 'Lato_400Regular',
                   color: meetingDeck ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.3)',
@@ -1394,7 +1396,7 @@ export default function MeetingsScreen() {
                   marginTop: 2,
                 }}
               >
-                {meetingDeck ? (hiveOnMeet ? '' : 'the faces and the deck') : 'coming soon'}
+                {ballNight ? 'Bumblebee Ball' : meetingDeck ? (hiveOnMeet ? '' : 'the faces and the deck') : 'coming soon'}
               </Text>}
             </Pressable>
 
@@ -1444,9 +1446,6 @@ export default function MeetingsScreen() {
               Nat 2026-08-24) and the /arrival-board route still exists for
               direct links via the long-press sheet. */}
 
-          {meetingDeck && (
-            <BallWinsButton onDark={insideStudio} onPress={() => router.push({ pathname: '/meeting-helper', params: { from: 'meetings', ball: '2026' } })} />
-          )}
           <MemberSurveys key={communityId} from="meetings" />
         </View>
 

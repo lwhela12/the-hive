@@ -105,6 +105,11 @@ test('the letter and Ball tell the same 24 stories, without presenter prompts or
     assert.ok(!html.includes(c.prompt));
   }
   assert.doesNotMatch(sheet, /href=|@|https?:|\b(?:therapy|therapist|sexologist)\b/i);
+  assert.match(sheet, /Circus Couture and the Taste! performances, HIVE members showed up to cheer on our performer friends/);
+  assert.doesNotMatch(sheet, /same duo|we (?:got|helped) [^.]* (?:perform|stage)/i);
+  assert.doesNotMatch(html, /send nat a wish|A wish or a local cause|value="wish"/i);
+  assert.match(html, /value="cause">A local cause for HIVE Help/);
+  assert.match(read('assets/invitation.js'), /topic.value = 'cause'/);
   for (const phrase of ['manuscripts', 'Creative Cockpit', 'bottle-walking', 'a year', 'food drive', 'vision board', 'got married']) {
     assert.ok(sheet.includes(phrase), phrase);
   }

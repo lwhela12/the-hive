@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import stories from '../../lib/ballWins2026.json';
 
 // Public, anonymous memories only. Every seat uses the same stable room keys.
@@ -13,27 +13,6 @@ const honey = '#7B5418';
 const serif = 'LibreBaskerville_700Bold';
 const body = 'Lato_400Regular';
 const bold = 'Lato_700Bold';
-
-export function BallWinsButton({ onPress, onDark = false }: { onPress: () => void; onDark?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Open Bumblebee Ball 2026 wins"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        marginTop: 12, minHeight: 48, paddingVertical: 10, paddingHorizontal: 12,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-        borderWidth: 1, borderColor: gold, borderRadius: 10,
-        backgroundColor: onDark ? (pressed ? '#F5D789' : '#FFF5DF') : (pressed ? honey : navy),
-      })}
-    >
-      <Text style={{ fontFamily: bold, fontSize: 15, color: onDark ? navy : '#FFF5DF', textAlign: 'center', flexShrink: 1 }}>
-        Bumblebee Ball · 2026{'\u00a0'}wins
-      </Text>
-      <Text style={{ color: onDark ? honey : '#F5D789', fontSize: 18 }}>→</Text>
-    </Pressable>
-  );
-}
 
 export function BallWinSlide({ page, scale = 1, compact = false }: { page: number; scale?: number; compact?: boolean }) {
   const chapter = ballChapters[page];

@@ -1250,6 +1250,10 @@ export interface Database {
       };
     };
     Functions: {
+      hive_ball_2026_live: {
+        Args: { p_room: string };
+        Returns: { key: string; mine: boolean } | null;
+      };
       survey_submission_counts: {
         Args: { p_survey_id: string; p_community_id: string | null; p_period: string };
         Returns: { period_count: number; default_count: number; total_count: number };

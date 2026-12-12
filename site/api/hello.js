@@ -1,7 +1,6 @@
 // The one public form on the-hive.app. Nat, 7 Sep 2026: every public site
 // gets the same short form — name, email, "How can we help?", message, Send —
-// and the pick lands in the studio inbox as "<Topic> — HIVE", so the weekly
-// tally can count wish mail by subject alone. Replaces api/contact.js.
+// and the pick lands in the studio inbox as "<Topic> — HIVE".
 //
 // Sends through Resend, using RESEND_API_KEY on the hive-public Vercel project.
 // The from-address must be on the-hive.app itself. send.the-hive.app carries
@@ -20,10 +19,10 @@ const CC = ['natwalstead@gmail.com'];
 const HONEYPOT = 'hive-jar';
 const LOGO = 'https://the-hive.app/assets/hive-logo-email.png';
 
-// The subject words are exact — the tally greps "Wait list —" and "Wish —".
+// A suggested cause goes to the Studio inbox only. It is never posted to a member board.
 const TOPICS = {
   feedback: { subject: 'Site feedback',label: 'Site feedback',                     needsMessage: true },
-  wish:     { subject: 'Wish',     label: "Wishlist: something I'd love to see", needsMessage: true },
+  cause:    { subject: 'HIVE Help', label: 'A local cause for HIVE Help',         needsMessage: true },
   question: { subject: 'Question', label: 'A question',                        needsMessage: true },
   hello:    { subject: 'Hello',    label: 'Just saying hello',                 needsMessage: false },
 };
