@@ -34,7 +34,7 @@ export type BallAgendaItem = {
   time: string;
   title: string;
   detail: string;
-  slideIndex: number;
+  slideId: string;
 };
 
 export type BallMemoryCard = {
@@ -64,43 +64,43 @@ export const BALL_AGENDA: BallAgendaItem[] = [
     time: '5:00-5:30pm',
     title: 'Arrival, Sparkle & Remote Video Check',
     detail: 'Light refreshments, dress-up photos, and remote guests joining in-app (Legacy & Tech HIVE).',
-    slideIndex: 0,
+    slideId: 'welcome',
   },
   {
     time: '5:30-5:40pm',
     title: 'Opening Act: Izzy Star Live Comedy',
     detail: 'Quick welcome toast, then Izzy warms up the room with live stand-up.',
-    slideIndex: 2,
+    slideId: 'comedy',
   },
   {
     time: '5:40-6:00pm',
     title: '2026 Year in Review & Huge Thank-Yous',
-    detail: 'Verified stats, 2026 photo reel, all 12 months of HIVE Help, and heartfelt shout-outs.',
-    slideIndex: 3,
+    detail: 'The year in numbers, the memory reel, 24 wins, a year of HIVE Help and thank-yous.',
+    slideId: 'stats',
   },
   {
     time: '6:00-6:15pm',
     title: '2027 Glow-Up & SYAS Galaxy Live Preview',
     detail: 'Live in-slide preview of 2027 Kanban Dashboard, Boards, Calendar, Honey Pot & SYAS.',
-    slideIndex: 7,
+    slideId: 'preview2027',
   },
   {
     time: '6:15-6:35pm',
     title: 'Refill & Mystery Intermission ✨',
     detail: 'Top off glasses, grab a seat around the edges, and wait for the lights to dim…',
-    slideIndex: 9,
+    slideId: 'intermission',
   },
   {
     time: '6:35-7:25pm',
     title: 'The Resin Bee Story & 2026 Awards (Nat ↔ Izzy)',
     detail: 'Wax-sealed envelopes, alternating presenters, paper certificates & resin bee keepsakes.',
-    slideIndex: 10,
+    slideId: 'resin',
   },
   {
     time: '7:25-8:00pm',
     title: 'Tech HIVE Shout-Out, Final Toast & Group Photo',
     detail: 'Toast OG HIVE + Tech HIVE together and welcome 2027!',
-    slideIndex: 22,
+    slideId: 'tech',
   },
 ];
 
@@ -140,9 +140,9 @@ export const BALL_MEMORY_CARDS: BallMemoryCard[] = [
   },
   {
     id: 'milestones',
-    title: 'Real-Life Magic Between Meetings',
+    title: 'What we helped each other do',
     month: 'All Year',
-    caption: '30+ global casting sends · Izzy’s Creative Cockpit · Brittany’s wedding · Nat & Lucas engaged · Circus Couture · Tap lessons · Meal Train!',
+    caption: 'From casting emails to tap lessons, a table full of people made these 24 wins possible.',
     kind: 'milestone',
     emoji: '✨',
   },

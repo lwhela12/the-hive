@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
+import { ballChapters, BallWinSlide } from '../../components/meetings/BallWins';
 import { SafeAreaView } from '../../components/ui/SafeArea';
 import { AppHeader } from '../../components/navigation';
 import { DeckVideo } from '../../components/meetings/DeckVideo';
@@ -33,6 +35,7 @@ type SlideKind =
   | { id: string; group: string; label: string; kind: 'comedy' }
   | { id: string; group: string; label: string; kind: 'stats' }
   | { id: string; group: string; label: string; kind: 'memories' }
+  | { id: string; group: string; label: string; kind: 'wins'; page: number }
   | { id: string; group: string; label: string; kind: 'help' }
   | { id: string; group: string; label: string; kind: 'thanks' }
   | { id: string; group: string; label: string; kind: 'preview2027' }
@@ -54,26 +57,29 @@ const PREVIEW_ROUTES: Record<Exclude<PreviewTab, null>, { label: string; path: s
 };
 
 const SLIDES: SlideKind[] = [
-  { id: 'welcome', group: 'Opening', label: '1 · Welcome & Sparkle', kind: 'welcome' },
-  { id: 'agenda', group: 'Opening', label: '2 · Tonight’s Run of Show', kind: 'agenda' },
-  { id: 'comedy', group: 'Opening', label: '3 · Izzy Star Comedy', kind: 'comedy' },
-  { id: 'stats', group: '2026 Review', label: '4 · 2026 By the Numbers', kind: 'stats' },
-  { id: 'memories', group: '2026 Review', label: '5 · 2026 Memory Reel', kind: 'memories' },
-  { id: 'help', group: '2026 Review', label: '6 · 12 Months of HIVE Help', kind: 'help' },
-  { id: 'thanks', group: '2026 Review', label: '7 · Huge Thank-Yous', kind: 'thanks' },
-  { id: 'preview2027', group: '2027 Preview', label: '8 · Inside 2027 HIVE', kind: 'preview2027' },
-  { id: 'syas', group: '2027 Preview', label: '9 · The SYAS Galaxy', kind: 'syas' },
-  { id: 'intermission', group: 'Intermission', label: '10 · Refill & Mystery Break ✨', kind: 'intermission' },
-  { id: 'resin', group: 'Awards', label: '11 · The Resin Bee Story', kind: 'resin' },
-  ...BALL_OG_AWARDS.map<SlideKind>((award, idx) => ({
+  { id: 'welcome', group: 'Opening', label: 'Welcome & Sparkle', kind: 'welcome' },
+  { id: 'agenda', group: 'Opening', label: 'Tonight’s Run of Show', kind: 'agenda' },
+  { id: 'comedy', group: 'Opening', label: 'Izzy Star Comedy', kind: 'comedy' },
+  { id: 'stats', group: '2026 Review', label: '2026 By the Numbers', kind: 'stats' },
+  { id: 'memories', group: '2026 Review', label: '2026 Memory Reel', kind: 'memories' },
+  ...ballChapters.map<SlideKind>(({ key, label }, page) => ({
+    id: key, group: '2026 wins', label, kind: 'wins', page,
+  })),
+  { id: 'help', group: '2026 Review', label: '12 Months of HIVE Help', kind: 'help' },
+  { id: 'thanks', group: '2026 Review', label: 'Huge Thank-Yous', kind: 'thanks' },
+  { id: 'preview2027', group: '2027 Preview', label: 'Inside 2027 HIVE', kind: 'preview2027' },
+  { id: 'syas', group: '2027 Preview', label: 'The SYAS Galaxy', kind: 'syas' },
+  { id: 'intermission', group: 'Intermission', label: 'Refill & Mystery Break ✨', kind: 'intermission' },
+  { id: 'resin', group: 'Awards', label: 'The Resin Bee Story', kind: 'resin' },
+  ...BALL_OG_AWARDS.map<SlideKind>((award) => ({
     id: `award-${award.id}`,
     group: 'Awards',
-    label: `${12 + idx} · Award ${award.orderLabel} (${award.nickname})`,
+    label: `Award ${award.orderLabel} (${award.nickname})`,
     kind: 'award',
     award,
   })),
-  { id: 'tech', group: 'Finale', label: `${12 + BALL_OG_AWARDS.length} · Tech HIVE Shout-Out`, kind: 'tech' },
-  { id: 'toast', group: 'Finale', label: `${13 + BALL_OG_AWARDS.length} · Final Toast & Photos`, kind: 'toast' },
+  { id: 'tech', group: 'Finale', label: 'Tech HIVE Shout-Out', kind: 'tech' },
+  { id: 'toast', group: 'Finale', label: 'Final Toast & Photos', kind: 'toast' },
 ];
 
 const GOLD = '#C99E49';
@@ -88,7 +94,9 @@ const BORDER = 'rgba(189, 147, 72, 0.36)';
 
 export default function BumblebeeBallScreen() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const isFocused = useIsFocused();
+  const stage = useRef<ScrollView>(null);
   const { communityId } = useAuth();
 
   const [index, setIndex] = useState(0);
@@ -102,8 +110,22 @@ export default function BumblebeeBallScreen() {
 
   const slide = SLIDES[index] ?? SLIDES[0];
   const isWide = width >= 1020;
+  const smallToolbar = width < 780;
+  const compactPadding = smallToolbar ? 8 : 12;
   const scale = tvMode ? 1.22 : 1;
   const fs = (base: number) => Math.round(base * scale);
+
+  useEffect(() => {
+    stage.current?.scrollTo({ y: 0, animated: false });
+  }, [slide.id]);
+
+  // Agenda and outline go to a named section, regardless of slide counts.
+  const jumpTo = (id: string) => {
+    const position = SLIDES.findIndex(item => item.id === id);
+    if (position < 0) return;
+    setPreviewTab(null);
+    setIndex(position);
+  };
 
   const goPrev = useCallback(() => {
     setPreviewTab(null);
@@ -121,10 +143,11 @@ export default function BumblebeeBallScreen() {
   }, [slide]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!isFocused || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (event.defaultPrevented || target?.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button,a,[role="button"]')) return;
       if (event.key === 'ArrowRight' || event.key === 'PageDown') {
         event.preventDefault();
         goNext();
@@ -143,7 +166,7 @@ export default function BumblebeeBallScreen() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, revealCurrentAward, revealed, slide]);
+  }, [isFocused, goNext, goPrev, revealCurrentAward, revealed, slide]);
 
   const handleOpenPrintableAwards = useCallback(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -244,7 +267,7 @@ export default function BumblebeeBallScreen() {
                 <Pressable
                   key={item.time}
                   accessibilityRole="button"
-                  onPress={() => setIndex(item.slideIndex)}
+                  onPress={() => jumpTo(item.slideId)}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -389,7 +412,7 @@ export default function BumblebeeBallScreen() {
                   style={{
                     flexGrow: 1,
                     flexBasis: '46%',
-                    minWidth: 260,
+                    minWidth: width < 440 ? '100%' : 260,
                     backgroundColor: PAPER,
                     borderRadius: 18,
                     overflow: 'hidden',
@@ -430,12 +453,17 @@ export default function BumblebeeBallScreen() {
                     </View>
                   )}
                   {card.kind === 'milestone' && (
-                    <View style={{ backgroundColor: DARK_STAGE, height: tvMode ? 250 : 196, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 8 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Open Bumblebee Ball 2026 wins"
+                      onPress={() => jumpTo(ballChapters[0].key)}
+                      style={{ backgroundColor: DARK_STAGE, minHeight: tvMode ? 250 : 196, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 8 }}
+                    >
                       <Text style={{ fontSize: fs(42) }}>{card.emoji}</Text>
                       <Text style={{ fontFamily: 'LibreBaskerville_700Bold', fontSize: fs(18), color: '#FFFDF7', textAlign: 'center' }}>
-                        12 Months of Showing Up
+                        See our 2026 wins →
                       </Text>
-                    </View>
+                    </Pressable>
                   )}
                   <View style={{ padding: 16, gap: 4 }}>
                     <Text style={{ fontFamily: 'Lato_700Bold', fontSize: fs(11.5), color: GOLD_DEEP, textTransform: 'uppercase', letterSpacing: 1 }}>
@@ -453,7 +481,7 @@ export default function BumblebeeBallScreen() {
                   style={{
                     flexGrow: 1,
                     flexBasis: '46%',
-                    minWidth: 260,
+                    minWidth: width < 440 ? '100%' : 260,
                     backgroundColor: PAPER,
                     borderRadius: 18,
                     overflow: 'hidden',
@@ -471,6 +499,8 @@ export default function BumblebeeBallScreen() {
           </View>
         );
 
+      case 'wins':
+        return <BallWinSlide page={slide.page} scale={scale} compact={!tvMode && (width < 560 || height < 700)} />;
       case 'help':
         return (
           <View style={{ gap: 16 }}>
@@ -489,7 +519,7 @@ export default function BumblebeeBallScreen() {
                   style={{
                     flexGrow: 1,
                     flexBasis: '47%',
-                    minWidth: 260,
+                    minWidth: width < 440 ? '100%' : 260,
                     flexDirection: 'row',
                     gap: 10,
                     padding: 14,
@@ -700,7 +730,7 @@ export default function BumblebeeBallScreen() {
                   style={{
                     flexGrow: 1,
                     flexBasis: '46%',
-                    minWidth: 260,
+                    minWidth: width < 440 ? '100%' : 260,
                     backgroundColor: PAPER,
                     borderRadius: 18,
                     padding: 20,
@@ -998,20 +1028,20 @@ export default function BumblebeeBallScreen() {
           backgroundColor: PAPER,
           borderBottomWidth: 1,
           borderColor: BORDER,
-          paddingHorizontal: 16,
-          paddingVertical: 10,
+          paddingHorizontal: smallToolbar ? 10 : 16,
+          paddingVertical: smallToolbar ? 6 : 10,
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: smallToolbar ? 6 : 10,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', flexWrap: 'wrap' }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.back()}
-            style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, backgroundColor: HONEY_WASH }}
+            style={{ minHeight: smallToolbar ? 42 : 38, paddingHorizontal: compactPadding, justifyContent: 'center', borderRadius: 999, backgroundColor: HONEY_WASH }}
           >
             <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13, color: GOLD_DEEP }}>← Meetings</Text>
           </Pressable>
@@ -1019,7 +1049,7 @@ export default function BumblebeeBallScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => setOutlineOpen((v) => !v)}
-              style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, backgroundColor: outlineOpen ? DARK_STAGE : HONEY_WASH }}
+              style={{ minHeight: smallToolbar ? 42 : 38, paddingHorizontal: compactPadding, justifyContent: 'center', borderRadius: 999, backgroundColor: outlineOpen ? DARK_STAGE : HONEY_WASH }}
             >
               <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: outlineOpen ? '#FFFDF7' : GOLD_DEEP }}>
                 ☰ {outlineOpen ? 'Hide Outline' : 'Show Outline'}
@@ -1027,47 +1057,49 @@ export default function BumblebeeBallScreen() {
             </Pressable>
           )}
           <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 13.5, color: INK }}>
-            Slide {index + 1} of {SLIDES.length} · {slide.group}
+            Slide {index + 1} of {SLIDES.length}{width >= 460 && ` · ${slide.group}`}
           </Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', flexWrap: 'wrap' }}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={showVideo ? 'Hide Remote Video' : 'Remote Video'}
             onPress={() => setShowVideo((v) => !v)}
             style={{
-              minHeight: 38,
-              paddingHorizontal: 12,
+              minHeight: smallToolbar ? 42 : 38,
+              paddingHorizontal: compactPadding,
               justifyContent: 'center',
               borderRadius: 999,
               backgroundColor: showVideo ? GOLD : HONEY_WASH,
             }}
           >
-            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: showVideo ? '#FFFFFF' : GOLD_DEEP }}>
-              📹 {showVideo ? 'Hide Remote Video' : 'Remote Video'}
+            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: showVideo ? DARK_STAGE : GOLD_DEEP }}>
+              {smallToolbar ? (showVideo ? 'Hide video' : 'Video') : (showVideo ? '📹 Hide Remote Video' : '📹 Remote Video')}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => setTvMode((v) => !v)}
             style={{
-              minHeight: 38,
-              paddingHorizontal: 12,
+              minHeight: smallToolbar ? 42 : 38,
+              paddingHorizontal: compactPadding,
               justifyContent: 'center',
               borderRadius: 999,
               backgroundColor: tvMode ? DARK_STAGE : HONEY_WASH,
             }}
           >
             <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: tvMode ? '#FFFDF7' : GOLD_DEEP }}>
-              📺 {tvMode ? 'TV Size: ON' : 'TV Size'}
+              {smallToolbar ? (tvMode ? 'TV off' : 'TV size') : (tvMode ? '📺 TV Size: ON' : '📺 TV Size')}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="link"
+            accessibilityLabel="Print Awards & Envelopes"
             onPress={handleOpenPrintableAwards}
             style={{
-              minHeight: 38,
-              paddingHorizontal: 12,
+              minHeight: smallToolbar ? 42 : 38,
+              paddingHorizontal: compactPadding,
               justifyContent: 'center',
               borderRadius: 999,
               backgroundColor: '#FFFFFF',
@@ -1075,7 +1107,7 @@ export default function BumblebeeBallScreen() {
               borderColor: BORDER,
             }}
           >
-            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: GOLD_DEEP }}>🖨️ Print Awards & Envelopes</Text>
+            <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 12.5, color: GOLD_DEEP }}>{smallToolbar ? 'Print awards' : '🖨️ Print Awards & Envelopes'}</Text>
           </Pressable>
         </View>
       </View>
@@ -1094,10 +1126,8 @@ export default function BumblebeeBallScreen() {
                   <Pressable
                     key={item.id}
                     accessibilityRole="button"
-                    onPress={() => {
-                      setPreviewTab(null);
-                      setIndex(idx);
-                    }}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => jumpTo(item.id)}
                     style={{
                       paddingHorizontal: 10,
                       paddingVertical: 8,
@@ -1110,10 +1140,10 @@ export default function BumblebeeBallScreen() {
                       style={{
                         fontFamily: active ? 'Lato_700Bold' : 'Lato_400Regular',
                         fontSize: 12.5,
-                        color: active ? '#FFFFFF' : INK,
+                        color: active ? DARK_STAGE : INK,
                       }}
                     >
-                      {item.label}
+                      {idx + 1} · {item.label}
                     </Text>
                   </Pressable>
                 );
@@ -1124,7 +1154,10 @@ export default function BumblebeeBallScreen() {
 
         {/* Active Slide Stage */}
         <View style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={{ padding: tvMode ? 28 : 22, maxWidth: 1040, width: '100%', alignSelf: 'center', gap: 18, paddingBottom: 40 }}>
+          <ScrollView ref={stage} contentContainerStyle={{
+            padding: width < 560 ? 14 : tvMode ? 28 : 22, maxWidth: 1040, width: '100%',
+            alignSelf: 'center', gap: 18, paddingBottom: 40, flexGrow: 1,
+          }}>
             {renderSlideBody()}
 
             {/* Slide Prev / Next Bar */}
@@ -1135,7 +1168,7 @@ export default function BumblebeeBallScreen() {
                 onPress={goPrev}
                 style={{
                   minHeight: 46,
-                  paddingHorizontal: 20,
+                  paddingHorizontal: width < 440 ? 12 : 20,
                   justifyContent: 'center',
                   borderRadius: 999,
                   backgroundColor: index === 0 ? '#E8E3D2' : PAPER,
@@ -1147,9 +1180,9 @@ export default function BumblebeeBallScreen() {
                 <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14.5, color: INK }}>← Previous</Text>
               </Pressable>
 
-              <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: MUTED }}>
-                {Platform.OS === 'web' ? 'Tip: Use ← / → arrows or Space' : `${index + 1} / ${SLIDES.length}`}
-              </Text>
+              {width >= 640 && <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: MUTED }}>
+                {Platform.OS === 'web' ? 'Use ← and → to change slides' : `${index + 1} / ${SLIDES.length}`}
+              </Text>}
 
               <Pressable
                 accessibilityRole="button"
@@ -1157,14 +1190,14 @@ export default function BumblebeeBallScreen() {
                 onPress={goNext}
                 style={{
                   minHeight: 46,
-                  paddingHorizontal: 22,
+                  paddingHorizontal: width < 440 ? 12 : 22,
                   justifyContent: 'center',
                   borderRadius: 999,
                   backgroundColor: index === SLIDES.length - 1 ? '#E8E3D2' : GOLD,
                   opacity: index === SLIDES.length - 1 ? 0.55 : 1,
                 }}
               >
-                <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14.5, color: index === SLIDES.length - 1 ? MUTED : '#FFFFFF' }}>
+                <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14.5, color: index === SLIDES.length - 1 ? MUTED : DARK_STAGE }}>
                   Next Slide →
                 </Text>
               </Pressable>
