@@ -66,6 +66,8 @@ export function WishDetail({
   const skin = usePageSkin();
   const [comments, setComments] = useState<WishCommentWithUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [commentsFailed, setCommentsFailed] = useState(false);
+  const [commentsAttempt, retryComments] = useState(0);
   const [newComment, setNewComment] = useState('');
   const [commentImages, setCommentImages] = useState<SelectedImage[]>([]);
   const [commentFiles, setCommentFiles] = useState<SelectedFile[]>([]);
@@ -92,30 +94,33 @@ export function WishDetail({
   const handleBeforeProfileNavigate = onBeforeProfileNavigate ?? onClose;
 
   useEffect(() => {
-    fetchComments();
-  }, [wish.id]);
-
-  const fetchComments = async () => {
-    try {
-      const { data, error } = await (supabase as any)
-        .from('wish_comments')
-        // Comment author only ever renders as an avatar + name here and in
-        // WishCommentItem (id/name/avatar_url) — narrowed 2026-08-11, same
-        // fix as the reaction author join right beside it, which already had
-        // this shape.
-        .select('*, user:profiles!user_id(id, name, avatar_url), reactions:wish_comment_reactions(*, user:profiles!user_id(id, name, avatar_url))')
-        .eq('wish_id', wish.id)
-        .is('archived_at', null)
-        .order('created_at', { ascending: true });
-
-      if (error) throw error;
-      setComments((data as WishCommentWithUser[]) || []);
-    } catch (error) {
-      console.error('Error fetching comments:', error);
-    } finally {
-      setLoading(false);
+    let cancelled = false;
+    setLoading(true);
+    setCommentsFailed(false);
+    setComments([]);
+    async function fetchComments() {
+      try {
+        const { data, error } = await (supabase as any)
+          .from('wish_comments')
+          // Comment author only ever renders as an avatar + name here and in
+          // WishCommentItem (id/name/avatar_url) — narrowed 2026-08-11, same
+          // fix as the reaction author join right beside it, which already had
+          // this shape.
+          .select('*, user:profiles!user_id(id, name, avatar_url), reactions:wish_comment_reactions(*, user:profiles!user_id(id, name, avatar_url))')
+          .eq('wish_id', wish.id)
+          .is('archived_at', null)
+          .order('created_at', { ascending: true });
+        if (error) throw error;
+        if (!cancelled) setComments((data as WishCommentWithUser[]) || []);
+      } catch {
+        if (!cancelled) setCommentsFailed(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  };
+    void fetchComments();
+    return () => { cancelled = true; };
+  }, [wish.id, commentsAttempt]);
 
   // Flat rows -> parent/child tree, same shape BoardPostDetail builds.
   const commentTree = useMemo(() => {
@@ -137,7 +142,7 @@ export function WishDetail({
   }, [comments]);
 
   const handleSubmitComment = async () => {
-    if (!newComment.trim() || !profile || !communityId) return;
+    if (loading || commentsFailed || submitting || !newComment.trim() || !profile || !communityId) return;
 
     setSubmitting(true);
     try {
@@ -531,17 +536,22 @@ export function WishDetail({
 
         {/* Comments Section */}
         <Text
-          style={{ fontFamily: 'Lato_700Bold', letterSpacing: 0.8 }}
-          className="text-xs uppercase text-[#8e7a5e] mb-2"
+          style={{ fontFamily: 'Lato_700Bold', letterSpacing: 0.8, color: skin.dark ? skin.gold : skin.inkBody }}
+          className="text-xs uppercase mb-2"
         >
-          Comments ({comments.length})
+          {loading || commentsFailed ? 'Comments' : 'Comments (' + comments.length + ')'}
         </Text>
 
         {loading ? (
           <ThinkingBee />
+        ) : commentsFailed ? (
+          <Pressable accessibilityRole="button" onPress={() => retryComments(n => n + 1)}
+            style={{ backgroundColor: skin.card, borderColor: skin.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
+            <Text style={{ fontFamily: 'Lato_700Bold', color: skin.ink }}>Couldn’t load comments. Try again</Text>
+          </Pressable>
         ) : commentTree.length === 0 ? (
           <View className="py-8 items-center">
-            <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/50">
+            <Text style={{ fontFamily: 'Lato_400Regular', color: skin.dark ? skin.inkSoft : skin.inkBody }}>
               No comments yet. Be the first to reply!
             </Text>
           </View>
@@ -598,6 +608,7 @@ export function WishDetail({
           onChangeText={setNewComment}
           placeholder={replyingTo ? 'Write your reply...' : 'Write a comment...'}
           onSubmit={handleSubmitComment}
+          canSubmit={!loading && !commentsFailed && !!newComment.trim()}
           submitting={submitting}
           attachments="compact"
           selectedImages={commentImages}

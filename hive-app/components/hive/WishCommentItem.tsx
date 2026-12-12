@@ -1,3 +1,4 @@
+import { usePageSkin } from '../../lib/pageSkin';
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { formatDateShort } from '../../lib/dateUtils';
@@ -39,6 +40,7 @@ export function WishCommentItem({
   onDelete,
   onBeforeProfileNavigate,
 }: WishCommentItemProps) {
+  const skin = usePageSkin();
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.content);
 
@@ -76,15 +78,15 @@ export function WishCommentItem({
               hitSlop={8}
               className="active:opacity-70"
             >
-              <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-charcoal text-sm">
+              <Text style={{ fontFamily: 'Lato_700Bold', color: skin.ink }} className="text-sm">
                 {authorName}
               </Text>
             </MemberProfileLink>
-            <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/50 text-xs ml-2">
+            <Text style={{ fontFamily: 'Lato_400Regular', color: skin.inkSoft }} className="text-xs ml-2">
               {timeAgo}
             </Text>
             {comment.edited_at && (
-              <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/40 text-xs ml-1">
+              <Text style={{ fontFamily: 'Lato_400Regular', color: skin.inkSoft }} className="text-xs ml-1">
                 (edited)
               </Text>
             )}
@@ -113,9 +115,9 @@ export function WishCommentItem({
             />
           ) : (
             <LinkifiedText
-              style={{ fontFamily: 'Lato_400Regular', fontSize: 16, color: '#313130', marginBottom: 8 }}
-              linkStyle={{ color: '#bd9348' }}
-              mentionStyle={{ color: '#1d4ed8', backgroundColor: 'rgba(37,99,235,0.1)' }}
+              style={{ fontFamily: 'Lato_400Regular', fontSize: 16, color: skin.inkBody, marginBottom: 8 }}
+              linkStyle={{ color: skin.gold }}
+              mentionStyle={{ color: skin.dark ? '#a9d4ff' : '#1d4ed8', backgroundColor: 'rgba(37,99,235,0.1)' }}
             >
               {comment.content}
             </LinkifiedText>
@@ -139,19 +141,19 @@ export function WishCommentItem({
 
           <View className="flex-row items-center gap-4">
             <Pressable onPress={() => onReply(comment.id, authorName)}>
-              <Text style={{ fontFamily: 'Lato_700Bold' }} className="text-gold text-sm">
+              <Text style={{ fontFamily: 'Lato_700Bold', color: skin.gold }} className="text-sm">
                 Reply
               </Text>
             </Pressable>
             {isAuthor && !isEditing && (
               <>
                 <Pressable onPress={() => setIsEditing(true)}>
-                  <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-charcoal/50 text-sm">
+                  <Text style={{ fontFamily: 'Lato_400Regular', color: skin.inkSoft }} className="text-sm">
                     Edit
                   </Text>
                 </Pressable>
                 <Pressable onPress={() => onDelete(comment)}>
-                  <Text style={{ fontFamily: 'Lato_400Regular' }} className="text-red-500 text-sm">
+                  <Text style={{ fontFamily: 'Lato_400Regular', color: skin.dark ? '#ff9a9a' : '#b91c1c' }} className="text-sm">
                     Delete
                   </Text>
                 </Pressable>
