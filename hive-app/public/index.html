@@ -275,7 +275,8 @@
       // produces: a keyboard shrinking the viewport (hundreds of points) or a
       // future iOS that fixes the bug (0pt) both leave the defaults alone.
       (function () {
-        if (!navigator.standalone) return;
+        // Studio sizes the member pane below its own header and safe area.
+        if (!navigator.standalone || window.self !== window.top) return;
         function fit() {
           var portrait = window.matchMedia('(orientation: portrait)').matches;
           // iOS reports screen.height in portrait terms whichever way the
@@ -285,7 +286,7 @@
           if (gap > 8 && gap < 90) {
             var px = target + 'px';
             document.documentElement.style.height = px;
-            document.body.style.height = px;
+            if (document.body) document.body.style.height = px;
             var root = document.getElementById('root');
             if (root) root.style.height = px;
           }

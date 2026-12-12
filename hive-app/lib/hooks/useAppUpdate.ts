@@ -1,3 +1,4 @@
+import { insideStudio } from '../studioWorkspace';
 import { memberUrl, STUDIO_BASE } from '../studioMount';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -128,6 +129,13 @@ function isActivelyTyping(): boolean {
  */
 async function checkAndMaybeApply() {
   const hasUpdate = await checkForUpdate();
+  // A meeting or a partially filled survey can be active with no field
+  // focused. Leave updates pending until Home is free or the member refreshes.
+  if (hasUpdate && insideStudio && (
+    window.location.pathname !== memberUrl('/hive') || window.location.search ||
+    !document.querySelector('.hs-board') ||
+    document.querySelector('[role="dialog"],[aria-modal=true],video,audio')
+  )) return;
   if (hasUpdate && !isActivelyTyping()) {
     // A deployment can reach two edge locations at different times. Never
     // keep refreshing a member's tab while the same stale shell is served.

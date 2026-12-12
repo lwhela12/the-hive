@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { insideStudio, tellStudio } from '../../lib/studioWorkspace';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppUpdate } from '../../lib/hooks/useAppUpdate';
@@ -43,7 +44,11 @@ export function AppUpdateBanner() {
     ? (`max(${insets.right}px, env(safe-area-inset-right))` as any)
     : insets.right;
 
-  if (Platform.OS !== 'web' || !updateAvailable || dismissed) return null;
+  const studioRefresh = insideStudio && window.frameElement?.getAttribute('data-studio-updates') === 'yes';
+  useEffect(() => {
+    if (studioRefresh && updateAvailable) tellStudio('member-update');
+  }, [studioRefresh, updateAvailable]);
+  if (studioRefresh || Platform.OS !== 'web' || !updateAvailable || dismissed) return null;
 
   const handleRefresh = () => {
     if (refreshing) return;
