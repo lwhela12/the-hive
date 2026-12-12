@@ -10,6 +10,19 @@ const base = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(base, file), 'utf8');
 const html = read('index.html');
 
+test('the honey masthead matches each safe area and navy is a Tech accent', () => {
+  const css = read('assets/invitation.css');
+  const theme = JSON.parse(read('site.webmanifest')).theme_color;
+  assert.ok(css.includes('--amber:' + theme + ';'));
+  for (const selector of ['html', '.topbar', '.topbar::before']) {
+    assert.match(css.split('\n').find(line => line.startsWith(selector + ' {')), /background:var\(--amber\)/);
+  }
+  assert.ok(read('api/interested.js').includes('name="theme-color" content="' + theme + '"'));
+  assert.match(css, /\.tech \{--accent:var\(--slate\)/);
+  assert.match(css, /\.legacy \{--accent:var\(--espresso\)/);
+  assert.doesNotMatch(css.split('\n').filter(line => !line.startsWith('.tech {')).join('\n'), /var\(--(?:slate|sky)\)/);
+});
+
 test('the public routes use one Studio member entry and the same safe-area theme', () => {
   const manifest = JSON.parse(read('site.webmanifest'));
   for (const filename of ['index.html', 'privacy.html', '404.html']) {

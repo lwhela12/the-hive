@@ -6,10 +6,10 @@ const PAGE = (title, body) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#223042">
+<meta name="theme-color" content="#e5b45e">
 <meta name="robots" content="noindex">
 <title>${title} — HIVE</title>
-<link rel="stylesheet" href="/assets/invitation.css">
+<link rel="stylesheet" href="/assets/invitation.css?v=honey-1">
 </head><body class="interest-page"><main>
   <img src="/assets/bee-sm.webp" width="48" height="36" alt="HIVE">
   ${body}
