@@ -42,6 +42,9 @@ test('the meadow exposes both branch links, local illustrations and non-script c
   for (const branch of ['legacy', 'tech']) {
     assert.ok(html.includes('class="door-pill ' + branch + '" href="#' + branch + '-h"'));
     assert.ok(html.includes('class="inside" src="/assets/' + branch + '-room.webp"'));
+    const preview = 'assets/' + branch + '-first.webp';
+    assert.ok(read('assets/meadow.css').includes('url(' + branch + '-first.webp)'));
+    assert.ok(fs.statSync(path.join(base, preview)).size < 16384);
     assert.ok(html.includes('class="comb" src="/assets/' + branch + '-comb.webp"'));
     assert.ok(html.includes('data-hive-interest="' + (branch === 'legacy' ? 'default' : 'tech') + '"'));
   }

@@ -181,6 +181,17 @@
   const links = guide.querySelectorAll('.picker a');
   const destinations = new Map([['#legacy-h', 'legacy'], ['#tech-h', 'tech'], ['#hives', 'both']]);
 
+  // Start just the intended room when someone approaches a door. Data
+  // savers keep the native lazy load until the room is actually visible.
+  if (!navigator.connection?.saveData) {
+    for (const link of document.querySelectorAll('a[href="#legacy-h"], a[href="#tech-h"]')) {
+      const room = guide.querySelector('.' + destinations.get(link.hash) + ' .inside');
+      const prepare = () => { room.loading = 'eager'; };
+      link.addEventListener('pointerenter', prepare, { once: true });
+      link.addEventListener('focus', prepare, { once: true });
+    }
+  }
+
   function choose(hash, focus) {
     const view = destinations.get(hash) || 'both';
     guide.dataset.view = view;
