@@ -191,7 +191,11 @@ export default function AppLayout() {
   // Ripping them out is a separate tidy, not part of changing the furniture.
   const useBrowserCompactTabs = Platform.OS === 'web' && useMobileLayout && isBrowserMode;
   const tabIconSize = useMobileLayout ? (useBrowserCompactTabs ? 20 : 22) : 26;
-  const { totalUnread: totalUnreadDMs } = useTotalUnreadDMs(insideStudio ? undefined : communityId ?? undefined, insideStudio ? undefined : profile?.id);
+  const showDMCount = !insideStudio && !studioDocument;
+  const { totalUnread: totalUnreadDMs } = useTotalUnreadDMs(
+    showDMCount ? communityId ?? undefined : undefined,
+    showDMCount ? profile?.id : undefined,
+  );
   const restoredNativePathRef = useRef(false);
   const feedbackCaptureTargetRef = useRef<View>(null);
 

@@ -1,4 +1,4 @@
-import { insideStudio } from '../lib/studioWorkspace';
+import { insideStudio, studioDocument } from '../lib/studioWorkspace';
 import { legacyEntry, continueInStudio } from '../lib/legacyEntry';
 import type { BranchDestination } from '../lib/hooks/useAuth';
 import { STUDIO_BASE, memberPath } from '../lib/studioMount';
@@ -972,11 +972,14 @@ function RootLayoutInner() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppPrefetcher
-        communityId={communityId}
-        userId={profile?.id ?? null}
-        isAuthenticated={!!session && !loading && !isJoinRoute}
-      />
+      {/* A direct member link hands off to /hive. Only warm the page that stays open. */}
+      {!studioDocument && (
+        <AppPrefetcher
+          communityId={communityId}
+          userId={profile?.id ?? null}
+          isAuthenticated={!!session && !loading && !isJoinRoute}
+        />
+      )}
       <AuthContext.Provider value={authContextValue}>
         <ThemeProvider value={wholeHive ? SPACE_NAV_THEME : HIVE_NAV_THEME}>
           <StatusBar style={statusBarStyle} />
