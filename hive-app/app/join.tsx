@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from '../components/ui/SafeArea';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { signOutMember } from '../lib/signOutMember';
 import { useAuth } from '../lib/hooks/useAuth';
 import { hiveDisplayName, hiveAccent } from '../lib/hiveBrand';
 import type { CommunityInvite, Community, Profile } from '../types';
@@ -571,7 +572,7 @@ export default function JoinScreen() {
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    if (!(await signOutMember())) return;
     router.replace(`/(auth)/login?returnTo=${encodeURIComponent(joinReturnPath)}`);
   };
 

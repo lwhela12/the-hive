@@ -1,15 +1,15 @@
 {
   "name": "HIVE",
   "short_name": "HIVE",
-  "description": "AI-powered wish coordination for your community",
+  "description": "Legacy HIVE and Tech HIVE member dashboards",
   "id": "/hive",
   "start_url": "/hive",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone"],
   "orientation": "any",
-  "background_color": "#bd9348",
-  "theme_color": "#bd9348",
+  "background_color": "#0B0B12",
+  "theme_color": "#0B0B12",
   "icons": [
     {
       "src": "/apple-touch-icon.png",

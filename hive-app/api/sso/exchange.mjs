@@ -1,3 +1,4 @@
+import { withMetrics } from '../_metrics.mjs';
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -19,7 +20,7 @@ function b64urlDecode(input) {
 function sanitizeReturnTo(raw) {
   const clean = String(raw || '').trim();
   if (!clean || !clean.startsWith('/') || clean.startsWith('//') || clean.includes('\\')) {
-    return '/hive-wide';
+    return '/branches';
   }
   return clean.slice(0, 240);
 }
@@ -53,7 +54,7 @@ export function verifyHiveSsoToken(token, secret, nowSec = Math.floor(Date.now()
   if (parsed?.world !== 'hive') return { ok: false, reason: 'wrong_world' };
   if (!jti || jti.length < 8 || jti.length > 128) return { ok: false, reason: 'missing_jti' };
   if (!Number.isFinite(iat) || !Number.isFinite(exp)) return { ok: false, reason: 'invalid_timestamps' };
-  if (exp < nowSec) return { ok: false, reason: 'expired' };
+  if (exp <= nowSec || exp <= iat) return { ok: false, reason: 'expired' };
   if (iat > nowSec + 30) return { ok: false, reason: 'future_iat' };
   if (exp - iat > MAX_TOKEN_LIFETIME_SECONDS) return { ok: false, reason: 'ttl_too_long' };
 
@@ -65,11 +66,12 @@ export function verifyHiveSsoToken(token, secret, nowSec = Math.floor(Date.now()
       iat,
       exp,
       returnTo: sanitizeReturnTo(parsed?.returnTo),
+      memberId: typeof parsed?.memberId === 'string' ? parsed.memberId : null,
     },
   };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
 
@@ -128,7 +130,8 @@ export default async function handler(req, res) {
       'find_existing_auth_user_by_email',
       { p_email: payload.email },
     );
-    if (lookupErr || typeof existingUserId !== 'string' || !existingUserId) {
+    if (lookupErr || typeof existingUserId !== 'string' || !existingUserId ||
+        (payload.memberId && existingUserId !== payload.memberId)) {
       console.warn('[hive:sso]', JSON.stringify({ status: 403, code: 'existing_user_required' }));
       return res.status(403).json({
         error: 'No existing HIVE account matches this email. Sign in directly once first.',
@@ -194,3 +197,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Unable to complete HIVE sign-in handoff.' });
   }
 }
+
+export default withMetrics('exchange', handler);

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useStudioShell } from '../../components/navigation/StudioUmbrellaRail';
+import { checkForUpdateNow, useAppUpdate } from '../../lib/hooks/useAppUpdate';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { AppHeader } from '../../components/navigation';
 import { SafeAreaView } from '../../components/ui/SafeArea';
@@ -7,7 +9,7 @@ import { useAuth, type BranchDestination } from '../../lib/hooks/useAuth';
 import { hiveAccent, hiveDisplayName, hiveSeal } from '../../lib/hiveBrand';
 import { hasMeetingDeck } from '../../lib/checkIns';
 import { sanitizeReturnTo } from '../../lib/authReturnTo';
-import { STUDIO_BASE } from '../../lib/studioMount';
+import { STUDIO_BASE, memberUrl } from '../../lib/studioMount';
 import { signOutMember } from '../../lib/signOutMember';
 
 const tools: [BranchDestination, string][] = [
@@ -22,12 +24,34 @@ export default function Branches() {
   const compact = width < 760 || height < 560;
   const [opening, setOpening] = useState('');
   const lock = useRef(false);
+  const studio = useStudioShell();
+  const { updateAvailable, applyUpdate } = useAppUpdate();
+  const [checking, setChecking] = useState(false);
+  const refreshLock = useRef(false);
+  async function refresh() {
+    if (refreshLock.current) return;
+    refreshLock.current = true;
+    setChecking(true);
+    try {
+      if (await checkForUpdateNow()) await applyUpdate();
+      else window.location.reload();
+    } finally {
+      refreshLock.current = false;
+      setChecking(false);
+    }
+  }
 
   useEffect(() => {
     if (!STUDIO_BASE) return;
-    const path = sanitizeReturnTo(sessionStorage.getItem('hive:after-google'));
-    sessionStorage.removeItem('hive:after-google');
-    if (path && path !== '/branches' && path !== '/') router.replace(path as never);
+    // Expo can still be settling its initial tab when Google returns. Start the
+    // requested route with the verified session instead of racing that first tab.
+    try {
+      const path = sanitizeReturnTo(sessionStorage.getItem('hive:after-google'));
+      sessionStorage.removeItem('hive:after-google');
+      if (path && path !== '/branches' && path !== '/') window.location.replace(memberUrl(path));
+    } catch {
+      console.warn('[HIVE] Opening the branch chooser after sign-in');
+    }
   }, []);
 
   async function open(id: string, route: BranchDestination) {
@@ -44,7 +68,13 @@ export default function Branches() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#0B0B12' }}>
-      <AppHeader title="My branches" tone="wide" />
+      <AppHeader title="My branches" tone="wide" rightElement={Platform.OS === 'web' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={updateAvailable ? 'Apply HIVE update' : 'Refresh HIVE'}
+          onPress={refresh} disabled={checking} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          {checking ? <ActivityIndicator size="small" color="#F6DCAA" /> : <Text style={{ fontSize: 25, color: '#F6DCAA' }}>↻</Text>}
+          {updateAvailable && <View style={{ position: 'absolute', right: 5, top: 5, borderRadius: 4, width: 8, height: 8, backgroundColor: '#FEB958' }} />}
+        </Pressable>
+      ) : undefined} />
       <ScrollView style={{ backgroundColor: '#12192a' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: compact ? 14 : 36 }}>
         <View style={{ width: '100%', maxWidth: 940, alignSelf: 'center', gap: compact ? 16 : 26 }}>
           <View style={{ flexDirection: width >= 760 ? 'row' : 'column', justifyContent: 'center', gap: compact ? 14 : 24 }}>
@@ -77,7 +107,13 @@ export default function Branches() {
               );
             })}
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 26, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: compact ? 4 : 26, flexWrap: 'wrap' }}>
+            {!compact && studio?.planningBoardHref ? (
+              <Pressable accessibilityRole="link" onPress={() => window.location.assign(studio.planningBoardHref!)}
+                style={{ padding: 12 }}>
+                <Text style={{ fontFamily: bold, color: '#F6DCAA' }}>Planning board</Text>
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" onPress={() => router.push('/hive-wide' as never)} style={{ padding: 12 }}>
               <Text style={{ fontFamily: bold, color: '#F6DCAA' }}>HIVE-Wide activity</Text>
             </Pressable>

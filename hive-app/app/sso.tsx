@@ -74,7 +74,8 @@ export default function HiveSsoHandoffScreen() {
         }
 
         const safeReturnTo = sanitizeReturnTo(data.returnTo) || '/branches';
-        window.location.replace(memberUrl(safeReturnTo));      } catch {
+        window.location.replace(memberUrl(safeReturnTo));
+      } catch {
         setStatus('error');
         setMessage('Connection interrupted during handoff. Please sign in directly.');
       }

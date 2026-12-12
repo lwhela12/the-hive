@@ -187,9 +187,14 @@ export default function LoginScreen() {
   const safeReturnTo = sanitizeReturnTo(returnTo);
   const authBusy = loading || emailLoading;
   const googlePending = useRef(false);
+  const emailPending = useRef(false);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    const reset = () => { googlePending.current = false; setLoading(false); };
+    const reset = () => {
+      if (googlePending.current && STUDIO_BASE) sessionStorage.removeItem('hive:after-google');
+      googlePending.current = false;
+      setLoading(false);
+    };
     window.addEventListener('pageshow', reset);
     return () => window.removeEventListener('pageshow', reset);
   }, []);
@@ -242,7 +247,7 @@ export default function LoginScreen() {
   };
 
   const handleGoogleSignIn = async (forceAccountPicker = false) => {
-    if (googlePending.current || authBusy) return;
+    if (googlePending.current || emailPending.current || authBusy) return;
     googlePending.current = true;
     let redirecting = false;
     try {
@@ -329,7 +334,11 @@ export default function LoginScreen() {
       showAlert('Sign-in failed', 'We could not sign you in with Google. Please try again.');
       console.error('Sign in error:', error);
     } finally {
-      if (!redirecting) { googlePending.current = false; setLoading(false); }
+      if (!redirecting) {
+        googlePending.current = false;
+        setLoading(false);
+        if (STUDIO_BASE) sessionStorage.removeItem('hive:after-google');
+      }
     }
   };
 
@@ -355,6 +364,8 @@ export default function LoginScreen() {
       return;
     }
 
+    if (authBusy || emailPending.current || googlePending.current) return;
+    emailPending.current = true;
     setEmailLoading(true);
     setEmailError(null);
     try {
@@ -374,6 +385,7 @@ export default function LoginScreen() {
         ? 'Please wait a minute before asking for another code.'
         : 'We could not send that code. Check the address and try again.');
     } finally {
+      emailPending.current = false;
       setEmailLoading(false);
     }
   };
@@ -386,6 +398,8 @@ export default function LoginScreen() {
       return;
     }
 
+    if (authBusy || emailPending.current || googlePending.current) return;
+    emailPending.current = true;
     setEmailLoading(true);
     setEmailError(null);
     try {
@@ -406,6 +420,7 @@ export default function LoginScreen() {
       console.error('Email code verification error:', error);
       setEmailError('That code did not work. Ask for a new one if it has been a while.');
     } finally {
+      emailPending.current = false;
       setEmailLoading(false);
     }
   };

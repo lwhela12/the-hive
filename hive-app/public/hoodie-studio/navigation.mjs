@@ -3,7 +3,7 @@ const APP_ROUTES = new Set([
   '/', '/index', '/hive', '/hive-wide', '/board', '/hive-wide-boards', '/messages',
   '/meetings', '/profile', '/members', '/settings', '/admin', '/buzz', '/honey-pot',
   '/monthly-tuneup', '/arrival-board', '/meeting-helper', '/endofmonth',
-  '/beforewemeet', '/newsletter', '/app-feedback',
+  '/beforewemeet', '/newsletter', '/app-feedback', '/branches', '/surveys',
 ]);
 
 export function safeAppReturn(value, origin) {
@@ -18,14 +18,15 @@ export function safeAppReturn(value, origin) {
 
 export function studioReturnPath(studioUrl, referrer = '') {
   const current = new URL(studioUrl);
+  const mount = current.pathname.startsWith('/hive/members/hoodie-studio') ? '/hive/members' : '';
   const explicit = safeAppReturn(current.searchParams.get('returnTo'), current.origin);
-  if (explicit) return explicit;
+  if (explicit) return mount + explicit;
   try {
     const previous = new URL(referrer);
-    if (previous.origin === current.origin) {
-      const path = safeAppReturn(previous.pathname + previous.search + previous.hash, current.origin);
-      if (path) return path;
+    if (previous.origin === current.origin && previous.pathname.startsWith(mount + '/')) {
+      const path = safeAppReturn(previous.pathname.slice(mount.length) + previous.search + previous.hash, current.origin);
+      if (path) return mount + path;
     }
   } catch { /* Direct entry has no previous HIVE destination. */ }
-  return '/hive';
+  return mount ? mount + '/branches' : '/hive';
 }

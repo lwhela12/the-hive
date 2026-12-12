@@ -5,6 +5,20 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="application-name" content="HIVE" />
+    <script>
+      // Move ordinary signed-out bookmarks before downloading the old Expo
+      // bundle. Existing sessions and deep links use the verified transfer.
+      if (location.origin === 'https://app.the-hive.app' &&
+          ['/', '/login', '/hive', '/branches'].includes(location.pathname) &&
+          !location.search && !location.hash && !navigator.standalone &&
+          !matchMedia('(display-mode: standalone)').matches) {
+        try {
+          if (!localStorage.getItem('the-hive-auth') || localStorage.getItem('hive:opened-in-studio')) {
+            location.replace('https://savedyouaseatstudios.com/hive');
+          }
+        } catch { /* The application handles restricted storage. */ }
+      }
+    </script>
     <meta name="description" content="Member dashboards, meetings and check-ins for Legacy HIVE and Tech HIVE" />
     <!-- The one theme-color in the app. It is the colour of the browser's own
          furniture — the address bar on a phone, the card in the task switcher —
@@ -16,8 +30,8 @@
          line is parsed. Two theme-colors is a coin toss dressed as a setting, so
          app.json no longer sets it and the PWA colour lives where it belongs, in
          public/manifest.json. -->
-    <meta name="theme-color" content="#bd9348" />
-    <meta name="background-color" content="#bd9348" />
+    <meta name="theme-color" content="#0B0B12" />
+    <meta name="background-color" content="#0B0B12" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -138,16 +152,15 @@
     <style id="hive-boot">
       /* Three destinations, three colours, each the colour of the page it is
          about to become. Gold is HIVE's front door and turns into cream. The
-         near-black is HIVE-Wide, the same #07080F as SPACE_SKIN.page in
-         lib/pageSkin.ts. The dark brown is the sign-in screen, the same #0D1A3E
+         near-black matches the HIVE-Wide header. The dark brown is the sign-in screen, the same #0D1A3E
          as app/(auth)/login.tsx. The script below picks one. */
       :root {
-        --hive-boot-bg: #bd9348;
-        color-scheme: light;
+        --hive-boot-bg: #0B0B12;
+        color-scheme: dark;
       }
 
       html[data-hive-boot='space'] {
-        --hive-boot-bg: #07080f;
+        --hive-boot-bg: #0B0B12;
         /* Tells the browser to draw its own canvas, scrollbars and form
            controls dark. Without it Chrome paints the page white for the frames
            before our own background is resolved, which is the white Nat sees
@@ -331,7 +344,7 @@
           var path = window.location.pathname;
           if (path === '/login' || path === '/callback' || path === '/sso') return 'door';
           try {
-            if (window.sessionStorage.getItem('hive:wide') === '1') return 'space';
+            if (path === '/branches' || window.sessionStorage.getItem('hive:wide') === '1') return 'space';
             if (window.sessionStorage.getItem('hive:confirmed') === '1') return 'hive';
             if (path.indexOf('/join') === 0) return 'hive';
             return window.localStorage.getItem('the-hive-auth') ? 'space' : 'door';
@@ -349,7 +362,7 @@
         // The browser's own furniture — the address bar on a phone, the task
         // switcher card — reads this rather than the CSS.
         var themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute('content', going === 'space' ? '#07080F' : '#0D1A3E');
+        if (themeColor) themeColor.setAttribute('content', going === 'space' ? '#0B0B12' : '#0D1A3E');
       })();
     </script>
   </head>

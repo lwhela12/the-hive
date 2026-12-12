@@ -102,7 +102,7 @@ function TabIcon({
 }
 
 export default function AppLayout() {
-  const { session, community, communityId, communityRole, profile, loading, hivePickerOpen, wholeHive, wholeHiveChoice, switchCommunity, openHivePicker, enterWholeHive } = useAuth();
+  const { session, community, communityId, communityRole, profile, loading, hivePickerOpen, wholeHive, wholeHiveChoice, syncPlace, openHivePicker } = useAuth();
   // The colour of wherever this reader is standing. The layout needs it as much
   // as the pages do — see the note on `sceneStyle` further down.
   const skin = usePageSkin();
@@ -153,7 +153,7 @@ export default function AppLayout() {
     if (place === 'either') return;
 
     if (place === 'wide') {
-      if (!wholeHiveChoice) enterWholeHive();
+      if (!wholeHiveChoice) syncPlace(true);
       return;
     }
 
@@ -161,11 +161,11 @@ export default function AppLayout() {
     // underneath, so the choice matches what is on screen. With no HIVE
     // underneath there is nothing to step into, and the picker asks.
     if (!wholeHiveChoice) return;
-    if (communityId) void switchCommunity(communityId);
+    if (communityId) syncPlace(false);
     else openHivePicker();
   }, [
     loading, session, pathname, wholeHiveChoice, communityId,
-    switchCommunity, openHivePicker, enterWholeHive,
+    syncPlace, openHivePicker,
   ]);
 
   const isAdmin = communityRole === 'admin' || profile?.role === 'admin';

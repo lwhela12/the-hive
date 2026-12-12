@@ -73,7 +73,7 @@ export const TOMORROW_CHECK_IN_QUESTIONS: SurveyQuestion[] = [
       'Choose your style, color, size, and HIVE artwork in the interactive form. Save or download each selection to share with Nat.',
     ],
     link_label: 'Customize your HIVE swag',
-    link_url: 'https://app.the-hive.app/hoodie-studio/',
+    link_url: 'https://savedyouaseatstudios.com/hive/members/hoodie-studio',
     required: false,
   },
 

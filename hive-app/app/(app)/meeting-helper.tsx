@@ -1,4 +1,5 @@
 import { MeetingNoteSection } from '../../components/meetings/MeetingNoteSection';
+import { hiveClothingOrderUrl, openHiveClothing } from '../../lib/hoodieOrdering';
 import { meetingTurnOrder } from '../../lib/meetingTurnOrder';
 import { meetingFocus, storyCutoff } from '../../lib/memberWishStory';
 import { meetingDeck, meetingSlidePosition } from '../../lib/meetingAgenda';
@@ -2133,7 +2134,7 @@ export default function MeetingHelperScreen() {
           borderRadius: sz(16, 12), paddingHorizontal: sz(20, 13), paddingVertical: sz(15, 10), gap: sz(8, 5) }}>
           <Text style={{ fontFamily: 'Lato_700Bold', fontSize: sz(20, 15), color: GOLD_DEEP }}>HIVE swag</Text>
           <Pressable accessibilityRole="link" accessibilityLabel="Open the HIVE clothing studio"
-            onPress={() => Linking.openURL('https://app.the-hive.app/hoodie-studio/')}
+            onPress={() => openHiveClothing(hiveClothingOrderUrl('/meeting-helper'))}
             style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start',
               borderRadius: 999, paddingHorizontal: sz(18, 12), paddingVertical: 10, backgroundColor: tintWash(0.25), opacity: pressed ? 0.7 : 1 })}>
             <Text style={{ fontFamily: 'Lato_700Bold', fontSize: sz(20, 14), color: GOLD_DEEP }}>Open the clothing studio →</Text>

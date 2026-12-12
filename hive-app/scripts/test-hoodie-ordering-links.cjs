@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const url = 'https://app.the-hive.app/hoodie-studio/';
+const url = 'https://savedyouaseatstudios.com/hive/members/hoodie-studio';
 const root = process.cwd();
 const read = path => fs.readFileSync(`${root}/${path}`, 'utf8');
 

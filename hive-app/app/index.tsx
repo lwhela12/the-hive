@@ -51,10 +51,6 @@ export default function Index() {
     return <Redirect href={{ pathname: '/(app)', params: clive } as never} />;
   }
 
-  // Fresh app entry starts above the HIVEs rather than inside one — the same
-  // call that retired the "Which HIVE today?" question (Nat 2026-08-03). From
-  // up there every HIVE is one tap away in the rail, and nobody has to answer
-  // anything to get through the door.
-  // In-session navigation is still preserved by the app tabs while the user switches apps.
+  // Both public and Studio entries open the signed-in member's branches.
   return <Redirect href={'/branches' as never} />;
 }

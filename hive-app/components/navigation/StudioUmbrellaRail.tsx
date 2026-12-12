@@ -1,5 +1,6 @@
 import { memberUrl } from '../../lib/studioMount';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Platform, View } from 'react-native';
 import { useAuth } from '../../lib/hooks/useAuth';
 
@@ -25,33 +26,30 @@ const SYAS_ORB = 'https://savedyouaseatstudios.com/orbs/syas.webp';
  * Fetches the authenticated user's exact authorized planets from /api/studio-shell
  * so zero private Studio planet names ever enter HIVE's client JS bundle.
  */
-export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
+export function useStudioShell() {
   const { session } = useAuth();
-  const [data, setData] = useState<StudioShellData | null>(null);
+  return useQuery<StudioShellData | null>({
+    queryKey: ['hive-studio-links', session?.user.id],
+    enabled: Platform.OS === 'web' && !!session?.access_token,
+    gcTime: 0,
+    staleTime: 60000,
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(memberUrl('/api/studio-shell'), {
+        headers: { Authorization: 'Bearer ' + session?.access_token },
+        cache: 'no-store', signal,
+      });
+      if (response.status === 401 || response.status === 403) return null;
+      if (!response.ok) throw Error('Studio navigation is unavailable.');
+      return response.json();
+    },
+  }).data;
+}
+
+export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
+  const data = useStudioShell();
   const [hovered, setHovered] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const accessToken = session?.access_token;
-    if (!accessToken) {
-      setData(null);
-      return;
-    }
-    setData(null);
-    let alive = true;
-    fetch(memberUrl('/api/studio-shell'), {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: StudioShellData | null) => {
-        if (alive && json) setData(json);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [session?.access_token]);
 
   if (Platform.OS !== 'web' || !data) return null;
   const planets = data.planets || [];
@@ -193,12 +191,12 @@ export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
                   ) : null}
                 </>
               );
-              return p.active ? (
+              return p.active && p.slug !== 'hive' ? (
                 <span key={p.slug} style={rowStyle} title={`${p.label} (current)`}>
                   {inner}
                 </span>
               ) : (
-                <a key={p.slug} href={p.slug === 'hive' ? memberUrl('/branches') : p.href} style={rowStyle} title={p.label} aria-label={p.label}>
+                <a key={p.slug} href={p.slug === 'hive' ? memberUrl('/branches') : p.href} style={rowStyle} title={p.label} aria-label={p.slug === 'hive' ? 'My HIVE branches' : p.label}>
                   {inner}
                 </a>
               );
@@ -366,8 +364,8 @@ export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
                 aria-label="Close Studio navigation"
                 onClick={() => setDrawerOpen(false)}
                 style={{
-                  width: 34,
-                  height: 34,
+                  width: 44,
+                  height: 44,
                   borderRadius: '50%',
                   border: '1px solid rgba(226,193,137,0.25)',
                   backgroundColor: '#111733',
@@ -388,7 +386,7 @@ export function StudioUmbrellaRail({ isNarrow }: { isNarrow: boolean }) {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    height: 42,
+                    minHeight: 44,
                     padding: '0 8px',
                     borderRadius: 11,
                     color: p.active ? '#f6dcaa' : '#ece6da',

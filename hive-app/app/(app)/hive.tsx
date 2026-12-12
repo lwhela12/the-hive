@@ -4923,7 +4923,7 @@ export default function HiveScreen() {
               </Text>
 
               {[
-                'Open app.the-hive.app in Safari.',
+                'Open savedyouaseatstudios.com/hive in Safari.',
                 'Tap the share icon, the box with an up arrow.',
                 'Scroll down and tap Add to Home Screen.',
                 'Tap Add, then HIVE will live like an app on your phone.',

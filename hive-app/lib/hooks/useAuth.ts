@@ -36,6 +36,8 @@ interface AuthContextType {
   wholeHiveChoice: boolean;
   /** Stand at Whole HIVE. Leaves your actual HIVE selection untouched underneath. */
   enterWholeHive: () => void;
+  /** Reflect an existing URL in the rail without starting a second navigation. */
+  syncPlace: (wide: boolean) => void;
   loading: boolean;
   refreshProfile: () => Promise<void>;
 }
@@ -53,6 +55,7 @@ export const AuthContext = createContext<AuthContextType>({
   wholeHive: false,
   wholeHiveChoice: false,
   enterWholeHive: () => {},
+  syncPlace: () => {},
   loading: true,
   refreshProfile: async () => {},
 });

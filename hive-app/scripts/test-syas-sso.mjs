@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { verifyHiveSsoToken } from '../api/sso/exchange.mjs';
+import continueHandoff, { signMemberHandoff } from '../api/sso/continue.mjs';
+import { studioReturnPath } from '../public/hoodie-studio/navigation.mjs';
 import { resolveHiveStudioShell } from '../api/studio-shell.mjs';
 
 const secret = 'hive-test-secret-0123456789abcdef0123456789abcdef';
@@ -64,5 +66,41 @@ assert.equal(
   resolveHiveStudioShell('natwalstead@gmail.com').planningBoardHref,
   'https://savedyouaseatstudios.com/hive?board=1',
 );
+
+for (const link of resolveHiveStudioShell('natwalstead@gmail.com').planets) {
+  const url = new URL(link.href);
+  assert.equal(url.origin, 'https://savedyouaseatstudios.com');
+  assert.equal(url.pathname, '/' + link.slug);
+}
+
+const member = { id: 'test-only', email: 'demo@example.invalid', email_confirmed_at: '2026-01-01' };
+const moved = signMemberHandoff(member, '/meetings', secret, now);
+const checked = verifyHiveSsoToken(moved, secret, now + 1);
+assert.equal(checked.ok, true);
+assert.equal(checked.payload.memberId, member.id);
+assert.equal(checked.payload.returnTo, '/meetings');
+assert.equal(checked.payload.email, member.email);
+assert.equal(verifyHiveSsoToken(moved, secret, now + 30).reason, 'expired');
+assert.notEqual(signMemberHandoff(member, '/meetings', secret, now), moved);
+assert.equal(signMemberHandoff({ ...member, email_confirmed_at: null }, '/meetings', secret), null);
+assert.equal(signMemberHandoff(member, '/meetings', ''), null);
+for (const path of ['//elsewhere', '/sso', 'https://example.invalid', '/../other', '/branches?code=ignored']) {
+  assert.equal(signMemberHandoff(member, path, secret), null);
+}
+const legacy = { origin: 'https://app.the-hive.app', 'content-type': 'application/json' };
+for (const [method, headers, status] of [
+  ['GET', legacy, 405],
+  ['POST', { ...legacy, origin: 'https://example.invalid' }, 403],
+  ['POST', legacy, 401],
+]) {
+  const res = { setHeader() {}, status(n) { this.statusCode = n; return this; }, json() {} };
+  await continueHandoff({ method, headers }, res);
+  assert.equal(res.statusCode, status);
+}
+const apparel = 'https://savedyouaseatstudios.com/hive/members/hoodie-studio';
+assert.equal(studioReturnPath(apparel), '/hive/members/branches');
+assert.equal(studioReturnPath(apparel + '?returnTo=%2Fmeeting-helper'), '/hive/members/meeting-helper');
+assert.equal(studioReturnPath(apparel + '?returnTo=%2Fendofmonth%3Fpart%3D2'), '/hive/members/endofmonth?part=2');
+assert.equal(studioReturnPath(apparel + '?returnTo=%2F%2Fexample.invalid'), '/hive/members/branches');
 
 console.log('PASS HIVE SYAS SSO verifier & zero-leak Studio shell scoping.');

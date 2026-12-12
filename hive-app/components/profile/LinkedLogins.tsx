@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { UserIdentity } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/hooks/useAuth';
+import { STUDIO_BASE } from '../../lib/studioMount';
 
 import { ThinkingBee } from '../ui/ThinkingBee';
 // Cross-platform alert (Alert.alert is a no-op on web)
@@ -77,11 +78,12 @@ export function LinkedLogins() {
       setLinking(true);
 
       if (Platform.OS === 'web') {
-        // For web, use simple redirect back to the profile screen
+        // Keep the PKCE verifier and profile callback together on the Studio origin.
+        if (STUDIO_BASE) sessionStorage.setItem('hive:after-google', '/profile');
         const { error } = await supabase.auth.linkIdentity({
           provider: 'google',
           options: {
-            redirectTo: `${window.location.origin}/profile`,
+            redirectTo: STUDIO_BASE ? 'https://app.the-hive.app/studio-return.html' : `${window.location.origin}/profile`,
             queryParams: { prompt: 'select_account' },
           },
         });

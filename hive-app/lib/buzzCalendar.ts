@@ -26,7 +26,7 @@ export function eligibleSurveyEvent(event: BuzzCalendarItem, memberCommunityIds:
 export function surveyEventVisibilityLabel(event: BuzzCalendarItem): string {
   if (event.visibility === 'public') return 'Public';
   if (event.visibility === 'all_hives') return 'HIVE-Wide';
-  return event.community?.slug === 'tech' ? 'Tech HIVE' : 'OG HIVE';
+  return event.community?.slug === 'tech' ? 'Tech HIVE' : 'Legacy HIVE';
 }
 
 /** Calendar context is a suggestion, never a claim that an item was approved. */

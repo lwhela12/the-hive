@@ -42,7 +42,7 @@ function notifyListeners() {
 
 async function fetchDeployedBuildId(): Promise<string | null> {
   try {
-    const response = await fetch(memberUrl('/version.json'), { cache: 'no-store' });
+    const response = await fetch(memberUrl(STUDIO_BASE ? '/api/version' : '/version.json'), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
     if (!response.ok) return null;
     const data = (await response.json()) as { buildId?: unknown };
     return typeof data?.buildId === 'string' && data.buildId.length > 0 ? data.buildId : null;
@@ -134,8 +134,10 @@ async function checkAndMaybeApply() {
     const key = 'hive:auto-update';
     try {
       const attempt = RUNNING_BUILD_ID + '>' + targetBuild;
-      if (sessionStorage.getItem(key) === attempt) return;
+      const recent = Number(sessionStorage.getItem(key + ':at')) || 0;
+      if (sessionStorage.getItem(key) === attempt && Date.now() - recent < 60000) return;
       sessionStorage.setItem(key, attempt);
+      sessionStorage.setItem(key + ':at', String(Date.now()));
     } catch {
       return; // The manual update action remains available.
     }
@@ -151,6 +153,7 @@ function startPollingOnce() {
   void checkAndMaybeApply(); // startup
 
   setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     void checkAndMaybeApply();
   }, POLL_INTERVAL_MS);
 

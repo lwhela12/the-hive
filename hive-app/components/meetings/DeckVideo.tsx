@@ -83,7 +83,7 @@ export function DeckVideo({
       >
         Video runs in the browser.
         {'\n'}
-        Open the deck at app.the-hive.app to join the room.
+        Open Meeting Helper at savedyouaseatstudios.com/hive to join the room.
         {'\n'}
         Every meeting is written down.
       </Text>

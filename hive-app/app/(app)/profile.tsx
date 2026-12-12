@@ -18,6 +18,8 @@ import { BirthdayPicker } from '../../components/ui/DatePicker';
 import { AppHeader } from '../../components/navigation';
 import { userFacingError } from '../../lib/userFacingError';
 import { clearLastAppPath } from '../../lib/navigationState';
+import { signOutMember } from '../../lib/signOutMember';
+import { STUDIO_BASE } from '../../lib/studioMount';
 import { getStoredItem, removeStoredItem, setStoredItem } from '../../lib/webStorage';
 import { desireIsFor, desireKey, parseStoredSummary, type SurfacedDesire } from '../../lib/desires';
 import { getHdWishTabLabel, type HdWishTabKey } from '../../lib/wishDisplay';
@@ -1310,13 +1312,7 @@ export default function ProfileScreen() {
 
   const performSignOut = async () => {
     clearLastAppPath();
-    const { error } = await supabase.auth.signOut({ scope: 'local' });
-    if (error) {
-      console.error('Sign out error:', error);
-      showAlert('Error', 'Failed to sign out. Please try again.');
-      return;
-    }
-    router.replace('/(auth)/login');
+    if (await signOutMember()) router.replace('/(auth)/login');
   };
 
   // One dialog, both platforms (Nat 2026-08-04). This used to ask on a phone via
@@ -3732,7 +3728,7 @@ export default function ProfileScreen() {
 
       <ConfirmDialog
         visible={confirmingSignOut}
-        title="Sign out of the HIVE?"
+        title={STUDIO_BASE ? 'Sign out of HIVE and Studio?' : 'Sign out of the HIVE?'}
         body="You’ll need to sign in again to get back in."
         confirmLabel="Sign out"
         cancelLabel="Stay"

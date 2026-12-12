@@ -1,3 +1,4 @@
+import { withMetrics } from './_metrics.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const SYAS = 'https://savedyouaseatstudios.com';
@@ -5,9 +6,9 @@ const SYAS = 'https://savedyouaseatstudios.com';
 const ALL_PLANETS = {
   sun: { slug: 'sun', label: 'Studio Overview', href: `${SYAS}/sun`, icon: `${SYAS}/orbs/me_natalie.webp`, accent: '#FEB958' },
   syas: { slug: 'syas', label: 'Studio HQ', href: `${SYAS}/syas`, icon: `${SYAS}/orbs/syas.webp`, accent: '#FE785F' },
-  wpc: { slug: 'wpc', label: 'WPC', href: `${SYAS}/api/studio/handoff?world=wpc`, icon: `${SYAS}/orbs/wpc.webp`, accent: '#4C7FB8' },
-  hive: { slug: 'hive', label: 'HIVE', href: '/hive-wide', icon: `${SYAS}/orbs/hive.webp`, accent: '#C99E49' },
-  jjs: { slug: 'jjs', label: 'Sprouts', href: `${SYAS}/api/studio/handoff?world=jjs`, icon: `${SYAS}/orbs/sprouts.webp`, accent: '#6FAF7A' },
+  wpc: { slug: 'wpc', label: 'WPC', href: `${SYAS}/wpc`, icon: `${SYAS}/orbs/wpc.webp`, accent: '#4C7FB8' },
+  hive: { slug: 'hive', label: 'HIVE', href: SYAS + '/hive', icon: `${SYAS}/orbs/hive.webp`, accent: '#C99E49' },
+  jjs: { slug: 'jjs', label: 'Sprouts', href: `${SYAS}/jjs`, icon: `${SYAS}/orbs/sprouts.webp`, accent: '#6FAF7A' },
   tne: { slug: 'tne', label: 'The Nat Effect', href: `${SYAS}/tne`, icon: `${SYAS}/orbs/tne.webp`, accent: '#D178B8' },
   itp: { slug: 'itp', label: 'InfiniText', href: `${SYAS}/itp`, icon: `${SYAS}/orbs/itp.webp`, accent: '#75A8C8' },
   ldl: { slug: 'ldl', label: 'Last Day Libations', href: `${SYAS}/ldl`, icon: `${SYAS}/orbs/ldl.webp`, accent: '#E09F3E' },
@@ -51,7 +52,7 @@ export function resolveHiveStudioShell(email) {
   };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
 
@@ -86,3 +87,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Unable to load Studio planets.' });
   }
 }
+
+export default withMetrics('navigation', handler);

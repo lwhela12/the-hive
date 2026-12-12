@@ -1,3 +1,4 @@
+import { legacyEntry, continueInStudio } from '../lib/legacyEntry';
 import type { BranchDestination } from '../lib/hooks/useAuth';
 import { STUDIO_BASE, memberPath } from '../lib/studioMount';
 import '../global.css';
@@ -9,6 +10,7 @@ import { View, Text, Pressable, Platform } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { signOutMember } from '../lib/signOutMember';
 import { invalidateEventQueries, queryClient } from '../lib/queryClient';
 import { AuthContext } from '../lib/hooks/useAuth';
 import { usePrefetchAppData } from '../lib/hooks/usePrefetchAppData';
@@ -78,7 +80,7 @@ function headingTo(): Arriving {
   const path = memberPath(window.location.pathname);
   if (path === '/login' || path === '/callback' || path === '/sso') return 'door';
   try {
-    if (isWholeHiveSelected()) return 'space';
+    if (path === '/branches' || isWholeHiveSelected()) return 'space';
     if (hasConfirmedHive()) return 'hive';
     if (path.startsWith('/join')) return 'hive';
     // The saved sign-in. On web AsyncStorage is plain localStorage under the key
@@ -260,7 +262,8 @@ watchForStaleBundle();
 
 // Register service worker for PWA home screen caching (web only).
 // Local development should always use fresh bundles, so clear any old dev worker.
-if (!STUDIO_BASE && Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+const browserEntry = legacyEntry();
+if (!browserEntry && !STUDIO_BASE && Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   const registerServiceWorker = () => {
     if (isLocalWeb) {
       navigator.serviceWorker.getRegistrations()
@@ -752,6 +755,7 @@ function RootLayoutInner() {
         initializingRef.current = false;
         if (event === 'SIGNED_OUT') {
           clearLastAppPath();
+          queryClient.clear();
           // Next person in gets asked which hive, even on a shared machine.
           clearHiveConfirmation();
           // A join that never finished being read belongs to the person who
@@ -785,16 +789,20 @@ function RootLayoutInner() {
   // Standing above the HIVEs rather than in one. Your real HIVE stays selected
   // underneath, so coming back down lands you where you were rather than at
   // whichever HIVE happens to be first in the list.
-  const enterWholeHive = useCallback(() => {
+  const syncPlace = useCallback((wide: boolean) => {
     markHiveConfirmed();
     setHivePickerOpen(false);
-    setWholeHive(true);
+    setWholeHive(wide);
+  }, [setWholeHive]);
+
+  const enterWholeHive = useCallback(() => {
+    syncPlace(true);
     // Stay on the page you're reading if it has an all-HIVEs version; only go
     // to the HIVE-Wide landing when it doesn't (Nat 2026-08-03). See
     // lib/hiveSwitchRoute.ts for why that is the rule.
     const next = routeAfterHiveSwitch(pathnameRef.current, 'wide');
     if (next) router.replace(next as never);
-  }, []);
+  }, [syncPlace]);
 
   // Move into another hive. Everything the app reads is keyed by community id,
   // so setting it here is the whole switch — the React Query keys change with
@@ -805,10 +813,7 @@ function RootLayoutInner() {
     // lists real memberships, so this is a guard against a stale tap.
     if (!target) return;
 
-    markHiveConfirmed();
-    setHivePickerOpen(false);
-    // Picking a HIVE by name is how you come down out of Whole HIVE.
-    setWholeHive(false);
+    syncPlace(false);
 
     if (target.community_id !== communityId) {
       // Where you were in the old hive means nothing in the new one.
@@ -835,7 +840,7 @@ function RootLayoutInner() {
     // here, and only fall back to home when it doesn't.
     const next = destination ?? routeAfterHiveSwitch(pathnameRef.current, 'hive');
     if (next) router.replace(next as never);
-  }, [memberships, communityId, profile?.id]);
+  }, [memberships, communityId, profile?.id, syncPlace]);
 
   const authContextValue = useMemo(() => ({
     session,
@@ -850,12 +855,13 @@ function RootLayoutInner() {
     wholeHive,
     wholeHiveChoice,
     enterWholeHive,
+    syncPlace,
     loading,
     refreshProfile,
   }), [
     session, profile, community, communityId, communityRole, memberships,
     hivePickerOpen, openHivePicker, switchCommunity, wholeHive, wholeHiveChoice,
-    enterWholeHive, loading, refreshProfile,
+    enterWholeHive, syncPlace, loading, refreshProfile,
   ]);
   const isJoinRoute = pathname === '/join' || pathname?.startsWith('/join/');
 
@@ -941,7 +947,7 @@ function RootLayoutInner() {
           <Pressable
             onPress={startupFailure === 'identity'
               ? async () => {
-                  await supabase.auth.signOut();
+                  if (!(await signOutMember())) return;
                   router.replace('/(auth)/login');
                 }
               : loadInitialSession}
@@ -1001,6 +1007,13 @@ function RootLayoutInner() {
  * back. Now it catches, and the member gets a sentence and a button.
  */
 export default function RootLayout() {
+  const started = useRef(false);
+  useEffect(() => {
+    if (!browserEntry || started.current) return;
+    started.current = true;
+    void continueInStudio(browserEntry);
+  }, []);
+  if (browserEntry) return <ArrivalScreen background={DOOR_DARK} />;
   return (
     <ErrorBoundary>
       <RootLayoutInner />
