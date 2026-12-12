@@ -173,26 +173,46 @@
   if (details.open) loadEthos();
 })();
 
-// Native links and both forms remain in the document. Choosing a room changes
-// only the guide, preserving unfinished entries and each form's retry key.
+// Both branches stay in the DOM so switching preserves email drafts and retry IDs.
 (function () {
   const guide = document.getElementById('hives');
   const chapters = guide.querySelectorAll('article');
   const links = guide.querySelectorAll('.picker a');
   const destinations = new Map([['#legacy-h', 'legacy'], ['#tech-h', 'tech'], ['#hives', 'both']]);
+  const letter = document.getElementById('letter');
+  const seal = document.querySelector('.wax');
+  const modal = typeof letter.showModal === 'function';
 
-  // Start just the intended room when someone approaches a door. Data
-  // savers keep the native lazy load until the room is actually visible.
-  if (!navigator.connection?.saveData) {
-    for (const link of document.querySelectorAll('a[href="#legacy-h"], a[href="#tech-h"]')) {
-      const room = guide.querySelector('.' + destinations.get(link.hash) + ' .inside');
-      const prepare = () => { room.loading = 'eager'; };
-      link.addEventListener('pointerenter', prepare, { once: true });
-      link.addEventListener('focus', prepare, { once: true });
-    }
+  // A normal fragment link still opens a readable, in-flow letter without JS.
+  if (modal) {
+    letter.dataset.modal = '';
+    seal.setAttribute('aria-haspopup', 'dialog');
+    const dismiss = () => {
+      if (history.state?.hiveLetter) history.back();
+      else {
+        history.replaceState(null, '', location.pathname + location.search);
+        letter.close();
+        seal.focus();
+      }
+    };
+    letter.querySelector('.close-letter').addEventListener('click', event => {
+      event.preventDefault();
+      dismiss();
+    });
+    letter.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+    letter.addEventListener('click', event => {
+      if (event.target === letter) dismiss();
+    });
   }
 
   function choose(hash, focus) {
+    if (modal && hash === '#letter') {
+      if (!letter.open) letter.showModal();
+      letter.querySelector('.correspondence').scrollTop = 0;
+      return;
+    }
+    if (letter.open) letter.close();
+    if (hash && !destinations.has(hash)) return;
     const view = destinations.get(hash) || 'both';
     guide.dataset.view = view;
     for (const chapter of chapters) chapter.hidden = view !== 'both' && !chapter.classList.contains(view);
@@ -205,44 +225,30 @@
       guide.scrollIntoView({ block: 'start' });
     }
   }
+
   document.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    if (destinations.has(link.hash)) {
-      event.preventDefault();
-      if (location.hash !== link.hash) history.pushState(null, '', link.hash);
-      choose(link.hash, true);
+    const openLetter = modal && link === seal;
+    if (!destinations.has(link.hash) && !openLetter) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) {
+      if (letter.open) history.replaceState(null, '', link.hash);
+      else history.pushState(openLetter ? { hiveLetter: true } : null, '', link.hash);
     }
+    choose(link.hash, true);
   });
-  addEventListener('hashchange', () => {
-    if (!location.hash || destinations.has(location.hash)) choose(location.hash, false);
-  });
-  if (destinations.has(location.hash)) {
-    choose(location.hash, false);
-    addEventListener('load', () => {
-      if (destinations.has(location.hash)) guide.scrollIntoView({ block:'start' });
-    }, { once:true });
-  }
-})();
+  addEventListener('hashchange', () => choose(location.hash, false));
+  choose(location.hash, false);
+  addEventListener('load', () => {
+    if (destinations.has(location.hash)) guide.scrollIntoView({ block:'start' });
+  }, { once:true });
 
-// The labels and forms work even if a visitor can't load the paintings.
-(function () {
-  const meadow = document.querySelector('.meadow');
-  const picture = meadow.querySelector('.landscape');
-  function reflectImage() {
-    meadow.parentElement.classList.toggle('without-scene', !picture.naturalWidth);
+  const paper = document.querySelector('.envelope');
+  function showFallback() {
+    paper.closest('.hero').classList.toggle('no-art', !paper.naturalWidth);
   }
-  picture.addEventListener('load', reflectImage);
-  picture.addEventListener('error', reflectImage);
-  if (picture.complete) reflectImage();
-  for (const img of document.querySelectorAll('.cover img')) {
-    function useFallback() {
-      img.classList.add('missing');
-      if (img.classList.contains('inside')) {
-        img.parentElement.classList.add('use-comb');
-      }
-    }
-    img.addEventListener('error', useFallback);
-    if (img.complete && !img.naturalWidth) useFallback();
-  }
+  paper.addEventListener('load', showFallback);
+  paper.addEventListener('error', showFallback);
+  if (paper.complete) showFallback();
 })();

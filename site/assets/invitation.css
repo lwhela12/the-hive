@@ -18,6 +18,7 @@
   --pad:clamp(1rem,5vw,5rem);
   --bar:72px;
   --safe:env(safe-area-inset-top,0px);
+  --side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
   --gutter:clamp(2.75rem,5.5vw,5.6rem);
 }
 * {box-sizing:border-box}
@@ -41,7 +42,7 @@ em {font-weight:400; color:var(--honey)}
 .wrap {width:min(100%,calc(1220px + 2 * var(--pad))); padding-inline:max(var(--pad),env(safe-area-inset-left)) max(var(--pad),env(safe-area-inset-right)); margin:auto}
 .eyebrow {font-size:.76rem; font-weight:700; letter-spacing:.19em; text-transform:uppercase; color:var(--honey); line-height:1.35}
 .btn,.login {display:inline-flex; gap:.5em; min-height:48px; align-items:center; justify-content:center; font-size:1rem; font-weight:700;
-  background:var(--honey); color:var(--ivory); border-radius:.7rem; padding:.63em 1.28em; text-decoration:none}
+  background:var(--honey); color:var(--ivory); border-radius:4px; padding:.63em 1.28em; text-decoration:none}
 .btn:disabled {cursor:progress; opacity:.8}
 .skip {position:fixed; top:calc(var(--safe) + 6px); left:8px; z-index:25; border-radius:6px; background:var(--ivory); color:var(--ink); padding:12px; transform:translateY(calc(-120% - var(--safe)))}
 .skip:focus {transform:none}
@@ -56,7 +57,7 @@ em {font-weight:400; color:var(--honey)}
 .nav {gap:clamp(1.05rem,3.5vw,3.4rem)}
 .nav a,.mobile-nav a,footer a {display:flex; min-height:44px; align-items:center; justify-content:center; text-decoration:none; font-weight:700; border-radius:4px}
 .nav a,.login {font-size:.95rem}
-.login {min-height:44px; padding:.52rem 1.2rem; background:var(--champagne); color:var(--slate); border:1px solid #ffe8a9; border-radius:50px}
+.login {min-height:44px; padding:.52rem 1.2rem; background:var(--champagne); color:var(--slate); border:1px solid #ffe8a9; border-radius:4px}
 .login[aria-busy=true] {cursor:progress}
 .login[aria-busy=true] svg {display:none}
 .login[aria-busy=true]::before {content:""; width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 1s linear infinite}
@@ -66,85 +67,209 @@ em {font-weight:400; color:var(--honey)}
 summary::-webkit-details-marker {display:none}
 .mobile-nav summary svg:last-child,.mobile-nav[open] summary svg:first-child {display:none}
 .mobile-nav[open] summary svg:last-child {display:block}
-.mobile-nav nav {position:absolute; top:100%; right:max(.6rem,env(safe-area-inset-right)); width:min(calc(100vw - 1.2rem),21rem);
-  max-height:calc(100dvh - var(--bar) - var(--safe) - 12px); overflow:auto; background:var(--ivory); color:var(--ink); padding:.7rem; box-shadow:0 16px 38px #20160945; border-radius:0 0 1rem 1rem}
+.mobile-nav nav {position:absolute; top:100%; right:max(.6rem,env(safe-area-inset-right)); width:min(calc(100vw - max(1.2rem,2 * var(--side))),21rem);
+  max-height:calc(100dvh - var(--clearance,calc(var(--bar) + var(--safe))) - max(12px,env(safe-area-inset-bottom))); overflow:auto; background:var(--ivory); color:var(--ink); padding:.7rem; box-shadow:0 16px 38px #20160945; border-radius:0 0 4px 4px}
 .mobile-nav a {justify-content:flex-start; padding:12px; min-height:48px}
 .mobile-nav a + a {border-top:1px solid #7b541833}
 .mobile-nav a:focus-visible {outline-color:var(--honey)}
 
-/* Full illustrated entrances. Relative coordinates follow the original 1774 × 887 painting. */
-.hero {position:relative; overflow:clip; isolation:isolate; background:linear-gradient(90deg,#f1dfc6,#fff0d1 28%,#fff1d5 68%,#f3e1ca); padding-top:clamp(1rem,1.8vw,2.8rem)}
-.invitation {position:relative; margin-bottom:calc(clamp(1.5rem,2vw,3rem) - 7.5vw); z-index:2; text-align:center; padding-inline:var(--pad)}
-.invitation .eyebrow {font-size:clamp(.65rem,.78vw,.95rem); letter-spacing:.24em}
-.invitation .eyebrow span::before {content:""; display:inline-block; margin:0 .82em .27em .5em; width:2.5em; height:1px; background:var(--gold)}
-h1 {font-size:clamp(2.15rem,3.6vw,5rem); margin:.18em auto .16em}
-.invitation p:last-child {font-size:clamp(1rem,1.23vw,1.48rem); line-height:1.42; text-wrap:balance; color:#483621; margin:auto}
-/* Keep the two labels in flow so larger text grows the meadow. The two
-   clickable room overlays measure against the painting, never the labels. */
-.meadow {
-  --scene:50vw;
-  position:relative; isolation:isolate; width:100%; display:grid; grid-template-columns:1fr 1fr;
-  grid-template-rows:calc(.76 * var(--scene)) auto; min-height:var(--scene); padding-bottom:1rem;
-  align-content:start; justify-items:center;
+/* One photograph. The stamp and its caption use the stationery's coordinates,
+   independent of the amount of text or the visible part of the desk. */
+.hero {
+  display:grid; grid-template-columns:100%; align-items:center; overflow:clip;
+  isolation:isolate; position:relative; background:var(--parchment);
 }
-@supports (width:1cqw) {.meadow {--scene:50cqw}}
-.landscape {position:absolute; inset:0; width:100%; height:var(--scene); z-index:-2}
-.meadow::before {content:""; position:absolute; z-index:-1; inset:0 0 auto; height:calc(.12 * var(--scene)); background:linear-gradient(90deg,#f1dfc6,#fff0d1 28%,#fff1d5 68%,#f3e1ca);
-  mask-image:linear-gradient(black,transparent); pointer-events:none}
+.invitation,.stationery {grid-area:1 / 1}
+.stationery {position:relative; width:100%; aspect-ratio:2; justify-self:center}
+.envelope {width:100%}
+.stationery::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(90deg,#faf3e3ed,#faf3e3cc 31%,#faf3e300 56%);
+}
+.invitation {
+  z-index:1; margin-left:max(1%,env(safe-area-inset-left)); width:41.6%;
+  padding:clamp(1.4rem,3.2vw,5rem) 1.25vw; text-align:center;
+}
+.dateline,.motto {display:flex; align-items:center; justify-content:center; line-height:1.5; text-transform:uppercase; font-weight:700; color:#714a15}
+.dateline {white-space:nowrap; font-size:clamp(.7rem,.88vw,1.25rem); letter-spacing:.24em; gap:1.15em}
+.dateline::before,.dateline::after {
+  content:""; width:5em; height:10px;
+  background:linear-gradient(var(--gold),var(--gold)) left center / 80% 1px no-repeat,
+    linear-gradient(45deg,transparent 24%,var(--gold) 24% 76%,transparent 76%) right center / 6px 6px no-repeat;
+}
+.dateline::after {transform:rotate(180deg)}
+.dateline span {display:flex; white-space:nowrap; flex:none; align-items:center; gap:1.15em}
+.dateline span::before,.motto span::before {
+  content:""; display:inline-block; height:.45em; width:.45em; transform:rotate(45deg); background:var(--honey)
+}
+.invitation h1 {font-size:8.4vw; line-height:1.1; letter-spacing:.09em; padding-left:.09em; margin:.18em auto .08em; text-shadow:0 2px 0 #fffdf5}
+.motto {font-size:clamp(.68rem,.92vw,1.3rem); letter-spacing:.13em; flex-wrap:wrap}
+.motto span::before {margin:0 .94em .18em .85em; font-size:.85em}
+.premise {font:400 clamp(1.22rem,2.06vw,3.8rem)/1.4 var(--serif); letter-spacing:-.035em; margin:1.1em auto 1.25em; max-width:20em; text-wrap:balance}
+.premise em {display:block}
+.paths {display:grid; gap:clamp(.9rem,1.32vw,1.7rem); width:min(93%,30vw); min-width:min(100%,20rem); margin:auto}
 .legacy {--accent:var(--honey); --base:var(--ivory); --tint:var(--parchment); --dark:var(--ink); --edge:#d6b87d; --light:#fff1bc}
 .tech {--accent:var(--slate); --base:#f8fafc; --tint:var(--sky); --dark:#162536; --edge:#97acbf; --light:#d9f2ff}
-.door-pill {grid-row:2; display:flex; max-width:43vw; margin-left:4.9vw; text-decoration:none; color:var(--ivory); -webkit-tap-highlight-color:transparent}
-.door-pill.tech {margin-left:0; margin-right:5.15vw}
-.room-art,.portal svg {position:absolute; inset:0; width:100%; height:100%}
-.portal {position:absolute; top:calc(.15 * var(--scene)); left:11.39%; width:32.13%; height:calc(.6934 * var(--scene)); opacity:0; transform-origin:50% 92%}
-.tech .portal {left:56.36%}
-.room-art {overflow:hidden; clip-path:polygon(.2% 27.3%,51% .2%,99.8% 27.3%,99.8% 74.15%,75.44% 89.9%,75.44% 99.68%,21.92% 99.68%,21.92% 89.9%,.2% 74.15%)}
-.tech .room-art {clip-path:polygon(.2% 27.3%,50% .2%,99.8% 27.3%,99.8% 74.15%,75.44% 89.9%,75.44% 99.68%,24.21% 99.68%,24.21% 89.9%,.2% 74.15%)}
-.room-art img {position:absolute; top:-21.64%; left:-35.45%; max-width:none; width:311.23%; height:144.23%}
-.tech .room-art img {left:-175.44%}
-.portal svg {overflow:visible; stroke:var(--light); stroke-width:5; stroke-linejoin:round; fill:none}
-.plaque {
-  position:relative; display:flex; align-items:center; gap:clamp(.55rem,1vw,1.25rem);
-  background:linear-gradient(120deg,var(--accent),var(--dark)); padding:.58vw 1.55vw .58vw .8vw; text-align:left;
-  border-radius:clamp(.9rem,1.5vw,1.8rem); min-height:58px; width:100%; min-width:0;
-  border:2px solid var(--champagne); box-shadow:inset 0 0 0 3px var(--dark),inset 0 0 0 4px #ffe4a060,0 9px 24px #23190868;
+.branch-link {
+  --mark:clamp(3.65rem,5.2vw,7.5rem);
+  position:relative; display:flex; gap:clamp(.8rem,1.25vw,2rem); align-items:center; text-decoration:none;
+  text-align:left; background:var(--accent); color:var(--base); padding:.67em 1em .67em .9em;
+  border:1px solid var(--gold); border-radius:4px; box-shadow:0 6px 13px #3b270e22;
+  font-size:clamp(.88rem,1.1vw,1.8rem);
 }
-.plaque img {width:clamp(3rem,4.65vw,6.3rem); flex:none}
-.plaque strong,.plaque small {display:block}
-.plaque strong {font:700 clamp(1.12rem,1.52vw,2.2rem)/1.35 var(--serif); letter-spacing:-.022em}
-.plaque small {font-size:clamp(.8rem,1vw,1.4rem); color:var(--light); line-height:1.4; margin-top:.13em}
-.door-pill:focus-visible {outline:0}
-.door-pill:focus-visible .portal,.door-pill:active .portal {opacity:1; transform:scale(1.018); filter:drop-shadow(0 0 13px var(--light))}
-.door-pill:focus-visible .plaque {outline:3px solid #fff; outline-offset:4px; box-shadow:0 0 0 8px var(--dark)}
+.branch-link::after {content:""; position:absolute; inset:4px; border:1px solid #e7c8788c; pointer-events:none}
+.branch-link img {width:var(--mark); flex:none; filter:drop-shadow(0 2px 5px #1910054d)}
+.branch-link strong {display:block; font:400 1.42em/1.3 var(--serif); letter-spacing:-.01em}
+.branch-link small {display:block; margin-top:.28em; color:var(--light); font-size:.92em; line-height:1.35; text-wrap:pretty}
+.branch-link:is(:focus-visible,:active),.wax:is(:focus-visible,:active) .open-letter {
+  outline:2px solid var(--accent,var(--honey)); outline-offset:3px; box-shadow:0 6px 24px #b38b38a8
+}
+.wax {
+  position:absolute; left:61.5%; top:29%; width:19.8%; text-decoration:none; text-align:center;
+  color:var(--ink); border-radius:50%; -webkit-tap-highlight-color:transparent;
+}
+.impression {display:block; width:100%; aspect-ratio:1.04; position:relative; overflow:clip}
+.impression img {
+  position:absolute; max-width:none; width:505.05051%; left:-310.60606%; top:-76.16162%; opacity:0;
+  pointer-events:none;
+}
+.impression .stamp-shape {position:absolute; width:0; height:0}
+.open-letter {
+  display:inline-flex; min-height:44px; align-items:center; justify-content:center; padding:0 .5em;
+  font:italic 400 clamp(1.1rem,1.5vw,2.6rem)/1.25 var(--serif); transform:translate(7%,26%) rotate(-10deg);
+  background:linear-gradient(var(--honey),var(--honey)) center 90% / 86% 1px no-repeat;
+  text-shadow:0 1px 2px var(--ivory);
+}
+.wax:focus-visible {outline:none}
+.wax:is(:focus-visible,:active) .impression {filter:drop-shadow(0 0 2px #fffdf5) drop-shadow(0 3px 10px #e7b940)}
+.wax:is(:focus-visible,:active) img {opacity:1}
+@media (hover:hover) {
+  .branch-link:hover {outline:2px solid var(--accent); outline-offset:3px; box-shadow:0 6px 24px #b38b38a8}
+  .wax:hover .impression {filter:drop-shadow(0 0 2px #fffdf5) drop-shadow(0 6px 11px #f5b138)}
+  .wax:hover .impression img {opacity:1}
+  .wax:hover .open-letter {color:#68410e; background-size:100% 2px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .impression,.branch-link {transition:filter .3s,transform .3s,box-shadow .3s}
+  .impression img {transition:opacity .15s}
+  .wax:is(:hover,:focus-visible) .impression {transform:scale(1.055) translateY(-1%)}
+  .branch-link:is(:hover,:focus-visible) {transform:scale(1.025)}
+  .branch-link:active,.wax:active .impression {transform:scale(.98)}
+}
 
-/* The guide shows both branches until a visitor chooses a room. */
+/* Inside the envelope */
+#letter {
+  position:fixed; margin:auto; inset:0; border:1px solid var(--gold); padding:0;
+  width:min(94vw,59rem,calc(100vw - 2 * var(--side))); max-width:none; max-height:calc(94dvh - var(--safe) - env(safe-area-inset-bottom));
+  background:var(--parchment); color:var(--ink); overscroll-behavior:contain;
+  box-shadow:0 10px 50px #0005;
+}
+#letter::backdrop {background:#131b28e8}
+html:has(#letter:modal) {overflow:hidden}
+#letter:not([open]):not(:target) {display:none}
+#letter:target:not([data-modal]) {display:block; position:relative; max-height:none; margin-block:var(--gutter)}
+.correspondence {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+#letter:modal .correspondence {max-height:inherit; overflow:auto; overscroll-behavior:contain}
+.frontispiece {position:relative; background:var(--slate)}
+.frontispiece img {position:absolute; width:100%; height:100%; object-fit:cover; object-position:50% 53%}
+.close-letter {
+  position:absolute; top:.65rem; right:.65rem; display:grid; place-items:center; z-index:1;
+  border:1px solid var(--gold); width:48px; height:48px; border-radius:50%; background:var(--slate); color:var(--champagne)
+}
+.close-letter:is(:hover,:focus-visible) {box-shadow:0 0 0 3px var(--champagne),0 0 14px #c99e4988}
+.letter-body {padding:clamp(1.25rem,4vw,3rem); margin:9px; border:3px double var(--gold)}
+.letter-body .eyebrow {padding-right:2.2rem}
+.letter-body h2 {font-size:clamp(1.65rem,3.1vw,2.4rem); margin-block:.4em .65em}
+.letter-body p:not(.eyebrow) {font-size:1.12rem; line-height:1.48; margin:1em 0; text-wrap:pretty}
+.letter-body p.valediction {font:italic 1.27rem/1.45 var(--serif); color:var(--honey)}
+@media (prefers-reduced-motion:no-preference) {
+  #letter:modal {animation:unfold .34s cubic-bezier(.2,.8,.25,1)}
+  @keyframes unfold {from {opacity:0; transform:translateY(20px) scale(.94) rotate(-1deg)}}
+}
+@container page (width < 61rem) {
+  .invitation {
+    margin-left:max(1%,env(safe-area-inset-left));
+    width:calc(43% - max(0px,env(safe-area-inset-left) - 1vw));
+    padding:.4rem 1.25vw;
+  }
+  .invitation h1 {font-size:8.5vw}
+  .dateline::before,.dateline::after {width:3.25em}
+  .dateline {font-size:.64rem; letter-spacing:.18em; gap:.7em}
+  .motto {font-size:.615rem; letter-spacing:.08em}
+  .premise {margin:.78em auto 1em; font-size:clamp(1rem,2.43vw,1.3rem)}
+  .paths {gap:.75rem}
+  .branch-link {font-size:.83rem; padding:.67em 1em; gap:.75em}
+  .branch-link img {width:3.1rem}
+  .open-letter {font-size:1rem; transform:translate(7%,9%) rotate(-10deg); background-position:center 80%}
+}
+@container page (width < 47rem) {
+  .hero {grid-template-rows:auto auto; background:var(--parchment)}
+  .invitation,.stationery {grid-area:auto}
+  .invitation {width:min(100%,31rem); margin:0 auto; padding:2rem max(var(--pad),env(safe-area-inset-right)) .6rem max(var(--pad),env(safe-area-inset-left))}
+  .invitation h1 {font-size:clamp(3.9rem,18vw,5.7rem); margin:.18em auto .12em}
+  .motto {font-size:clamp(.61rem,2.72vw,.8rem); letter-spacing:.09em}
+  .dateline {font-size:.68rem; gap:1em; letter-spacing:.22em}
+  .premise {font-size:clamp(1.1rem,4.75vw,1.4rem); margin:.92em auto 1.15em}
+  .stationery {width:169%; margin-left:-69%}
+  .stationery::before {background:linear-gradient(var(--parchment),transparent 23%)}
+  .open-letter {font-size:clamp(.92rem,3.8vw,1.25rem); transform:translate(6%,0) rotate(-10deg); padding:0; white-space:nowrap}
+  .paths {width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem}
+  .branch-link {flex-direction:column; padding:1rem .75rem; gap:.55em; text-align:center; font-size:clamp(.79rem,3.36vw,.9rem)}
+  .branch-link img {width:3.75rem}
+  .branch-link strong {font-size:1.26em}
+  .branch-link small {font-size:1em; text-wrap:balance}
+  .correspondence {grid-template-columns:100%}
+  .frontispiece {height:clamp(6rem,18svh,12rem)}
+  .frontispiece img {object-position:50% 55%}
+  .letter-body .eyebrow {padding-right:0}
+  .letter-body {padding-block:1.25rem}
+  .letter-body p:not(.eyebrow) {font-size:1.02rem}
+}
+@container page (width < 22rem) {
+  .invitation h1 {font-size:18vw}
+  .dateline {font-size:.6rem; letter-spacing:.12em}
+  .motto {letter-spacing:.04em; font-size:.565rem}
+  .premise {font-size:1rem}
+  .paths {grid-template-columns:1fr}
+  .branch-link {flex-direction:row; text-align:left; padding:.72rem .88rem; gap:.8rem}
+  .branch-link small {text-wrap:pretty}
+  .branch-link img {width:3rem}
+  .open-letter {font-size:min(.87rem,4.1vw); transform:rotate(-10deg)}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  @container page (47rem <= width < 61rem) {
+    .hero {grid-template-rows:max(20rem,40vw)}
+    .invitation {padding-bottom:max(env(safe-area-inset-bottom),.4rem)}
+    .invitation h1 {font-size:6.25vw; margin:.08em 0}
+    .premise {margin:.55em auto .7em; font-size:1.08rem; line-height:1.25}
+    .branch-link {padding:.53rem .86rem}
+    .branch-link img {width:2.8rem}
+    .paths {gap:.6rem}
+    .open-letter {transform:translate(5%,-5%) rotate(-10deg)}
+  }
+}
+.no-art .stationery {margin:auto; width:100%; aspect-ratio:auto}
+.no-art .impression,.no-art .envelope,.no-art .stationery::before {display:none}
+.no-art .wax {position:static; width:auto; display:inline-block}
+.no-art .open-letter {transform:none; min-width:0}
+.no-art .stationery {text-align:center; padding-bottom:1rem; grid-area:2 / 1}
+.no-art .invitation {margin:auto; width:min(100%,36rem); padding-inline:var(--pad)}
+
+/* Compare two invitation cards or expand either one on its own. */
 .guide {padding-block:clamp(2rem,3.8vw,4rem) 2.4rem; background:var(--steel); color:var(--ivory); border-top:3px solid var(--gold)}
 .guide-head,.picker {display:flex; align-items:center}
 .guide-head {justify-content:space-between; gap:1.3rem; margin-bottom:clamp(1.5rem,2.5vw,2.5rem)}
-.picker {background:#152131; padding:5px; gap:3px; border:1px solid #e7c87873; border-radius:50px}
-.picker a {display:flex; align-items:center; justify-content:center; min-height:46px; padding:.5rem 1.35rem; font-weight:700; text-decoration:none; border-radius:60px}
+.picker {background:#152131; padding:5px; gap:3px; border:1px solid #e7c87873; border-radius:4px}
+.picker a {display:flex; align-items:center; justify-content:center; min-height:46px; padding:.5rem 1.35rem; font-weight:700; text-decoration:none; border-radius:4px}
 .picker a[aria-current] {background:var(--champagne); color:var(--slate)}
 .branches {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(1.25rem,2.6vw,2.5rem)}
-.chapter {display:flex; flex-direction:column; min-width:0; background:var(--base); color:var(--dark); border-radius:22px; overflow:hidden; border:1px solid var(--edge); box-shadow:0 10px 26px #060b1826}
-/* A small first paint under each room keeps the illustration in place on slow connections. */
-.cover {isolation:isolate; position:relative; background:var(--accent) center 52% / cover; aspect-ratio:3.9; min-height:124px}
-.legacy .cover {background-image:url(legacy-first.webp); background-position:50% 58%}
-.tech .cover {background-image:url(tech-first.webp)}
-.cover .comb {background-color:var(--accent)}
-.cover img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 52%}
-.guide[data-view=both] .inside,.guide:not([data-view=both]) .cover:not(.use-comb) .comb,.cover .missing {display:none}
-.cover {color:var(--ivory)}
-.cover:has(.comb.missing) {background:linear-gradient(135deg,var(--accent),var(--dark))}
-.without-scene .landscape,.without-scene .portal {display:none}
-.without-scene .meadow {min-height:0; grid-template-rows:2.5rem auto; padding-bottom:2.2rem}
-.without-scene .invitation {margin-bottom:1rem}
-.legacy .cover .inside {object-position:50% 58%}
-.story {display:flex; flex:1; flex-direction:column; padding:clamp(1.2rem,2.5vw,2.5rem); min-width:0}
-.story header {display:flex; gap:1.05rem; align-items:center; margin-bottom:1.25rem}
+.chapter {display:flex; flex-direction:column; min-width:0; background:var(--base); color:var(--dark); border-radius:4px; overflow:hidden; border:1px solid var(--edge); box-shadow:0 10px 26px #060b1826}
+.story {display:flex; flex:1; flex-direction:column; padding:clamp(1.25rem,2.5vw,2.5rem); min-width:0; border:3px double var(--edge); margin:7px}
+.story header {display:flex; gap:1.05rem; align-items:center; padding-bottom:1rem; border-bottom:1px solid var(--edge); margin-bottom:1.25rem}
 .story header img {flex:none; width:clamp(4.6rem,6.6vw,7rem)}
 .story .eyebrow {color:var(--accent); margin-bottom:.4rem}
 .intro {font:400 clamp(1.22rem,1.5vw,1.56rem)/1.45 var(--serif); letter-spacing:-.025em; text-wrap:pretty}
-.story dl {margin-block:1.25rem 2rem; line-height:1.48; display:grid; gap:1rem}
+.story dl {margin-block:1.25rem; line-height:1.48; display:grid; gap:1rem}
 .story dl div {position:relative; padding-left:1.5rem}
 .story dl div::before {content:""; width:11px; height:13px; background:var(--accent); position:absolute; left:0; top:.35rem; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .story dt {font-size:1.05rem; font-weight:700; color:var(--accent); margin-bottom:3px}
@@ -155,7 +280,7 @@ h1 {font-size:clamp(2.15rem,3.6vw,5rem); margin:.18em auto .16em}
 .branch-interest label {font-weight:700; font-size:1.08rem}
 .interest-row {display:flex; gap:8px; align-items:stretch; margin-top:7px}
 .interest-row:has(input[hidden]) {display:none}
-form :is(input,select,textarea) {font:400 1rem/1.4 Lato,system-ui,sans-serif; color:var(--ink); border:1px solid #908671; background:#fff; border-radius:.7rem; min-height:48px; padding:.8rem 1rem; width:100%}
+form :is(input,select,textarea) {font:400 1rem/1.4 Lato,system-ui,sans-serif; color:var(--ink); border:1px solid #908671; background:#fff; border-radius:4px; min-height:48px; padding:.8rem 1rem; width:100%}
 .interest-row input {flex:1 1 8rem; min-width:0}
 .chapter .btn {background:var(--accent); flex:none}
 .chapter :focus-visible {outline-color:var(--accent)}
@@ -165,11 +290,24 @@ form [role=status]:not(:empty) {border-radius:.52rem; display:block; border-left
 .terms {text-align:center; margin:1.65rem auto 0; color:#f6e5be; text-wrap:balance}
 .guide[data-view=legacy],.guide[data-view=tech] {padding-top:clamp(1.5rem,3vw,3rem)}
 .guide:not([data-view=both]) .branches {grid-template-columns:minmax(0,1fr)}
-.guide:not([data-view=both]) .chapter {display:grid; grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr)}
-.guide:not([data-view=both]) .cover {aspect-ratio:auto; overflow:hidden}
-.guide:not([data-view=both]) .story {padding-block:clamp(1.3rem,2.2vw,2rem)}
-.guide:not([data-view=both]) .story dl {margin-block:1.1rem 1.3rem; gap:.85rem}
-.guide:not([data-view=both]) .story header {margin-bottom:1rem}
+.commitment {margin-bottom:1.25rem; color:var(--accent); font-size:1rem; text-wrap:pretty}
+@container page (width >= 58rem) {
+  .guide:not([data-view=both]) .story {
+    display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr); gap:1rem 6%;
+    grid-template-areas:"brand details" "intro details" "commit details" "form details";
+  }
+  .guide:not([data-view=both]) .story header {grid-area:brand; margin:0}
+  .guide:not([data-view=both]) .intro {grid-area:intro}
+  .guide:not([data-view=both]) .commitment {grid-area:commit; margin:0}
+  .guide:not([data-view=both]) .interest {grid-area:form}
+  .guide:not([data-view=both]) .story dl {
+    grid-area:details; margin:0; gap:1.4rem; align-content:center;
+    border-left:1px solid var(--edge); padding-left:8%; font-size:1.08rem;
+  }
+}
+@container page (width < 58rem) {
+  .guide:not([data-view=both]) .branches {max-width:41rem; margin:auto}
+}
 
 #help,#letters,#hello {padding-block:var(--gutter)}
 #help {background:var(--parchment)}
@@ -207,7 +345,7 @@ figcaption span {font-weight:400; color:var(--ink)}
 .libations h3 {margin:.4rem 0 .8rem; font-size:1.55rem}
 .libations p+p {margin-top:.6em}
 .libations a {display:inline-flex; align-items:center; font-weight:700; min-height:44px; margin-top:.5rem}
-.hello-card {padding:clamp(1.25rem,2.75vw,2.65rem); border-radius:20px; background:var(--ivory); border:1px solid #d3c2a5; box-shadow:0 15px 30px #18263810; min-width:0}
+.hello-card {padding:clamp(1.25rem,2.75vw,2.65rem); border-radius:4px; background:var(--ivory); border:1px solid #d3c2a5; box-shadow:0 15px 30px #18263810; min-width:0}
 .hello-row {display:grid; grid-template-columns:1fr 1fr; gap:1rem}
 .hello-card label {display:block; font-weight:700; margin-bottom:1rem; min-width:0}
 .hello-card label.hello-trap {position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden}
@@ -238,38 +376,26 @@ footer small {color:#d8dee4}
   .login:hover,.login:focus-visible {background:#ffecb4; box-shadow:0 0 0 2px #ffebb7,0 0 18px #ffd98160}
   .btn:hover:not(:disabled),.btn:focus-visible {outline:2px solid var(--accent,var(--honey)); outline-offset:3px; box-shadow:0 6px 18px #89631b45}
   .picker a:hover:not([aria-current]),.mobile-nav a:hover {background:var(--ivory); color:var(--slate); box-shadow:0 0 16px #e7c87850}
-  .door-pill:hover .portal {opacity:1; transform:scale(1.018); filter:drop-shadow(0 0 14px var(--light))}
-  .door-pill:hover .plaque,.door-pill:focus-visible .plaque {transform:translateY(-3%) scale(1.045); border-color:var(--light); box-shadow:0 0 0 2px var(--dark),0 0 20px var(--light),0 10px 32px #2a221c8c}
   .brand:hover,.btn:hover:not(:disabled),.nav a:hover,.login:hover,.picker a:hover,footer a:hover {transform:scale(1.03)}
 }
-.door-pill:active .plaque {transform:scale(.98); outline:2px solid var(--light)}
 .btn:active,.login:active,.picker a:active {transform:scale(.98)}
 @media (prefers-reduced-motion:no-preference) {
-  .btn,.login,.brand,.nav a,.picker a,.portal,.plaque,footer a {transition:transform .23s ease,opacity .2s ease,color .2s ease,background-color .2s ease,box-shadow .2s ease}
-  .invitation {animation:arrive .46s ease-out both}
-  @keyframes arrive {from {transform:translateY(-5px)} to {transform:none}}
+  .btn,.login,.brand,.nav a,.picker a,footer a {transition:transform .23s ease,opacity .2s ease,color .2s ease,background-color .2s ease,box-shadow .2s ease}
 }
 @media (prefers-reduced-motion:reduce) {
-  .door-pill:is(:hover,:active,:focus-visible) .portal,.btn,.login,.brand,.picker a,.nav a,footer a {transform:none!important}
-  .door-pill:is(:hover,:active,:focus-visible) .plaque {transform:none}
+  .btn,.login,.brand,.picker a,.nav a,footer a {transform:none!important}
   .login[aria-busy=true]::before {animation:none}
 }
 @media(max-width:1120px) {
   :root {--pad:3.8vw; --bar:66px}
-  .invitation p:last-child {max-width:40rem}
-  .plaque {padding:.55rem 1.15rem .55rem .65rem}
-  .plaque small {font-size:.81rem}
 }
 @media(max-width:950px) {
   .nav {gap:1.2rem}
   .nav a,.login {font-size:.9rem}
   .login {padding-inline:1rem}
-  .invitation p:last-child {max-width:36rem}
   .guide-head {flex-direction:column; gap:1rem}
   .branches .interest-row {flex-direction:column}
   .branches .interest-row input {flex:auto}
-  .guide:not([data-view=both]) .chapter {display:flex}
-  .guide:not([data-view=both]) .cover {aspect-ratio:2.6}
   .guide:not([data-view=both]) .interest-row {flex-direction:row}
   .guide:not([data-view=both]) .story dl {grid-template-columns:1fr; gap:.8rem}
   .story header img {width:4.1rem}
@@ -288,11 +414,6 @@ footer small {color:#d8dee4}
   .mobile-nav {display:block}
   .login {margin-left:auto}
   .bar {gap:.75rem}
-  .invitation .eyebrow {font-size:.68rem}
-  .plaque {padding:.5rem 1rem .5rem .6rem; gap:.4rem}
-  .plaque strong {font-size:1.05rem}
-  .plaque img {width:2.8rem}
-  .plaque small {font-size:.77rem}
   .picker a {padding:.4rem 1.1rem}
   .story h3 {font-size:1.35rem}
 }
@@ -319,28 +440,10 @@ footer small {color:#d8dee4}
   .brand img {width:36px; height:36px; padding:6px 4px}
   .login {font-size:.88rem; gap:.3em; padding-inline:.9rem}
   .login svg {width:17px; height:17px}
-  .hero {padding-top:0; background:linear-gradient(#fff0d1 0,#fff0d1 45%,#edcf86 100%)}
-  .invitation {margin-bottom:0; padding-block:1.7rem .2rem}
-  h1 {font-size:clamp(2rem,7.7vw,2.65rem); margin:.28em auto .34em; line-height:1.13}
-  h1 em {display:block}
-  .invitation p:last-child {font-size:1rem; max-width:28rem}
-  .meadow {--scene:59vw; grid-template-rows:calc(.905 * var(--scene)) auto}
-  .landscape {width:118%; left:-9%; max-width:none}
-  .meadow::before {background:#fff0d1; height:calc(.14 * var(--scene))}
-  .door-pill.legacy,.door-pill.tech {margin:0; width:45vw; max-width:none}
-  .portal {width:37.91%; left:4.44%}
-  .tech .portal {left:57.51%}
-  .plaque {min-height:6.2rem; border-radius:1rem;
-    padding:1.87rem .25rem .65rem; display:flex; flex-direction:column; justify-content:center; text-align:center; box-shadow:inset 0 0 0 3px var(--dark),inset 0 0 0 4px #ffe4a050,0 5px 12px #2a221c38}
-  .plaque img {position:absolute; top:-1.84rem; width:3.6rem}
-  .plaque strong {font-size:clamp(1rem,4.35vw,1.26rem)}
-  .plaque small {text-wrap:balance; font-size:clamp(.8rem,3.5vw,.95rem); margin:.28rem auto 0; max-width:17ch; line-height:1.22}
   .guide {padding-block:2rem}
   .guide-head {margin-bottom:1.2rem}
-  .picker {font-size:.93rem; justify-content:center; width:min(100%,26rem); gap:0; border-radius:28px; padding:4px}
+  .picker {font-size:.93rem; justify-content:center; width:min(100%,26rem); gap:0; border-radius:4px; padding:4px}
   .picker a {flex:1 1 auto; font-size:clamp(.78rem,3.25vw,.9rem); padding:.35rem .54rem; text-align:center; line-height:1.2}
-  .cover {aspect-ratio:3.3; min-height:90px}
-  .guide:not([data-view=both]) .cover {aspect-ratio:1.87}
   .terms {font-size:.93rem; margin-top:1.3rem}
   .hello-card .btn,.help-story .btn {width:100%; min-width:0}
   .libations {padding:1.4rem 1.2rem}
@@ -350,7 +453,6 @@ footer small {color:#d8dee4}
   footer nav {display:grid; gap:0; margin:1.1rem 0}
 }
 @media(max-width:490px) {
-  .invitation p:last-child {max-width:34ch; text-wrap:pretty}
   .branches .interest-row,.guide:not([data-view=both]) .interest-row {flex-direction:column}
   .story header {margin-bottom:1rem}
   .story header img {width:4.5rem}
@@ -372,7 +474,6 @@ footer small {color:#d8dee4}
   .brand {font-size:1.02rem; letter-spacing:.1em}
   .brand img {width:32px; height:32px}
   .login {padding-inline:.65rem; font-size:.83rem}
-  .plaque strong {font-size:.94rem}
   .picker a {font-size:.78rem}
   .story header img {width:3.7rem}
   .story header {gap:.55rem}
@@ -380,8 +481,6 @@ footer small {color:#d8dee4}
 @media(max-height:500px) and (orientation:landscape) and (min-width:681px) {
   :root {--bar:54px}
   .bar {gap:.5rem}
-  .hero {padding-top:.7rem}
-  .invitation h1 {font-size:1.9rem}
   .guide-head {flex-direction:row; gap:1rem; margin-bottom:1rem}
   .guide-head h2 {font-size:1.4rem}
   .picker {width:auto}
@@ -405,8 +504,6 @@ footer small {color:#d8dee4}
   .letters {grid-template-columns:repeat(2,minmax(0,1fr))}
   .letters div:nth-child(odd) {border:0; padding-left:0}
   .letters div:nth-child(even) {padding-right:0}
-  .guide:not([data-view=both]) .chapter {display:flex}
-  .guide:not([data-view=both]) .cover {aspect-ratio:2}
   .hello-card .btn {min-width:0}
 }
 @container page (width < 32rem) {
@@ -422,20 +519,26 @@ footer small {color:#d8dee4}
   .login {padding-inline:.55rem}
 }
 @container page (width < 19rem) {
-  .wrap,.invitation {padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  .wrap {padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
   .story header,.bar {flex-wrap:wrap}
   .bar {gap:8px; padding-block:5px}
   .brand {font-size:0; gap:0; min-width:44px; justify-content:center}
   .brand img {width:40px; height:40px}
   .login {text-align:center; line-height:1.1; flex:1; padding:.35em .5em; max-width:9em}
-  .picker {border-radius:1rem}
+  .invitation {padding-inline:12px}
+  .branch-link {flex-direction:column; padding:.7em; text-align:center}
+  .branch-link small {text-wrap:balance}
+  .picker {flex-wrap:wrap; justify-content:center}
+  .picker a {flex:1 1 4rem; min-width:min(4.5rem,100%); overflow-wrap:normal}
+  .letter-body {padding:.55rem}
+  .letter-body p:not(.eyebrow) {font-size:.95rem}
+  .letter-body .btn {padding:.5em}
+  .dateline {flex-wrap:wrap; white-space:normal}
+  .dateline::after,.dateline::before {display:none}
   .picker a {padding:.4em .2em}
   .story,.hello-card,.libations {padding:.7rem}
   .story header img {width:2.5rem}
-  .plaque {padding-inline:6px}
-  .plaque img {width:min(28vw,3.6rem)}
-  .plaque small {hyphens:auto}
   .letters dt {font-size:1.04rem}
   .hello-card .btn,.chapter .btn,.help-story .btn {padding-inline:.54em}
-  .help-story h2,h2,h1 {font-size:1.48rem}
+  .help-story h2,h2 {font-size:1.48rem}
 }

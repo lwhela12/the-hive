@@ -36,16 +36,12 @@ test('the public routes use one Studio member entry and the same safe-area theme
   assert.ok(fs.existsSync(path.join(base, share.pathname)));
 });
 
-test('the meadow exposes both branch links, local illustrations and non-script contact paths', () => {
+test('both invitations, the origin letter and contact paths work as native links', () => {
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
   assert.equal(ids.length, new Set(ids).size);
   for (const branch of ['legacy', 'tech']) {
-    assert.ok(html.includes('class="door-pill ' + branch + '" href="#' + branch + '-h"'));
-    assert.ok(html.includes('class="inside" src="/assets/' + branch + '-room.webp"'));
-    const preview = 'assets/' + branch + '-first.webp';
-    assert.ok(read('assets/meadow.css').includes('url(' + branch + '-first.webp)'));
-    assert.ok(fs.statSync(path.join(base, preview)).size < 16384);
-    assert.ok(html.includes('class="comb" src="/assets/' + branch + '-comb.webp"'));
+    assert.ok(html.includes('class="branch-link ' + branch + '" href="#' + branch + '-h"'));
+    assert.ok(html.includes('src="/assets/' + branch + '-hive-2027.webp"'));
     assert.ok(html.includes('data-hive-interest="' + (branch === 'legacy' ? 'default' : 'tech') + '"'));
   }
   for (const [, img] of html.matchAll(/<img ([^>]+)>/g)) {
@@ -56,8 +52,38 @@ test('the meadow exposes both branch links, local illustrations and non-script c
   assert.match(html, /id="interest-fallback".*mailto:/);
   assert.match(html, /id="hello-fallback".*mailto:/);
   assert.equal((html.match(/<form hidden /g) || []).length, 3);
-  assert.match(read('assets/meadow.js'), /requestJSON\('\/api\/creed'\)/);
-  assert.doesNotMatch(read('assets/meadow.css'), /backdrop-filter\s*:\s*blur/);
+  assert.match(read('assets/invitation.js'), /requestJSON\('\/api\/creed'\)/);
+  assert.doesNotMatch(read('assets/invitation.css'), /backdrop-filter\s*:\s*blur/);
+});
+
+test('the seal opens the story with an accessible close link and a no-script fallback', () => {
+  const css = read('assets/invitation.css');
+  assert.match(html, /<a class="wax" href="#letter" aria-label="/);
+  assert.match(html, /<dialog id="letter" aria-labelledby="letter-title">/);
+  assert.match(html, /<a class="close-letter" href="#top" aria-label="Close letter"/);
+  assert.match(css, /#letter:target:not\(\[data-modal\]\)/);
+  assert.match(css, /prefers-reduced-motion:no-preference/);
+  assert.match(html, /Trap Door Spiders/);
+  assert.match(html, /Bumblebee Ball/);
+  assert.match(html, /Queen(?:&nbsp;| )Bee/);
+});
+
+test('link previews and responsive stationery use the new assets at both sizes', () => {
+  assert.doesNotMatch(html, /meadow|(?:legacy|tech)-(?:room|comb)/i);
+  const share = 'https://the-hive.app/assets/hive-gold-seal.jpg';
+  for (const tag of ['og:image', 'twitter:image']) {
+    assert.ok(html.includes('="' + tag + '" content="' + share + '"'));
+    assert.ok(html.includes('="' + tag + ':alt" content="A cream envelope'));
+  }
+  const photos = Array.from(html.matchAll(/srcset="([^"]+)"/g), match => match[1]);
+  assert.equal(photos.length, 2);
+  assert.equal(photos[0], photos[1]);
+  for (const file of ['hive-letter-small.webp', 'hive-letter.webp']) {
+    const url = '/assets/' + file;
+    assert.ok(photos[0].includes(url));
+    const bytes = fs.statSync(path.join(base, url)).size;
+    assert.ok(bytes > 0 && bytes < (file.includes('small') ? 100 : 350) * 1024);
+  }
 });
 
 function fakeElement() {
