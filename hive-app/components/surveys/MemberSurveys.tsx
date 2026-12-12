@@ -7,7 +7,8 @@ import { CHECK_INS_COMING_SOON_MESSAGE, checkInDisplayName, hasTailoredCheckIns,
 import { useSurveys, isMonthlyCheckInSurvey, type Survey } from '../../lib/hooks/useSurveys';
 import { SurveyModal } from './SurveyModal';
 
-export function MemberSurveys({ compact = true }: { compact?: boolean }) {
+export function MemberSurveys({ from }: { from: 'meetings' | 'surveys' }) {
+  const compact = from === 'meetings';
   const { community, communityId, profile } = useAuth();
   const router = useRouter();
   const { loading, error, refetch, availableSurveys, myResponses, submitResponse: submitSeasonSurvey } = useSurveys(communityId ?? undefined, profile?.id);
@@ -69,7 +70,7 @@ export function MemberSurveys({ compact = true }: { compact?: boolean }) {
                   key={tool.label} accessibilityRole="button"
                   onPress={() => router.push({
                     pathname: tool.href,
-                    params: { from: 'meetings', hive: community?.slug ?? '' },
+                    params: { from, hive: community?.slug ?? '' },
                   } as any)}
                   style={({ pressed }) => ({
                     backgroundColor: 'rgba(255,255,255,0.08)',

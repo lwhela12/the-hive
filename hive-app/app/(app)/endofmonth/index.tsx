@@ -13,6 +13,7 @@ import { EndOfMonthForm } from '../../../components/surveys/EndOfMonthForm';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { openSeasonSections } from '../../../lib/checkIns';
 import { fetchCheckInActionItems } from '../../../lib/checkInActionItems';
+import { checkInReturn } from '../../../lib/checkInPresentation';
 import { hasMeaningfulActionItemText } from '../../../lib/actionItemDisplay';
 import { applyCarryForwardStatuses, type CarryForwardItem } from '../../../lib/carryForward';
 import { restoreEndOfMonthAnswers, saveEndOfMonth, type EndOfMonthAnswers } from '../../../lib/endOfMonth';
@@ -34,7 +35,7 @@ export default function EndOfMonthScreen() {
   useDeepTrail([{ label: 'End of the month' }]);
   const { on, from, review } = useLocalSearchParams<{ on?: string | string[]; from?: string; review?: string }>();
   const askedDate = Array.isArray(on) ? on[0] : on;
-  const returnTo = from === 'meetings' ? '/meetings' : from === 'hive' ? '/hive' : '/hive-wide';
+  const { route: returnTo, label: doneLabel } = checkInReturn(from);
   const { loading: authLoading, profile, communityId, memberships } = useAuth();
   const { submitCheckInOccurrence } = useSurveys(communityId ?? undefined, profile?.id);
   const [now, setNow] = useState(() => new Date());
@@ -191,7 +192,7 @@ export default function EndOfMonthScreen() {
         });
         if (!result.error) void queryClient.invalidateQueries({ queryKey: ['carryForwardContext'] });
         return result;
-      }} onDone={() => router.replace(returnTo as never)} doneLabel={from === 'meetings' ? 'Back to Meetings' : 'Back to Home'} onEmailSettings={() => router.push('/settings' as never)}
+      }} onDone={() => router.replace(returnTo as never)} doneLabel={doneLabel} onEmailSettings={() => router.push('/settings' as never)}
       onEmailMe={profile?.is_owner && !askedDate && !historicalReview ? previewOwnMail : undefined} emailingMe={mailState !== 'idle'} />
       : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
           {failure ? <><Text style={{ fontFamily: 'Lato_400Regular', color: skin.ink, lineHeight: 21 }}>{failure}</Text>

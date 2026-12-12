@@ -13,7 +13,7 @@ import { PracticeCheckInReview } from '../../../components/surveys/PracticeCheck
 import { CheckInNextMeetings } from '../../../components/surveys/CheckInNextMeetings';
 import { CheckInHiveCard } from '../../../components/surveys/CheckInHiveCard';
 import { CheckInAction } from '../../../components/surveys/CheckInAction';
-import { checkInQuestions, groupCheckInHives, upcomingCheckIns, meetingLabel, pacificToday, type MeetingPreview } from '../../../lib/checkInPresentation';
+import { checkInQuestions, checkInReturn, groupCheckInHives, upcomingCheckIns, meetingLabel, pacificToday, type MeetingPreview } from '../../../lib/checkInPresentation';
 import { withOctoberMeetingQuestions } from '../../../lib/octoberOgQuestions';
 import {
   buildMergedPreMeeting,
@@ -69,7 +69,8 @@ export default function BeforeWeMeetScreen() {
   const meetingId = typeof meeting === 'string' ? meeting : null;
   const [linkedMeeting, setLinkedMeeting] = useState<MeetingPreview | null>(null);
   const [linkFailed, setLinkFailed] = useState(false);
-  const returnTo = (meetingId || from === 'meetings') ? '/meetings' : from === 'hive' ? '/hive' : '/hive-wide';
+  const { route: returnTo, label: returnLabel } = checkInReturn(from, meetingId);
+  const nextParams = (from === 'surveys' ? '&from=surveys' : from === 'meetings' ? '&from=meetings' : '') + (practiceMode ? '&practice=1' : '');
   const requestedHiveSlug = typeof hive === 'string' ? hive : null;
   const originHandled = useRef<string | null>(null);
   const handledHiveLinkRef = useRef<string | null>(null);
@@ -77,7 +78,7 @@ export default function BeforeWeMeetScreen() {
   const { loading: authLoading, profile, communityId, memberships, switchCommunity, wholeHive } = useAuth();
   const originMembership = meetingId
     ? memberships.find(item => item.community_id === linkedMeeting?.community_id)
-    : (from === 'meetings' || from === 'hive') && requestedHiveSlug
+    : (from === 'surveys' || from === 'meetings' || from === 'hive') && requestedHiveSlug
     ? memberships.find(item => item.community.slug === requestedHiveSlug)
     : null;
   const skin = usePageSkin();
@@ -276,14 +277,14 @@ export default function BeforeWeMeetScreen() {
       if (built.sections.length === 0) { setState('none'); return; }
       const ordered = groupCheckInHives(memberships, (upcoming ?? []) as MeetingPreview[], today);
       const next = [...ordered.prominent, ...ordered.future].map(item => item.event!) as MeetingPreview[];
-      const { data: receipts, error: receiptError } = await supabase.from('check_in_completions')
-        .select('id, community_id, occurrence, answers').eq('survey_id', found.id).eq('user_id', profile.id);
+      const [{ data: receipts, error: receiptError }, { data: privateRows, error: privateError }] = await Promise.all([
+        supabase.from('check_in_completions')
+          .select('id, community_id, occurrence, answers').eq('survey_id', found.id).eq('user_id', profile.id),
+        (supabase as any).from('nat_check_in_feedback')
+          .select('source_id, answers').eq('source_table', 'check_in_completions').eq('survey_id', found.id).eq('user_id', profile.id),
+      ]);
       if (cancelled) return;
-      if (receiptError) { setState('broken'); return; }
-      const { data: privateRows, error: privateError } = await (supabase as any).from('nat_check_in_feedback')
-        .select('source_id, answers').eq('source_table', 'check_in_completions').eq('survey_id', found.id).eq('user_id', profile.id);
-      if (cancelled) return;
-      if (privateError) { setState('broken'); return; }
+      if (receiptError || privateError) { setState('broken'); return; }
       const privateByReceipt = new Map<string, SurveyAnswers>((privateRows ?? []).map((r: any) => [r.source_id, r.answers]));
       const hydrated: Record<string, SurveyAnswers> = {};
       for (const item of [...ordered.prominent, ...ordered.future, ...ordered.missing]) {
@@ -463,10 +464,10 @@ export default function BeforeWeMeetScreen() {
           meetingId={currentMeetings.find(m => m.community_id === selected)?.id}
           tech={selectedMembership?.community?.slug === 'tech'} onDone={close} /> : <CheckInNextMeetings community={selectedMembership?.community}
           upcoming={upcomingCheckIns(memberships.filter(member => merged?.sections.some(section => section.communityId === member.community_id)), currentMeetings, saved, selected, today)}
-          onContinue={event => router.replace(`/beforewemeet?meeting=${encodeURIComponent(event.id)}${practiceMode ? '&practice=1' : ''}` as never)}
-          onBrowse={() => { setSelected(null); router.replace(`/beforewemeet?browse=all${practiceMode ? '&practice=1' : ''}` as never); }}
+          onContinue={event => router.replace(`/beforewemeet?meeting=${encodeURIComponent(event.id)}${nextParams}` as never)}
+          onBrowse={() => { setSelected(null); router.replace(`/beforewemeet?browse=all${nextParams}` as never); }}
           onDone={close} />}
-        closeLabel={originMembership ? "Back to Meetings" : "Back to check-ins"}
+        closeLabel={originMembership ? returnLabel : "Back to check-ins"}
         hiveSlug={selectedMembership?.community?.slug}
         hiveAccent={hiveAccent(selectedMembership?.community)}
         onClose={originMembership ? done : () => setSelected(null)}
@@ -484,7 +485,7 @@ export default function BeforeWeMeetScreen() {
 
   if (ready && merged) return (
     <View style={{ flex: 1, backgroundColor: skin.page }}>
-      <AppHeader title="Before We Meet" />
+      <AppHeader title="Before We Meet" onBackPress={done} />
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} style={{ backgroundColor: skin.page }}>
         <Text style={{ color: skin.inkSoft, fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21 }}>
           Check in any time. If you haven’t checked in, reminders only go out the day before or day of your meeting.
@@ -500,11 +501,10 @@ export default function BeforeWeMeetScreen() {
   );
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: skin.page, padding: 24 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: skin.page, padding: 24, gap: 16 }}>
       {state === 'broken' ? (
         <Text style={{ fontFamily: 'Lato_700Bold', fontSize: 14, lineHeight: 21, color: '#c0392b', textAlign: 'center' }}>
-          This did not load, so it is not telling you there is nothing here. Have another go in a
-          minute.
+          Your check-in couldn’t load. Please try again in a minute.
         </Text>
       ) : state === 'none' ? (
         <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 14, lineHeight: 21, color: skin.inkSoft, textAlign: 'center' }}>
@@ -518,6 +518,7 @@ export default function BeforeWeMeetScreen() {
           </Text>
         </>
       )}
+      {(state === 'broken' || state === 'none') && <View><CheckInAction title={returnLabel} onPress={done} /></View>}
     </View>
   );
 }

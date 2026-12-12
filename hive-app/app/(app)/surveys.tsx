@@ -11,7 +11,7 @@ export default function Surveys() {
       <AppHeader title="Surveys" />
       <ScrollView style={{ backgroundColor: community?.slug === 'tech' ? '#e7edf3' : '#fbf1db' }} contentContainerStyle={{ padding: 18 }}>
         <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', borderRadius: 20, padding: 20, backgroundColor: '#12192a' }}>
-          <MemberSurveys key={communityId} compact={false} />
+          <MemberSurveys key={communityId} from="surveys" />
         </View>
       </ScrollView>
     </SafeAreaView>

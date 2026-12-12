@@ -4,8 +4,22 @@ const ts = require('typescript');
 const assert = require('node:assert/strict');
 const dateModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/dateUtils.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: dateModule.exports, module: dateModule, Date });
+const arrivalModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/arrivalSurveySelection.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: arrivalModule.exports, module: arrivalModule });
 const moduleObject = { exports: {} };
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/checkInPresentation.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: moduleObject.exports, module: moduleObject, Date, Set, require: id => id === './dateUtils' ? dateModule.exports : require(id) });
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/checkInPresentation.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: moduleObject.exports, module: moduleObject, Date, Set, require: id => id === './dateUtils' ? dateModule.exports : id === './arrivalSurveySelection' ? arrivalModule.exports : require(id) });
+const { checkInReturn } = moduleObject.exports;
+for (const [from, id, route, label] of [
+  ['surveys', null, '/surveys', 'Back to Surveys'],
+  ['surveys', 'second-meeting', '/surveys', 'Back to Surveys'],
+  ['meetings', null, '/meetings', 'Back to Meetings'],
+  [undefined, 'linked-meeting', '/meetings', 'Back to Meetings'],
+  ['hive', null, '/hive', 'Back to Home'],
+  ['https://example.invalid', null, '/hive-wide', 'Back to HIVE-Wide'],
+]) {
+  assert.equal(checkInReturn(from, id).route, route);
+  assert.equal(checkInReturn(from, id).label, label);
+}
 const { pacificToday, meetingPriority, meetingLabel, groupCheckInHives } = moduleObject.exports;
 const event = (community_id, event_date, event_time = '18:00', id = community_id) => ({ id, community_id, event_date, event_time });
 for (const [instant, day] of [
@@ -54,15 +68,22 @@ assert.match(screen, /meetingOccurrence\(event.id\)/);
 assert.match(screen, /draftScope=/);
 assert.match(screen, /if \(plate !== undefined\) own.answers.q_plate = plate/);
 const meetingsScreen = fs.readFileSync('app/(app)/meetings.tsx', 'utf8');
-assert.match(meetingsScreen, /Your check-ins/);
-assert.doesNotMatch(meetingsScreen, /Fill these in before the meeting/);
+const surveysScreen = fs.readFileSync('app/(app)/surveys.tsx', 'utf8');
+const shared = fs.readFileSync('components/surveys/MemberSurveys.tsx', 'utf8');
+assert.match(meetingsScreen, /<MemberSurveys key=\{communityId\} from="meetings"/);
+assert.match(surveysScreen, /<MemberSurveys key=\{communityId\} from="surveys"/);
+assert.match(shared, /Your check-ins/);
+assert.doesNotMatch(meetingsScreen + shared, /Fill these in before the meeting/);
 assert.doesNotMatch(meetingsScreen, /\{\(isAdmin \|\| !tailoredCheckIns\)/, 'regular members see the two check-in pills too');
-assert.match(meetingsScreen, /params: \{ from: 'meetings', hive: community\?\.slug \?\? '' \}/, 'a HIVE pill carries its place into the shared route');
+assert.match(shared, /params: \{ from, hive: community\?\.slug \?\? '' \}/, 'a HIVE pill carries its place into the shared route');
+assert.match(screen, /checkInReturn\(from, meetingId\)/);
+assert.match(screen, /from === 'surveys' \|\| from === 'meetings' \|\| from === 'hive'/);
 const monthScreen = fs.readFileSync('app/(app)/endofmonth/index.tsx', 'utf8');
-assert.ok(monthScreen.indexOf('<AppHeader') < monthScreen.indexOf('<ScrollView'), 'month header sits outside padded page content');
+assert.match(monthScreen, /<AppHeader[^>]*title="End of the month"[\s\S]*<EndOfMonthForm/, 'month header sits outside padded page content');
 assert.doesNotMatch(monthScreen, /<AppHeader[^>]+tone="wide"/, 'month header keeps the current HIVE context');
-assert.match(monthScreen, /originMembership\?\.community_id \?\? survey\.community_id/, 'month sections keep their entry HIVE too');
-assert.match(monthScreen, /if \(!isFocused\) \{ originHandled\.current = null; return; \}/, 'month check-in handles a same-HIVE revisit');
+assert.match(monthScreen, /checkInReturn\(from\)/);
+assert.match(monthScreen, /sections=\{activeMemberships\.map[\s\S]*todos: current.todos\[m.community_id\][\s\S]*section.communityId === m.community_id/, 'each month section keeps its own HIVE tasks and questions');
+assert.match(monthScreen, /loaded\?\.scope === scope \? loaded : null/, 'the same HIVE can be revisited without stale data from another member or month');
 const homeScreen = fs.readFileSync('app/(app)/hive.tsx', 'utf8');
 assert.match(homeScreen, /meetingIsTomorrow/, 'Home is a day-before nudge rather than an always-open door');
 assert.match(homeScreen, /check_in_completions/, 'Home reads the exact occurrence receipt rather than any old answer');
@@ -123,7 +144,7 @@ assert.match(open, /2027-02-01/, 'future cards are visible without waiting or ex
 assert.match(open, /Saved — review/);
 for (const options of [{user:'other'}, {loading:true}, {loaded:null}, {user:'other',selected:'todayEarly'}]) {
   const rendered = renderScreen(options);
-  assert.match(rendered, /Opening Before we meet/);
+  assert.match(rendered, /Opening Before We Meet/);
   assert.ok(!rendered.includes('Saved — review'), 'rapid scope switch never shows stale answers');
   assert.ok(!rendered.includes('SurveyModal'), 'stale modal hidden before next fetch');
 }
@@ -132,15 +153,16 @@ console.log('PASS: Pacific midnight/DST/year/leap boundaries, late clicks, date/
 // Date-only survey dates must not shift backward in Pacific time.
 const modalSource = fs.readFileSync('components/surveys/SurveyModal.tsx', 'utf8');
 const dateFormatter = modalSource.slice(modalSource.indexOf('function formatSurveyDueDate('), modalSource.indexOf('export function SurveyModal('));
-const dateContext = { Date };
+const dateContext = { Date, ...dateModule.exports };
 vm.runInNewContext(ts.transpileModule(dateFormatter, {}).outputText, dateContext);
 const savedTimezone = process.env.TZ;
 process.env.TZ = 'America/Los_Angeles';
-assert.equal(dateContext.formatSurveyDueDate('2026-09-08'), 'Sep 8');
+assert.equal(dateContext.formatSurveyDueDate('2026-09-08'), 'Sept 8');
 assert.equal(dateContext.formatSurveyDueDate('2026-11-01'), 'Nov 1');
 assert.equal(dateContext.formatSurveyDueDate('invalid'), 'invalid');
 process.env.TZ = savedTimezone;
 assert.equal(moduleObject.exports.meetingLabel({event_date:'2026-09-08',event_time:'18:00:00'}, '2026-09-05'), 'Tue, Sept 8 · 6pm PT');
-assert.ok(modalSource.indexOf('{draftLoaded && introduction}') < modalSource.indexOf('You got this done'), 'personal question precedes context');
+assert.match(modalSource, /\{draftLoaded && introduction\}[\s\S]*\{!isOgMeeting && renderCompletedContext\(\)\}/, 'personal question precedes the rendered context');
+assert.match(modalSource, /\{afterQuestion\}\{isOgMeeting && renderCarryForwardContext/, 'Legacy asks the plate question before tasks');
 assert.match(screen, /linkedMeeting\?\.community_id === item.member.community_id \? linkedMeeting : item.event/, 'saved answers follow the exact linked meeting');
 console.log('PASS: meeting time, date-only display across DST, personal question placement and linked receipt scope.');

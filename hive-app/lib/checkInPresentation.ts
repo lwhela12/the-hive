@@ -2,6 +2,15 @@ import { TECH_MEET_ATTENDANCE, TECH_ABSENT_ATTENDANCE } from './arrivalSurveySel
 import type { SurveyQuestion } from '../types';
 import { formatDateShort, formatTimeRange } from './dateUtils';
 
+// Only named member screens can be a return destination. A meeting link with
+// no explicit starting screen still goes back to Meetings.
+export function checkInReturn(from?: string, meetingId?: string | null) {
+  if (from === 'surveys') return { route: '/surveys', label: 'Back to Surveys' } as const;
+  if (from === 'meetings' || meetingId) return { route: '/meetings', label: 'Back to Meetings' } as const;
+  if (from === 'hive') return { route: '/hive', label: 'Back to Home' } as const;
+  return { route: '/hive-wide', label: 'Back to HIVE-Wide' } as const;
+}
+
 export const PLATE_QUESTION: SurveyQuestion = {
   id: 'q_plate', text: 'How much is on your plate right now?', type: 'choice', required: false,
   options: ['🍽️ Plenty of room — hand me something', "🥄 A bit on there, and I've got room for this", "🍲 Pretty full — I'll take one small thing", '🫙 Full to the brim — I want to listen this time'],

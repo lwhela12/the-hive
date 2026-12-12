@@ -1403,7 +1403,7 @@ export default function MeetingsScreen() {
               Nat 2026-08-24) and the /arrival-board route still exists for
               direct links via the long-press sheet. */}
 
-          <MemberSurveys key={communityId} />
+          <MemberSurveys key={communityId} from="meetings" />
         </View>
 
         {/* Upcoming Meetings */}
