@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { dashboardCss } from './studioDashboardStyle';
 
 export type StudioLane = {
@@ -16,7 +16,8 @@ export type StudioLane = {
 
 // Web-only content for the Studio rail. Lanes use the same view models and
 // action callbacks as the native home, including survey receipts and scope.
-export function StudioDashboard({ lanes, tech, people }: {
+export function StudioDashboard({ lanes, activity, tech, people }: {
+  activity: StudioLane;
   lanes: StudioLane[];
   tech: boolean;
   people: ReactNode;
@@ -24,6 +25,23 @@ export function StudioDashboard({ lanes, tech, people }: {
   const rail = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const selected = useRef(0);
+  const [open, setOpen] = useState(false);
+  const details = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const activityBar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      // WebKit can leave focus on the body after clicking a button.
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (document.activeElement !== document.body && !activityBar.current?.contains(document.activeElement)) return;
+      event.preventDefault();
+      setOpen(false);
+      toggle.current?.focus();
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [open]);
   return (
     <div className="hs-board" data-tech={tech}>
       <style>{dashboardCss}</style>
@@ -58,17 +76,36 @@ export function StudioDashboard({ lanes, tech, people }: {
               <span className="hs-count">{lane.loading ? '…' : lane.retry && !lane.count ? '–' : lane.count}</span>
             </header>
             <div className="hs-tools">{lane.actions}</div>
-            <div className="hs-cards" tabIndex={0} role="region" aria-label={lane.title + ' cards'}>
-              {lane.retry && <button type="button" className="hs-retry" onClick={lane.retry}>
-                Couldn’t refresh {lane.short.toLowerCase()}. Try again
-              </button>}
-              {lane.cards}
-              {!lane.count && !lane.retry && <p className="hs-empty" role="status">{lane.loading ? 'Loading…' : lane.empty}</p>}
-            </div>
+            <LaneCards lane={lane} />
             {lane.add && <button className="hs-add" onClick={lane.add.open}><span aria-hidden="true">+</span>{lane.add.label}</button>}
           </section>
         ))}
       </div>
+      <div className="hs-activity" ref={activityBar}>
+        <button ref={toggle} type="button" className="hs-toggle" aria-expanded={open}
+          aria-controls={details} onClick={() => setOpen(value => !value)}>
+          <span>{activity.title} ({activity.loading ? '…' : activity.count})</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+            <path d="M4 13L10 7L16 13" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </button>
+        <div id={details} hidden={!open}>
+          <div className="hs-tools">{activity.actions}</div>
+          <LaneCards lane={activity} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LaneCards({ lane }: { lane: StudioLane }) {
+  return (
+    <div className="hs-cards" tabIndex={0} role="region" aria-label={lane.title + ' cards'}>
+      {lane.retry && <button type="button" className="hs-retry" onClick={lane.retry}>
+        Couldn’t refresh {lane.short.toLowerCase()}. Try again
+      </button>}
+      {lane.cards}
+      {!lane.count && !lane.retry && <p className="hs-empty" role="status">{lane.loading ? 'Loading…' : lane.empty}</p>}
     </div>
   );
 }

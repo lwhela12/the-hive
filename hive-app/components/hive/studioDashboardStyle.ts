@@ -75,6 +75,13 @@ export const dashboardCss = `
 .hs-cards summary { cursor:pointer; padding:6px 0 }
 .hs-cards details button { display:block; padding:6px; white-space:normal }
 .hs-cards details p { padding:6px 0 }
+.hs-activity { flex:none; background:#151d34; border-top:1px solid var(--edge); padding:0 12px; margin-top:10px; border-radius:9px }
+.hs-activity .hs-toggle { display:flex; justify-content:space-between; align-items:center; width:100%; min-height:44px; font:14px Lato_700Bold,system-ui,sans-serif; color:#ffedc4 }
+.hs-activity .hs-toggle[aria-expanded=true] svg { transform:rotate(180deg) }
+.hs-activity .hs-tools { margin-bottom:8px }
+.hs-activity .hs-tools button { display:flex; align-items:center; justify-content:center; min-height:44px; min-width:44px }
+.hs-activity .hs-cards { max-height:min(32dvh,285px); padding-bottom:4px }
+.hs-activity .hs-card { padding:10px 12px; margin-bottom:7px }
 @media(max-width:1160px) {
   .hs-board { padding:12px; --gap:10px }
   .hs-overflow { display:flex; margin-bottom:4px }
@@ -100,5 +107,7 @@ export const dashboardCss = `
 @media(max-height:490px) {
   .hs-board { overflow:auto; padding-top:6px }
   .hs-lanes { flex:none; height:max(300px,95%) }
+  .hs-activity { position:sticky; bottom:0; z-index:1; box-shadow:0 -5px 12px #0b102090 }
+  .hs-activity .hs-cards { max-height:38dvh }
 }
 `;

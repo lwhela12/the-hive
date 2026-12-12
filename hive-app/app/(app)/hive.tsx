@@ -3419,7 +3419,8 @@ function HiveHome() {
     };
     return <StudioDashboard key={communityId}
       tech={community?.slug === 'tech'}
-      lanes={sectionOrder.flatMap(key => key === 'shortcuts' ? [] : [lanes[key]])}
+      activity={lanes.activity}
+      lanes={sectionOrder.flatMap(key => key === 'shortcuts' || key === 'activity' ? [] : [lanes[key]])}
       people={branchMembers.isError ? <button className="hs-retry" onClick={() => void branchMembers.refetch()}>
         Couldn’t load branch members. Try again
       </button> : !branchMembers.isLoading && <StudioPeople members={carouselMembers} userId={currentUserId} branch={communityId}
