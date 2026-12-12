@@ -39,5 +39,34 @@
     };
   }
 
-  return { labelFor: labelFor, initialHives: initialHives, buttonFor: buttonFor, confirmationFor: confirmationFor };
+  function newOperationId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return Array.from(bytes, (value, index) =>
+      ([4, 6, 8, 10].includes(index) ? '-' : '') + value.toString(16).padStart(2, '0')
+    ).join('');
+  }
+
+  // Bound both the connection and reading the response. Callers retain their
+  // request ID while a retry has exactly the same destination and data.
+  async function requestJSON(path, data) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), data ? 25000 : 8000);
+    try {
+      const response = await fetch(path, {
+        signal: controller.signal,
+        method: data ? 'POST' : 'GET',
+        headers: data ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' },
+        body: data ? JSON.stringify(data) : undefined
+      });
+      const body = await response.json();
+      return { ok: response.ok, status: response.status, body };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { labelFor, initialHives, buttonFor, confirmationFor, newOperationId, requestJSON };
 });

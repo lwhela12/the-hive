@@ -6,44 +6,65 @@
 <title>Page Not Found — HIVE</title>
 <meta name="description" content="This page could not be found on the-hive.app.">
 <meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#223042">
+<link rel="preconnect" href="https://savedyouaseatstudios.com">
+<link rel="dns-prefetch" href="https://savedyouaseatstudios.com">
 <link rel="icon" href="/favicon.png" type="image/png">
-<style>
-:root{--bg:#faf3e3;--card:#fffdf5;--ink:#2a221c;--muted:#685e52;--gold:#c99e49;--deepgold:#7b5418;--slate:#223042;--border:rgba(201,158,73,.30)}
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;line-height:1.65}
-main{flex:1;display:grid;place-items:center;padding:48px 24px;text-align:center}
-.card{max-width:520px;padding:36px 28px;border:1px solid var(--border);border-radius:18px;background:var(--card)}
-.eyebrow{margin:0 0 10px;font-family:system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
-h1{margin:0 0 14px;font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.15}
-p{margin:0 0 26px;font-family:system-ui,sans-serif;color:var(--muted);font-size:15px}
-.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:10px 24px;border-radius:999px;background:var(--gold);color:#fffdf5;font-family:system-ui,sans-serif;font-weight:700;font-size:14px;text-decoration:none}
-.btn.alt{background:transparent;color:var(--deepgold);border:1px solid var(--gold)}
-footer{padding:18px 20px 24px;background:var(--slate);border-top:3px solid var(--gold);text-align:center;font-family:system-ui,sans-serif;font-size:12px;color:#c3ceda}
-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 16px}
-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;color:#e7c878;text-decoration:none}
-nav a:hover{text-decoration:underline}
-</style>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="stylesheet" href="/assets/meadow.css">
+<script src="/assets/member-entry.js" defer></script>
 </head>
-<body>
-<main>
-  <div class="card">
-    <p class="eyebrow">404 · H.I.V.E.</p>
-    <h1>That page isn&rsquo;t in the hive</h1>
-    <p>The link you followed may have moved or no longer exists. Head back to the front door or sign in to the member app.</p>
-    <div class="actions">
-      <a class="btn" href="/">Return to HIVE</a>
-      <a class="btn alt" href="https://savedyouaseatstudios.com/hive">Member sign in</a>
-    </div>
+<body class="simple">
+<a class="skip" href="#content">Skip to content</a>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="HIVE home">
+      <img src="/assets/bee-sm.webp" width="48" height="36" alt="">
+      <b>HIVE</b>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#hives">Find your HIVE</a>
+      <a href="/#help">HIVE Help</a>
+      <a href="/#ethos">Our ethos</a>
+      <a href="/#hello">Say hello</a>
+    </nav>
+    <a class="login" href="https://savedyouaseatstudios.com/hive">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></svg>
+      <span>Member sign in</span>
+    </a>
+    <details class="mobile-nav">
+      <summary aria-label="Menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+      </summary>
+      <nav aria-label="Menu">
+        <a href="/#hives">Compare the two HIVEs</a>
+        <a href="/#legacy-h">Legacy HIVE</a>
+        <a href="/#tech-h">Tech HIVE</a>
+        <a href="/#help">HIVE Help</a>
+        <a href="/#ethos">Our ethos</a>
+        <a href="/#hello">Say hello</a>
+      </nav>
+    </details>
   </div>
+</header>
+<main class="wrap" id="content">
+  <p class="eyebrow">HIVE · 404</p>
+  <h1>We couldn’t find that page.</h1>
+  <p>The link may have changed. You can still explore Legacy HIVE and Tech HIVE or <a href="/#hello">ask us for help</a>.</p>
+  <a class="btn" href="/">Return to HIVE</a>
 </main>
 <footer>
-  <nav aria-label="Footer links">
-    <a href="/">Home</a>
-    <a href="/privacy.html">Privacy</a>
-    <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>
-  </nav>
-  <div>Las Vegas, Nevada &middot; &copy; 2026 Saved You a Seat Studios</div>
+  <div class="wrap">
+    <nav aria-label="Footer links">
+      <a href="/">Home</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/#feedback">Site feedback</a>
+      <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>
+    </nav>
+    <small>Las Vegas, Nevada · © 2026 Saved You a Seat Studios</small>
+  </div>
 </footer>
 </body>
 </html>

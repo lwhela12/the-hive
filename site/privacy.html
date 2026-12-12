@@ -6,48 +6,70 @@
 <title>Privacy Policy — HIVE</title>
 <meta name="description" content="How HIVE handles interest inquiries, contact messages, and member access.">
 <link rel="canonical" href="https://the-hive.app/privacy.html">
+<meta name="theme-color" content="#223042">
+<link rel="preconnect" href="https://savedyouaseatstudios.com">
+<link rel="dns-prefetch" href="https://savedyouaseatstudios.com">
 <link rel="icon" href="/favicon.png" type="image/png">
-<style>
-:root{--bg:#faf3e3;--ink:#2a221c;--muted:#685e52;--gold:#c99e49;--deepgold:#7b5418;--slate:#223042;--border:rgba(201,158,73,.30)}
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;line-height:1.7}
-header{padding:calc(12px + env(safe-area-inset-top)) 24px 12px;border-bottom:1px solid var(--border);background:#fffdf5}
-.bar{max-width:800px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.bar a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;font-weight:700}
-main{flex:1;padding:42px 24px 64px;max-width:800px;margin:0 auto;width:100%}
-h1,h2{font-family:Georgia,serif}
-p{color:var(--muted)}
-a{color:var(--deepgold)}
-footer{padding:18px 20px 24px;background:var(--slate);border-top:3px solid var(--gold);text-align:center;font-size:12px;color:#c3ceda}
-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 16px}
-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;color:#e7c878;text-decoration:none}
-</style>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="stylesheet" href="/assets/meadow.css">
+<script src="/assets/member-entry.js" defer></script>
 </head>
-<body>
-<header>
-  <div class="bar">
-    <a href="/">HIVE</a>
-    <a href="https://savedyouaseatstudios.com/hive">Member sign in</a>
+<body class="simple">
+<a class="skip" href="#content">Skip to content</a>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="HIVE home">
+      <img src="/assets/bee-sm.webp" width="48" height="36" alt="">
+      <b>HIVE</b>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#hives">Find your HIVE</a>
+      <a href="/#help">HIVE Help</a>
+      <a href="/#ethos">Our ethos</a>
+      <a href="/#hello">Say hello</a>
+    </nav>
+    <a class="login" href="https://savedyouaseatstudios.com/hive">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></svg>
+      <span>Member sign in</span>
+    </a>
+    <details class="mobile-nav">
+      <summary aria-label="Menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+      </summary>
+      <nav aria-label="Menu">
+        <a href="/#hives">Compare the two HIVEs</a>
+        <a href="/#legacy-h">Legacy HIVE</a>
+        <a href="/#tech-h">Tech HIVE</a>
+        <a href="/#help">HIVE Help</a>
+        <a href="/#ethos">Our ethos</a>
+        <a href="/#hello">Say hello</a>
+      </nav>
+    </details>
   </div>
 </header>
-<main>
+<main class="wrap" id="content">
   <h1>Privacy Policy</h1>
-  <p>Plain-language notice of how information shared on the-hive.app is handled.</p>
+  <p>How HIVE handles information you share on the-hive.app.</p>
   <h2>Interest &amp; &ldquo;Say hello&rdquo; forms</h2>
   <p>When you submit your email or message through a HIVE interest form or the &ldquo;Say hello&rdquo; form, your submission is sent to HIVE organizers and Saved You a Seat Studios solely to follow up on your inquiry. We never sell or rent your contact details.</p>
   <h2>Member app</h2>
-  <p>Invited members sign in through <a href="https://savedyouaseatstudios.com/hive">HIVE at Saved You a Seat Studios</a>. Member discussions and directory details are kept inside the authenticated app, not on this public page.</p>
+  <p>Invited members sign in through <a href="https://savedyouaseatstudios.com/hive">HIVE at Saved You a Seat Studios</a>. Access to discussions and member details requires sign-in and membership.</p>
   <h2>Cookies &amp; analytics</h2>
   <p>This public website does not run third-party advertising trackers or marketing cookies.</p>
   <h2>Questions or deletion requests</h2>
   <p>To ask about or request deletion of any note you sent, email <a href="mailto:savedyouaseatstudios@gmail.com">savedyouaseatstudios@gmail.com</a>.</p>
 </main>
 <footer>
-  <nav aria-label="Footer links">
-    <a href="/">Home</a>
-    <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>
-  </nav>
-  <div>Las Vegas, Nevada &middot; &copy; 2026 Saved You a Seat Studios</div>
+  <div class="wrap">
+    <nav aria-label="Footer links">
+      <a href="/">Home</a>
+      <a href="/#feedback">Site feedback</a>
+      <a href="https://savedyouaseatstudios.com">Saved You a Seat Studios</a>
+    </nav>
+    <small>Las Vegas, Nevada · © 2026 Saved You a Seat Studios</small>
+  </div>
 </footer>
 </body>
 </html>
