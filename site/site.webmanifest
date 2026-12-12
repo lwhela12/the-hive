@@ -1,12 +1,12 @@
 {
   "name": "HIVE",
   "short_name": "HIVE",
-  "description": "A small community that grants each other's wishes.",
+  "description": "Legacy HIVE and Tech HIVE at Saved You a Seat Studios.",
   "start_url": "/",
   "scope": "/",
   "display": "browser",
-  "background_color": "#fffdf5",
-  "theme_color": "#fffdf5",
+  "background_color": "#223042",
+  "theme_color": "#223042",
   "icons": [
     {
       "src": "/apple-touch-icon.png",

@@ -7,6 +7,7 @@
     var button = form.querySelector('button[type="submit"]');
     var status = form.querySelector('[role="status"]');
     var hive = form.getAttribute('data-hive-interest');
+    var operationId, lastEmail;
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       if (button.disabled) return;
@@ -18,12 +19,16 @@
         return;
       }
       input.removeAttribute('aria-invalid');
+      if (email.toLowerCase() !== lastEmail) {
+        lastEmail = email.toLowerCase();
+        operationId = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : undefined;
+      }
       button.disabled = true;
       status.textContent = 'Sending your interest…';
       fetch('/api/interested', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hive: hive, email: email })
+        body: JSON.stringify({ hive: hive, email: email, operationId: operationId })
       })
         .then(function (response) { return response.json(); })
         .then(function (result) {

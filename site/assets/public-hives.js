@@ -21,8 +21,8 @@
   }
 
   function confirmationFor(slug) {
-    if (slug === 'default') return "Thank you for your interest in Legacy HIVE. We're considering members for our 2027 vintage and will be in touch in December.";
-    if (slug === 'tech') return "Thank you for your interest in Tech HIVE. Nat will let you know if and when you're approved.";
+    if (slug === 'default') return "Thanks! We received your interest in Legacy HIVE for 2027.";
+    if (slug === 'tech') return "Thanks! We received your interest in Tech HIVE.";
     return "Thank you for your interest. Nat will be in touch.";
   }
 

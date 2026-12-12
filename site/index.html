@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HIVE — Legacy HIVE &amp; Tech HIVE</title>
+<title>HIVE 2027 — Legacy HIVE &amp; Tech HIVE</title>
 <meta name="description" content="A collective sharing skills, time, connections and resources to help each other and our community. Meet Legacy HIVE and Tech HIVE.">
-<meta name="theme-color" content="#fffdf5">
+<meta name="theme-color" content="#223042">
 <link rel="canonical" href="https://the-hive.app/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"HIVE","url":"https://the-hive.app/"}</script>
-<link rel="dns-prefetch" href="https://app.the-hive.app">
-<link rel="preconnect" href="https://app.the-hive.app">
+<link rel="dns-prefetch" href="https://savedyouaseatstudios.com">
+<link rel="preconnect" href="https://savedyouaseatstudios.com">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -53,7 +53,7 @@
 }
 
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;background:var(--paper)}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;background:var(--navy)}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *{animation-duration:.001ms!important;transition-duration:.001ms!important}
@@ -65,6 +65,7 @@ body{
   font-family:var(--sans);
   line-height:1.68;
   overflow-x:hidden;
+  isolation:isolate;
   -webkit-font-smoothing:antialiased;
 }
 img{max-width:100%;display:block}
@@ -112,20 +113,20 @@ a{color:inherit}
   position:sticky;top:0;z-index:80;
   display:flex;align-items:center;gap:14px;
   padding:calc(10px + env(safe-area-inset-top)) clamp(16px,3.2vw,34px) 10px;
-  background:var(--paper);
+  background:var(--navy);
   border-bottom:1px solid rgba(201,158,73,.28);
 }
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none;min-height:44px}
-.brand .bs{width:34px;height:26px;flex:none;background:url(assets/bee-sm.webp) center/contain no-repeat}
-.brand b{font-family:var(--serif);font-weight:700;font-size:1.02rem;letter-spacing:.08em;color:var(--charcoal)}
+.brand .bs{width:34px;flex:none;background:var(--paper) url(assets/bee-sm.webp) center/84% auto no-repeat;border-radius:50%;height:34px}
+.brand b{font-family:var(--serif);font-weight:700;font-size:1.02rem;letter-spacing:.08em;color:var(--paper)}
 .nav{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
 .nav a{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:44px;padding:8px 15px;border-radius:999px;
-  text-decoration:none;font-size:.88rem;font-weight:700;color:var(--label);
+  text-decoration:none;font-size:.88rem;font-weight:700;color:var(--paper);
   transition:color .16s,background .16s;
 }
-.nav a:hover{color:var(--charcoal);background:rgba(189,147,72,.14)}
+.nav a:hover{color:var(--paper);background:rgba(189,147,72,.14)}
 .login{
   flex:none;display:inline-flex;align-items:center;justify-content:center;
   min-height:44px;padding:9px 20px;border-radius:999px;
@@ -181,30 +182,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
 /* ---------- hero ---------- */
 .hero{
   text-align:center;
-  padding:52px 0 58px;
-}
-.seal-stage{
-  position:relative;
-  width:min(216px,46vw);
-  aspect-ratio:1;
-  margin:0 auto 22px;
-  display:grid;
-  place-items:center;
-}
-.seal-stage::before{
-  content:"";position:absolute;inset:-32px;border-radius:50%;
-  background:radial-gradient(circle, rgba(255,253,245,.92) 34%, rgba(222,193,129,.16) 60%, rgba(222,193,129,0) 76%);
-  z-index:-1;
-}
-.seal{
-  width:100%;height:100%;
-  background:url(assets/seal.webp) center/contain no-repeat;
-  filter:drop-shadow(0 12px 26px rgba(138,106,47,.18));
-}
-.acro{
-  font-family:var(--serif);font-weight:700;
-  font-size:clamp(2.2rem,5.2vw,3.35rem);
-  line-height:1;letter-spacing:.06em;margin:0 0 10px;color:var(--charcoal);
+  padding-block:52px 58px;
 }
 .hero .eyebrow{margin-bottom:18px;letter-spacing:.24em}
 .hero h1{
@@ -216,34 +194,29 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:700;color:var(--charcoal);margi
   max-width:54ch;margin:0 auto 28px;
   font-size:clamp(1rem,1.9vw,1.12rem);line-height:1.68;color:var(--body);text-wrap:pretty;
 }
-.hero-doors{
-  display:flex;flex-wrap:wrap;justify-content:center;gap:12px;
-}
+.hero-doors{display:flex;justify-content:center;gap:clamp(8px,4vw,52px)}
 .door-pill{
-  display:inline-flex;align-items:center;gap:9px;
-  min-height:46px;padding:10px 20px;border-radius:999px;
-  text-decoration:none;font-size:.92rem;font-weight:700;
-  transition:transform .16s,box-shadow .16s,background .16s;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  width:min(42vw,230px);text-decoration:none;color:var(--deepgold);
+  font:700 clamp(1rem,2vw,1.32rem)/1.35 var(--serif);
 }
-.door-pill .dot{width:9px;height:9px;border-radius:50%;flex:none}
-.door-pill.legacy{
-  background:linear-gradient(135deg, #fbf0d9, #f5e2bc);
-  border:1px solid rgba(189,147,72,.52);
-  color:#3c2d12;
-  box-shadow:0 6px 18px rgba(138,106,47,.10);
+.door-pill.tech{color:var(--navy)}
+.door-pill img{width:min(38vw,190px);height:auto;filter:drop-shadow(0 8px 11px #3422052e);transition:transform .2s}
+.door-pill:hover img,.door-pill:focus-visible img{transform:translateY(-4px)}
+.door-pill small{font:700 .9rem/1.4 var(--sans);color:var(--body)}
+#hives{background:var(--navy)}
+#hives .sec-head h2,#hives .interest-note{color:var(--paper)}
+#hives .eyebrow{color:var(--goldlight)}
+#ethos{background:var(--mistdeep)}
+#hello{background:var(--parchment)}
+@media(max-height:500px) and (min-width:650px){
+ .hero.wrap{padding:20px 24px;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:14px}
+ .hero .hero-doors{grid-column:2;grid-row:1/4;gap:8px}
+ .hero .door-pill img{width:110px}
+ .hero h1{font-size:1.65rem}
+ .hero .hero-lead{font-size:.94rem;margin-bottom:0}
 }
-.door-pill.legacy .dot{background:var(--gold)}
-.door-pill.legacy:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(138,106,47,.18)}
-.door-pill.tech{
-  background:linear-gradient(135deg, #edf1f5, #dfe7ef);
-  border:1px solid rgba(88,108,130,.42);
-  color:var(--navy);
-  box-shadow:0 6px 18px rgba(34,48,66,.08);
-}
-.door-pill.tech .dot{background:var(--navy)}
-.door-pill.tech:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(34,48,66,.16)}
-.door-pill.tech:focus-visible{outline-color:var(--signal)}
-
+@media(max-width:360px){.hero .door-pill{font-size:.9rem}.topbar{gap:6px;padding-inline:10px}.brand{gap:4px}.topbar .login{padding-inline:9px}}
 /* ---------- two branches ---------- */
 .hive-options{
   display:grid;
@@ -650,8 +623,7 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 @media (max-width:640px){
   .wrap{padding-left:18px;padding-right:18px}
   .band{padding:44px 0}
-  .hero{padding:36px 0 42px}
-  .seal-stage{width:min(164px,42vw);margin-bottom:16px}
+  .hero{padding-block:36px 42px}
   .hero .eyebrow{font-size:.64rem;letter-spacing:.14em}
   .branch-banner{padding:18px 18px;gap:14px}
   .branch-seal{width:64px;height:64px}
@@ -675,13 +647,13 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 
 <header class="topbar">
   <button class="menubtn" id="menubtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
-  <a class="brand" href="#top"><span class="bs" role="img" aria-label="HIVE bee"></span><b>HIVE</b></a>
+  <a class="brand" href="#top"><span class="bs" aria-hidden="true"></span><b>HIVE</b></a>
   <nav class="nav" aria-label="Main">
     <a href="#hives">Find your HIVE</a>
     <a href="#ethos">The Ethos</a>
     <a href="#hello">Say hello</a>
   </nav>
-  <a class="login" href="https://app.the-hive.app/login">Member sign in</a>
+  <a class="login" href="https://savedyouaseatstudios.com/hive">Member sign in</a>
 </header>
 
 <div class="drawer" id="drawer" aria-hidden="true">
@@ -690,21 +662,22 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
     <a href="#hives">Find your HIVE</a>
     <a href="#ethos">The Ethos</a>
     <a href="#hello">Say hello</a>
-    <a href="https://app.the-hive.app/login">Member sign in</a>
   </nav>
 </div>
 
 <header class="hero wrap" id="top">
-  <div class="seal-stage">
-    <div class="seal" role="img" aria-label="HIVE — human, insight, vision, execution"></div>
-  </div>
-  <p class="acro">H.I.V.E.</p>
-  <p class="eyebrow">Human &middot; Insight &middot; Vision &middot; Execution</p>
+  <p class="eyebrow">HIVE &nbsp; / &nbsp; 2027</p>
   <h1>Architects of <em>Collective Abundance</em></h1>
-  <p class="hero-lead">A collective sharing skills, time, connections and resources to help each other and our community.</p>
+  <p class="hero-lead">Bring a goal, a skill or a half-built idea. Find people who will make time for it, and make time for theirs.</p>
   <div class="hero-doors">
-    <a class="door-pill legacy" href="#legacy-h"><span class="dot" aria-hidden="true"></span>Legacy HIVE</a>
-    <a class="door-pill tech" href="#tech-h"><span class="dot" aria-hidden="true"></span>Tech HIVE</a>
+    <a class="door-pill legacy" href="#legacy-h">
+      <img src="assets/legacy-hive-2027.png" alt="" width="190" height="190" fetchpriority="high">
+      <span>Legacy HIVE ↓</span><small>Goals &amp; community service</small>
+    </a>
+    <a class="door-pill tech" href="#tech-h">
+      <img src="assets/tech-hive-2027.png" alt="" width="190" height="190" fetchpriority="high">
+      <span>Tech HIVE ↓</span><small>Build, test &amp; learn together</small>
+    </a>
   </div>
 </header>
 
@@ -713,8 +686,7 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 <section class="band band-ivory" id="hives" aria-labelledby="hives-h">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">2027 Vintage</p>
-      <h2 id="hives-h">Two branches. Find your people.</h2>
+      <h2 id="hives-h">Which HIVE fits your year?</h2>
     </div>
 
     <div class="hive-options">
@@ -731,12 +703,12 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
           </div>
         </div>
         <div class="branch-body">
-          <p class="branch-lead">Our original HIVE is becoming Legacy HIVE: deeper connections, personal goals and helping each other get unstuck.</p>
+          <p class="branch-lead">Spend a year with the same small group, taking turns helping each other reach a personal goal.</p>
           <ul class="branch-list">
-            <li>Legacy HIVE is capped at 10 members: Nat, Lucas and up to eight others, with the same members throughout our 2027 vintage.</li>
-            <li>January sets our goals and structure. From February through November, our Queen Bee focus centres on one member each month.</li>
-            <li>About four hours a month: two for our meeting and two for helping each other or our community.</li>
-            <li><strong>HIVE Help</strong> continues beyond our circle: giving our time, skills and resources to support local causes, care for our neighborhoods and lend a hand where it can make a difference.</li>
+            <li>Nat and Lucas welcome up to eight others. Interest closes December 31, 2026, Pacific time.</li>
+            <li>In January we set our goals. From February through November, one member takes the Queen Bee seat each month.</li>
+            <li>We spend two hours meeting and two hours helping each other or our community each month.</li>
+            <li>Through <strong>HIVE Help</strong>, we volunteer our time and skills for local causes.</li>
           </ul>
           <form class="branch-interest" data-hive-interest="default" method="post" novalidate>
             <label for="default-email">Interested in Legacy HIVE?</label>
@@ -756,18 +728,18 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
           <div class="branch-titles">
             <h3 id="tech-h">Tech HIVE</h3>
             <div class="branch-pills">
-              <span class="branch-pill">Open Builders</span>
-              <span class="branch-pill">Rolling</span>
+              <span class="branch-pill">All skill levels</span>
+              <span class="branch-pill">Year-round</span>
               <span class="branch-pill">App + Meetups</span>
             </div>
           </div>
         </div>
         <div class="branch-body">
-          <p class="branch-lead">Build, learn and test what we&rsquo;re making together.</p>
+          <p class="branch-lead">Bring something you&rsquo;re building or a question you&rsquo;re stuck on.</p>
           <ul class="branch-list">
-            <li>A community for curious people who build, experiment and learn with technology.</li>
-            <li>Share projects, explore how we use tech and help each other test ideas, with conversations continuing in the app between meetings.</li>
-            <li>Bring what you know, ask what you need and help someone else take their next step.</li>
+            <li>Show the group a prototype, try a new tool or ask someone to walk you through a tricky step.</li>
+            <li>Between meetups, use the boards to share progress and find people to test your work.</li>
+            <li>You can express interest any time during the year.</li>
           </ul>
           <form class="branch-interest" data-hive-interest="tech" method="post" novalidate>
             <label for="tech-email">Interested in Tech HIVE?</label>
@@ -782,7 +754,7 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
       </article>
     </div>
 
-    <p class="interest-note">These are expressions of interest, not automatic membership or an event RSVP.</p>
+    <p class="interest-note">You can express interest in either branch or both. Membership is by invitation.</p>
 
     <aside class="libations" aria-labelledby="libations-h">
       <div class="libations-mark" aria-hidden="true">
@@ -829,9 +801,8 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 <section class="band band-cream" id="ethos" aria-labelledby="ethos-h">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Different HIVEs. One promise.</p>
       <h2 id="ethos-h">The HIVE Ethos</h2>
-      <p class="lead">Legacy and Tech make different kinds of progress. Our Ethos is the shared promise about how we treat each other and work together.</p>
+      <p class="lead">How we show up for one another in both branches.</p>
     </div>
 
     <div class="ethos-card">
@@ -899,7 +870,7 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
 <button class="totop" id="totop" type="button" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></button>
 
 <script src="assets/public-hives.js"></script>
-<script src="assets/interest-forms.js?v=body-post" defer></script>
+<script src="assets/interest-forms.js?v=2027-branches" defer></script>
 <script>
 (function () {
   var form = document.getElementById('hello-form');
@@ -1166,17 +1137,24 @@ footer p.copy{margin:0;font-size:.82rem;color:#c3ceda}
     pol.globalAlpha = 1;
   }
 
+  var heroVisible = true;
   function tick() {
-    if (document.hidden || reduce) { rafId = 0; return; }
+    if (!heroVisible || document.hidden || reduce) { rafId = 0; return; }
     drawFrame();
     rafId = requestAnimationFrame(tick);
   }
 
   function startAir() {
     if (reduce) { drawFrame(); return; }
-    if (!rafId && !document.hidden) rafId = requestAnimationFrame(tick);
+    if (!rafId && heroVisible && !document.hidden) rafId = requestAnimationFrame(tick);
   }
 
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      heroVisible = entries[0].isIntersecting;
+      if (heroVisible) startAir();
+    }).observe(document.getElementById('top'));
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }

@@ -1,7 +1,6 @@
 # the-hive.app — the public site
 
-Plain HTML/CSS, no build step. The members' app is separate, in `hive-app/`,
-and lives at app.the-hive.app.
+Plain HTML/CSS, no build step. Member sign-in opens https://savedyouaseatstudios.com/hive. The web export lives in `hive-app/`.
 
 - `index.html` — the whole page; CSS inline at the top, JS at the bottom
 - `assets/` — the seal, and Libre Baskerville + Lato subset to the characters used

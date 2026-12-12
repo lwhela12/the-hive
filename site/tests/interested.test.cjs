@@ -23,8 +23,9 @@ const cases = [
 
 function loadHandler(hive) {
   const calls = [];
-  const handler = new vm.Script(source.replace('export default async function handler', 'async function handler') + '\nhandler;')
+  const handler = new vm.Script(source.replace("import { metric } from '@vercel/functions';", '').replace('export default async function handler', 'async function handler') + '\nhandler;')
     .runInNewContext({
+      AbortSignal, metric: () => {},
       process: { env: { SUPABASE_URL: 'https://offline.invalid', SUPABASE_ANON_KEY: 'offline-fixture' } },
       fetch: async (url, options) => {
         calls.push({ url, options });
@@ -39,7 +40,7 @@ function loadHandler(hive) {
   return { handler, calls };
 }
 
-async function request(handler, method, query) {
+async function request(handler, method, query, body) {
   const response = {
     headers: {},
     setHeader(name, value) { this.headers[name] = value; },
@@ -47,7 +48,7 @@ async function request(handler, method, query) {
     send(body) { this.body = body; return this; },
     json(body) { this.body = body; return this; },
   };
-  await handler({ method, query }, response);
+  await handler({ method, query, body }, response);
   return response;
 }
 
@@ -82,7 +83,7 @@ for (const hive of ['default', 'tech']) {
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers['Content-Type'], 'text/html; charset=utf-8');
     assert.equal(response.headers['Cache-Control'], 'no-store');
-    assert.match(response.body, hive === 'tech' ? /Want in on Tech HIVE/ : /Want in on OG HIVE/);
+    assert.match(response.body, hive === 'tech' ? /Want in on Tech HIVE/ : /Want in on Legacy HIVE/);
     assert.equal(calls.length, 1, 'GET only performs the offline label lookup');
     for (const [label, value, valid] of cases) {
       await t.test(label, async () => {
@@ -134,5 +135,23 @@ for (const hive of ['default', 'tech']) {
     assert.deepEqual(JSON.parse(calls[1].options.body), {
       p_email: 'sam@example.com', p_name: 'Offline', p_interested_in: hive, p_source: 'newsletter',
     });
+  });
+}
+
+for (const hive of ['default', 'tech']) {
+  test(hive + ' homepage uses its JSON body and writes once', async () => {
+    const { handler, calls } = loadHandler(hive);
+    const body = { email: ' Member@Example.com ', hive, operationId: '00000000-0101-4000-8000-000000000001' };
+    const res = await request(handler, 'POST', {}, hive === 'tech' ? body : JSON.stringify(body));
+    assert.equal(res.body.ok, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].options.headers['X-Request-ID'], body.operationId);
+    assert.deepEqual(JSON.parse(calls[0].options.body), {
+      p_email: 'member@example.com', p_name: null, p_interested_in: hive, p_source: 'public-site',
+    });
+    for (const bad of ['{', { ...body, hive: 'unrelated' }, { ...body, email: 'broken' }]) {
+      assert.equal((await request(handler, 'POST', {}, bad)).body.ok, false);
+    }
+    assert.equal(calls.length, 1);
   });
 }
