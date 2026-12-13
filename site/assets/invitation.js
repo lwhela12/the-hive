@@ -69,6 +69,10 @@
         status.textContent = 'Please wait a few minutes before trying again. Your message is still here.';
         return;
       }
+      if (code === 400 && body?.error === 'cause_details_required') {
+        status.textContent = 'Please tell us which local cause or organization you’re suggesting.';
+        return;
+      }
       if (!ok || !body?.ok) {
         if (body?.mailAccepted) {
           status.textContent = 'We received your email. Try again to finish saving the feedback card.';

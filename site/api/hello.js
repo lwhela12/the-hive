@@ -27,6 +27,9 @@ const TOPICS = {
   hello:    { subject: 'Hello',    label: 'Just saying hello',                 needsMessage: false },
 };
 
+// A cause suggestion should not be a generic request for marketing mail.
+const GENERIC_CAUSE_SIGNUP = /^(?:(?:hello|hi)[!.]?\s+)?(?:please add me (?:for|to receive) news (?:about|on) special offers|please send me news and updates by email)[!.]?(?:\s+thank you[!.]?)?(?:\s+please send me news and updates by email[!.]?)?$/i;
+
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) =>
@@ -72,6 +75,11 @@ export default async function handler(req, res) {
   if (!email || email.length > 254 || !EMAIL.test(email)) return res.status(400).json({ error: "That email doesn't look right." });
   if (topic.needsMessage && !message) return res.status(400).json({ error: 'Please add a line so we know what you mean.' });
   if (message.length > 5000) return res.status(400).json({ error: 'That message is a bit long. Trim it and try again.' });
+
+
+  if (topicKey === 'cause' && GENERIC_CAUSE_SIGNUP.test(message.replace(/\s+/g, ' '))) {
+    return res.status(400).json({ error: 'cause_details_required' });
+  }
 
   const key = process.env.RESEND_API_KEY;
   const operationId = 'hive-letter-' + (typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{12,80}$/.test(body.operationId)

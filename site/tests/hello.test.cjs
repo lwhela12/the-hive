@@ -118,3 +118,27 @@ test('empty, invalid and honeypot requests do not notify anyone', async () => {
   await t.submit({ ...sample, 'hive-jar': 'spam' });
   assert.equal(t.calls.length, 0);
 });
+
+test('generic marketing requests are rejected on the local-cause form without mail or cards', async () => {
+  const t = offline([]);
+  for (const message of [
+    'Hello! Please add me for news about special offers. Thank you. Please send me news and updates by email.',
+    '  HI!   Please add me to receive news on special offers! ',
+    'Please send me news and updates by email.',
+  ]) {
+    const res = await t.submit({ ...sample, topic: 'cause', message });
+    assert.equal(res.code, 400);
+    assert.equal(res.result.error, 'cause_details_required');
+  }
+  assert.equal(t.calls.length, 0);
+});
+
+test('a cause that also asks for email updates still reaches the inbox', async () => {
+  const t = offline([mail]);
+  const message = 'Please support the Oak Street Food Pantry. Please send me news and updates by email.';
+  const res = await t.submit({ ...sample, topic: 'cause', message });
+  assert.equal(res.code, 200);
+  assert.equal(t.calls.length, 1);
+  assert.equal(t.calls[0].body.reply_to, sample.email);
+  assert.match(t.calls[0].body.text, /Oak Street Food Pantry/);
+});
