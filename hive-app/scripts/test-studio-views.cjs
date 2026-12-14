@@ -15,7 +15,7 @@ function readHelpers(file) {
   return helpers;
 }
 
-const { BOARD_NAMES, STUDIO_TOOLS, studioHomeView, studioRedirect, studioBoardGroup } = readHelpers('studioViews.ts');
+const { studioDirectoryBranch, BOARD_NAMES, STUDIO_TOOLS, studioHomeView, studioRedirect, studioBoardGroup } = readHelpers('studioViews.ts');
 const { branchMemberAsk } = readHelpers('wishDisplay.ts');
 assert.deepEqual(BOARD_NAMES, ['HIVE Approved', 'HIVE Help', 'General Discussion']);
 for (const view of ['wishes', 'calendar']) assert.equal(studioHomeView(view), view);
@@ -63,3 +63,53 @@ assert.equal(branchMemberAsk([wish, starred], 'r', null), null);
 assert.equal(branchMemberAsk([...hidden, wish, starred], 'r', 'legacy'), starred);
 assert.equal(branchMemberAsk([...hidden, wish], 'r', 'legacy'), wish);
 console.log('PASS: Studio routes, three board groups, branch scope and current asks.');
+
+const rosterAccess = [{community_id: 'id-1', community: {slug: 'tech'}}];
+assert.equal(studioDirectoryBranch('id-1', 'tech', 'tech', rosterAccess), 'id-1');
+assert.equal(studioDirectoryBranch('id-1', 'tech', 'default', rosterAccess), null);
+assert.equal(studioDirectoryBranch('id-2', 'tech', 'tech', rosterAccess), null);
+assert.equal(studioDirectoryBranch('id-1', 'tech', 'tech', []), null);
+assert.equal(studioDirectoryBranch(null, 'tech', 'tech', rosterAccess), null);
+assert.equal(studioDirectoryBranch('id-1', 'wide', 'wide', [{community_id:'id-1', community:{slug:'wide'}}]), null);
+console.log('PASS: only a current branch member can populate the matching directory.');
+
+// Exercise the actual query with a narrow fake database. No account, network,
+// or Expo service is involved. Include a row and a role outside the branch.
+async function testDirectoryQuery() {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'lib/hooks/useMembersQuery.ts'), 'utf8');
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let count = 0;
+  let fail = false;
+  const supabase = { from(table) {
+    assert.equal(table, 'profiles');
+    return { select(columns) {
+      assert.equal(columns, 'id,name, community_memberships!inner(community_id, role)');
+      return { in(field, ids) {
+        count++;
+        assert.equal(field, 'community_memberships.community_id');
+        assert.deepEqual(ids, ['tech']);
+        if (fail) return { data: null, error: new Error('unavailable') };
+        return { data: [
+          { id:'a', name:'A', community_memberships:[{community_id:'tech',role:'member'}, {community_id:'legacy',role:'admin'}] },
+          { id:'b', name:'B', community_memberships:[{community_id:'legacy',role:'treasurer'}] },
+        ], error: null };
+      } };
+    } };
+  } };
+  const hooks = {};
+  new Function('exports', 'require', js)(hooks, id => id === '../supabase' ? { supabase } : {});
+  const { memberRosterQueryOptions } = hooks;
+  const directory = memberRosterQueryOptions(['tech'], false, 'reader');
+  assert.notDeepEqual(directory.queryKey, memberRosterQueryOptions(['tech'], false).queryKey);
+  assert.notDeepEqual(directory.queryKey, memberRosterQueryOptions(['tech'], false, 'other').queryKey);
+  assert.deepEqual(await directory.queryFn(), [{ userId:'a', role:'member', profile:{ id:'a', name:'A' } }]);
+  await assert.rejects(memberRosterQueryOptions(['tech', 'legacy'], false, 'reader').queryFn());
+  await assert.rejects(memberRosterQueryOptions(['tech'], true, 'reader').queryFn());
+  fail = true;
+  await assert.rejects(directory.queryFn(), /unavailable/);
+  assert.equal(count, 2);
+  console.log('PASS: People & roles reads only names and roles for the active HIVE.');
+}
+testDirectoryQuery().catch(error => { console.error(error); process.exitCode = 1; });

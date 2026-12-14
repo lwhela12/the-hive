@@ -146,13 +146,16 @@ export function useMemberRosterQuery({
   scopeIds,
   wholeHive,
   enabled = true,
+  directoryViewer,
 }: {
   scopeIds: string[];
   wholeHive: boolean;
   enabled?: boolean;
+  directoryViewer?: string;
 }) {
   return useQuery<MemberRosterEntry[]>({
-    ...memberRosterQueryOptions(scopeIds, wholeHive),
+    ...memberRosterQueryOptions(scopeIds, wholeHive, directoryViewer),
+    ...(directoryViewer ? { refetchOnMount: 'always' as const, gcTime: 0 } : {}),
     enabled: enabled && scopeIds.length > 0,
   });
 }
@@ -168,10 +171,11 @@ export function useMemberRosterQuery({
  * page. A hook cannot be called from a prefetch, so the query moved out here and
  * the hook spreads it.
  */
-export function memberRosterQueryOptions(scopeIds: string[], wholeHive: boolean) {
+export function memberRosterQueryOptions(scopeIds: string[], wholeHive: boolean, directoryViewer?: string) {
   const key = scopeKey(scopeIds);
   return {
-    queryKey: ['membersRoster', key, wholeHive] as const,
+    queryKey: directoryViewer ? ['membersRoster', key, wholeHive, 'directory', directoryViewer] as const
+      : ['membersRoster', key, wholeHive] as const,
     queryFn: async (): Promise<MemberRosterEntry[]> => {
       const run = async (columns: string) => {
         // HIVE-Wide may show a profile only because that person opted their
@@ -187,7 +191,11 @@ export function memberRosterQueryOptions(scopeIds: string[], wholeHive: boolean)
         return query;
       };
 
-      let { data, error } = await run(MEMBER_PROFILE_COLUMNS);
+      // The Studio reference panel needs only names and current branch roles.
+      // Never fall back to wider fields or place a partial record in Members' cache.
+      if (directoryViewer && (wholeHive || scopeIds.length !== 1)) throw new Error('Choose a HIVE first.');
+      let { data, error } = await run(directoryViewer ? 'id,name' : MEMBER_PROFILE_COLUMNS);
+      if (directoryViewer && error) throw error;
 
       // A column named here that the database has not got would 400 the whole
       // directory and leave the page empty. Falling back to every column is
@@ -202,7 +210,11 @@ export function memberRosterQueryOptions(scopeIds: string[], wholeHive: boolean)
       const roster: MemberRosterEntry[] = [];
       for (const row of data as any[]) {
         if (!row?.id) continue;
-        const { community_memberships: heldMemberships, ...memberProfile } = row;
+        const { community_memberships, ...memberProfile } = row;
+        const heldMemberships = directoryViewer
+          ? community_memberships?.filter((entry: { community_id: string }) => entry.community_id === scopeIds[0])
+          : community_memberships;
+        if (directoryViewer && !heldMemberships?.length) continue;
         // The highest role anybody holds in any of these HIVEs wins, so somebody
         // who runs one HIVE and sits quietly in another is listed as what they
         // are at their most (Nat 2026-08-03). A role held in a HIVE always beats
@@ -231,7 +243,7 @@ export function memberRosterQueryOptions(scopeIds: string[], wholeHive: boolean)
       // screen and the faces were still waiting on a request that had not been
       // sent yet. Nothing waits on this and a face that lands first still signs
       // itself, so it can only ever make the page quicker.
-      void warmAvatarCache(roster.map((entry) => entry.profile?.avatar_url));
+      if (!directoryViewer) void warmAvatarCache(roster.map((entry) => entry.profile?.avatar_url));
 
       return roster;
     },

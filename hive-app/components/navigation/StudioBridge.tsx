@@ -10,6 +10,7 @@ import { hasMeetingDeck } from '../../lib/checkIns';
 import { tellStudio } from '../../lib/studioWorkspace';
 import { useOpenFeedback } from '../../lib/openFeedback';
 import { signOutMember } from '../../lib/signOutMember';
+import { StudioDirectory } from './StudioDirectory';
 import { useStudioShell } from './StudioUmbrellaRail';
 
 function GuestProjects() {
@@ -101,5 +102,5 @@ export function StudioBridge() {
     };
   }, [community, communityId, communityRole, memberships, profile?.is_owner, pathname, home,
     switchCommunity, router, guest, openFeedback]);
-  return guest ? <GuestProjects /> : null;
+  return <><StudioDirectory />{guest && <GuestProjects />}</>;
 }

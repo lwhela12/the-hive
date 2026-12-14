@@ -37,3 +37,13 @@ export function studioBoardGroup(board: Board, branch: string | null | undefined
   if (board.reach !== 'all_hives' && (board.reach !== 'hive' || board.community_id !== branch)) return null;
   return studioBoardName(board.name, board.topic_kind);
 }
+
+// A matching page label alone cannot authorize a branch. Use only membership
+// in the current signed-in session, including after switching communities.
+export function studioDirectoryBranch(
+  id: string | null, active: string | undefined, slot: string | undefined,
+  memberships: readonly { community_id: string; community: { slug: string } }[],
+) {
+  if (!id || !active || active === 'wide' || active !== slot) return null;
+  return memberships.some(m => m.community_id === id && m.community.slug === active) ? id : null;
+}
