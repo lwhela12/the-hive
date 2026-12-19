@@ -30,6 +30,13 @@ const TOPICS = {
 // A cause suggestion should not be a generic request for marketing mail.
 const GENERIC_CAUSE_SIGNUP = /^(?:(?:hello|hi)[!.]?\s+)?(?:please add me (?:for|to receive) news (?:about|on) special offers|please send me news and updates by email)[!.]?(?:\s+thank you[!.]?)?(?:\s+please send me news and updates by email[!.]?)?$/i;
 
+// Match the two observed HIVE form templates, not general pricing questions or a language.
+function knownHiveSpam(message) {
+  const text = message.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'").toLowerCase().replace(/i\u0307/g, 'i');
+  return /^(?:hey there[,!.]? )?you're reading this because i just filled in your contact form[.!]? if i were a customer,? how fast would i get a call ?back\?/.test(text)
+    || /^salam[,!.]? qiymətinizi bilmək istədim[.?!]*$/.test(text);
+}
+
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) =>
@@ -76,7 +83,7 @@ export default async function handler(req, res) {
   if (topic.needsMessage && !message) return res.status(400).json({ error: 'Please add a line so we know what you mean.' });
   if (message.length > 5000) return res.status(400).json({ error: 'That message is a bit long. Trim it and try again.' });
 
-
+  if (topicKey === 'feedback' && knownHiveSpam(message)) return res.status(200).json({ ok: true });
   if (topicKey === 'cause' && GENERIC_CAUSE_SIGNUP.test(message.replace(/\s+/g, ' '))) {
     return res.status(400).json({ error: 'cause_details_required' });
   }
@@ -149,6 +156,7 @@ export default async function handler(req, res) {
         signal: AbortSignal.timeout(8000),
       });
       const card = response.ok ? await response.json() : null;
+      if (card?.ok && card.ignored === true) return res.status(200).json({ ok: true });
       if (!card?.ok || !card.taskId || card.planet !== 'HIVE') throw new Error('Unconfirmed feedback receipt');
     } catch {
       record('card_unconfirmed');

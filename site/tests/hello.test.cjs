@@ -142,3 +142,38 @@ test('a cause that also asks for email updates still reaches the inbox', async (
   assert.equal(t.calls[0].body.reply_to, sample.email);
   assert.match(t.calls[0].body.text, /Oak Street Food Pantry/);
 });
+
+test('known feedback spam stops before both email and Studio', async () => {
+  const t = offline([]);
+  for (const message of [
+    "Hey there,\r\n\r\nYou're reading this because I just filled in your contact form. If I were a customer, how fast would I get a call back?\r\n\r\nPeople who fill in a form usually contact other businesses too.",
+    'You’re reading this because I just filled in your contact form! If I were a customer how fast would I get a callback?',
+    'Salam, qiymətinizi bilmək istədim.',
+    '  SALAM!   QİYMƏTİNİZİ BİLMƏK İSTƏDİM? ',
+  ]) {
+    const res = await t.submit({ ...sample, message });
+    assert.equal(res.code, 200);
+    assert.equal(res.result.ok, true);
+  }
+  assert.equal(t.calls.length, 0);
+  assert.equal(t.logs.length, 0);
+});
+
+test('normal price and callback questions still reach review, including in Azerbaijani', async () => {
+  for (const message of [
+    'Hey there, how fast would I get a call back about my ticket?',
+    'Salam, qiymətinizi bilmək istədim. Bumblebee Ball 2027?',
+    'What does it cost to join Tech HIVE?',
+  ]) {
+    const t = offline([mail, card]);
+    assert.equal((await t.submit({ ...sample, message })).code, 200);
+    assert.equal(t.calls.length, 2);
+    assert.equal(t.calls[1].body.message, message);
+  }
+});
+
+test('an explicit ignored receipt from Studio does not encourage a repeat submission', async () => {
+  const t = offline([mail, { ok: true, ignored: true }]);
+  assert.equal((await t.submit()).code, 200);
+  assert.equal(t.calls.length, 2);
+});
