@@ -229,34 +229,24 @@ export default function LoginScreen() {
   }, []);
 
   /**
-   * What Google is asked, and why it is one of exactly two things.
+   * Always ask Google for the account picker (`prompt=select_account`).
    *
-   * With a remembered address: `login_hint`, which signs that person in with
-   * no chooser. That is the whole fix — the button says "Continue as X" and
-   * Google continues as X instead of asking again.
-   *
-   * On "Use a different account": `prompt=select_account`, which forces the
-   * full chooser open even when Google would happily have picked for you.
-   * Never both — a hint plus a forced chooser is the doubling all over again.
-   *
-   * Neither is a lock. If that account is not signed in on this device Google
-   * asks anyway, with the address already filled in, which is one step further
-   * along than the chooser this used to open on.
+   * Studio-wide rule (Nat, 2026-12-19): never auto-pick an account via
+   * `login_hint` or Chrome's default profile — someone signed into multiple
+   * Google accounts in Chrome would otherwise get silently pushed into the
+   * wrong account.
    */
-  const googleQueryParams = (
-    forceAccountPicker: boolean
-  ): Record<string, string> | undefined => {
-    if (forceAccountPicker || !rememberedEmail) return { prompt: 'select_account' };
-    return rememberedEmail ? { login_hint: rememberedEmail } : undefined;
-  };
+  const googleQueryParams = (): Record<string, string> => ({
+    prompt: 'select_account',
+  });
 
-  const handleGoogleSignIn = async (forceAccountPicker = false) => {
+  const handleGoogleSignIn = async () => {
     if (googlePending.current || emailPending.current || authBusy) return;
     googlePending.current = true;
     let redirecting = false;
     try {
       setLoading(true);
-      const queryParams = googleQueryParams(forceAccountPicker);
+      const queryParams = googleQueryParams();
 
       if (Platform.OS === 'web') {
         // For web, use simple redirect
@@ -347,18 +337,12 @@ export default function LoginScreen() {
   };
 
   /**
-   * Somebody else's turn. Forget the address first, so a person who taps this
-   * and then walks away has not left the last person's name on the screen for
-   * whoever picks the phone up next. Signing in again writes a fresh one.
-   *
-   * Forgetting first is also what makes the chooser honest: with the address
-   * gone there is no `login_hint` left to send, so `prompt=select_account` is
-   * the only thing Google is told and the full list opens.
+   * Clear the remembered device hint before opening Google's account picker.
    */
   const handleDifferentAccount = async () => {
     setRememberedEmail(null);
     await forgetSignIn();
-    await handleGoogleSignIn(true);
+    await handleGoogleSignIn();
   };
 
   const handleEmailCodeRequest = async () => {
@@ -649,14 +633,10 @@ export default function LoginScreen() {
               ellipsises from the middle — the provider at the end is the half
               you recognise yourself by, so that is the half that survives. */}
           <Pressable
-            onPress={() => handleGoogleSignIn()}
+            onPress={() => void handleGoogleSignIn()}
             disabled={authBusy}
             accessibilityRole="button"
-            accessibilityLabel={
-              accountHint
-                ? `Continue as ${accountHint}, the account that signed in on this device last`
-                : 'Continue with Google'
-            }
+            accessibilityLabel="Continue with Google — choose a Google account"
             style={{ minWidth: 236, maxWidth: '100%', opacity: authBusy ? 0.5 : 1 }}
             className="flex-row items-center justify-center bg-white rounded-xl py-4 px-5 active:opacity-80"
           >
@@ -679,7 +659,7 @@ export default function LoginScreen() {
                   style={{ fontFamily: 'Lato_700Bold', flexShrink: 1, minWidth: 0 }}
                   className="text-base text-charcoal"
                 >
-                  {accountHint ? `Continue as ${accountHint}` : 'Continue with Google'}
+                  Continue with Google
                 </Text>
               </>
             )}
@@ -691,31 +671,19 @@ export default function LoginScreen() {
               <Text style={{ color: '#F6DCAA', fontFamily: 'Lato_700Bold' }}>Use my Studio email code</Text>
             </Pressable>
           )}
-          {accountHint && <>
-          {/* Without a remembered address there is no "current" account, so
-              "different" would be measuring against nothing. The wording
-              changes rather than the button disappearing — a browser can be
-              quietly signed into a Google account nobody on this screen has
-              named, and this is still the way past it.
-
-              It matters more now that the button above skips the chooser: this
-              line is the only remaining door to the full list, and the only
-              thing that clears a remembered address that has gone stale. It
-              stays on screen in every state. Do not hide it when a name is
-              showing — that is precisely when somebody needs it. */}
-          <Pressable
-            onPress={() => void handleDifferentAccount()}
-            disabled={authBusy}
-            accessibilityRole="button"
-            style={{ marginTop: 18, paddingVertical: 12, paddingHorizontal: 8 }}
-            className="active:opacity-60"
-          >
-            <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: 'rgba(246,244,229,0.82)' }}>
-              {accountHint ? 'Use a different account' : 'Choose a Google account'} &rarr;
-            </Text>
-          </Pressable>
-
-          </>}
+          {accountHint && (
+            <Pressable
+              onPress={() => void handleDifferentAccount()}
+              disabled={authBusy}
+              accessibilityRole="button"
+              style={{ marginTop: 14, paddingVertical: 8, paddingHorizontal: 8 }}
+              className="active:opacity-60"
+            >
+              <Text style={{ fontFamily: 'Lato_400Regular', fontSize: 13, color: 'rgba(246,244,229,0.78)' }}>
+                Last used: {accountHint} · Switch account &rarr;
+              </Text>
+            </Pressable>
+          )}
           {/* Nat, 2026-08-06: "this is still too squishy, there needs to be a
               space here." The join line used to be the same tappable box as
               the rule above it, hanging off the hairline with 24 points of

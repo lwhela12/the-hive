@@ -36,6 +36,8 @@ assert.match(login, /supabase\.auth\.setSession/, 'a verified code must establis
 assert.match(login, /router\.replace\(\(safeReturnTo \?\? '\/'\)/, 'email-code sign-in must keep the protected return path');
 assert.match(login, /identity\.provider === 'google'/, 'shared-device Google hints must use the linked Google identity');
 assert.match(login, /rememberSignIn\(googleIdentityEmail\)/, 'a preferred Hotmail sign-in must not become the Google login hint');
+assert.match(login, /prompt:\s*'select_account'/, 'Google sign-in must always request the account chooser');
+assert.ok(!/\{\s*login_hint:/.test(login), 'Google sign-in must never pass login_hint to bypass the account picker');
 
 assert.match(callback, /if \(sanitizeReturnTo\(params\.returnTo\) !== '\/settings'\) throw exchangeError/, 'a failed sign-in callback must never enter HIVE');
 assert.ok(!join.includes('Google session'), 'invite copy must not assume Google sign-in');
