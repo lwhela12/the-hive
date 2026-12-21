@@ -277,10 +277,10 @@ dialog:modal > div {max-height:inherit; overflow:auto; overscroll-behavior:conta
 }
 @media (orientation:landscape) and (max-height:500px) {
   @container page (47rem <= width < 61rem) {
-    .hero {grid-template-rows:max(20rem,40vw)}
-    .invitation {padding-bottom:max(env(safe-area-inset-bottom),.4rem)}
-    .invitation h1 {font-size:6.25vw; margin:.08em 0}
-    .premise {margin:.55em auto .7em; font-size:1.08rem; line-height:1.25}
+    .hero {grid-template-rows:auto}
+    .invitation {align-self:start; padding-block:.65rem max(env(safe-area-inset-bottom),.65rem)}
+    .invitation h1 {font-size:min(6.25vw,2.75rem); margin:.08em 0}
+    .premise {margin:.55em auto .7em; font-size:1rem; line-height:1.25}
     .branch-link {padding:.53rem .86rem}
     .branch-link img {width:2.8rem}
     .paths {gap:.6rem}
