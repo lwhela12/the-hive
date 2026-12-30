@@ -177,3 +177,24 @@ test('an explicit ignored receipt from Studio does not encourage a repeat submis
   assert.equal((await t.submit()).code, 200);
   assert.equal(t.calls.length, 2);
 });
+
+test('campaigns across topics stop before email and uncertain notes require private storage', async () => {
+  for (const topic of ['cause', 'feedback', 'question', 'hello']) {
+    const t = offline([{ held: true }, null]);
+    await t.submit({ ...sample, topic, message: "Hi team, You’re reading this because I just filled in your contact form. If I were a real customer, the wait ..." });
+    assert.equal(t.calls.length, 0);
+    const body = { ...sample, topic, message: 'I would like more information. Please contact me by email — legacy hive & tech hive.' };
+    assert.equal((await t.submit(body)).code, 200);
+    assert.equal((await t.submit(body)).code, 503);
+    assert.equal(t.calls.length, 2);
+    assert.ok(t.calls.every(c => c.body.reviewOnly && c.body.senderEmail === sample.email && c.url.startsWith('https://savedyouaseatstudios.com/')));
+  }
+});
+test('trap does not consume quota and short notes from unrelated addresses pass until ninth try', async () => {
+  const t = offline(Array(8).fill(mail));
+  const body = { ...sample, name: 'Al', email: 'bluebird@example.org', topic: 'question', message: 'When?' };
+  await t.submit({ ...body, 'hive-jar': 'filled' });
+  for (let i = 0; i < 8; i++) assert.equal((await t.submit(body)).code, 200);
+  assert.equal((await t.submit(body)).code, 429);
+  assert.equal(t.calls.length, 8);
+});

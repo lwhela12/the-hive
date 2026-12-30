@@ -30,11 +30,45 @@ const TOPICS = {
 // A cause suggestion should not be a generic request for marketing mail.
 const GENERIC_CAUSE_SIGNUP = /^(?:(?:hello|hi)[!.]?\s+)?(?:please add me (?:for|to receive) news (?:about|on) special offers|please send me news and updates by email)[!.]?(?:\s+thank you[!.]?)?(?:\s+please send me news and updates by email[!.]?)?$/i;
 
-// Match the two observed HIVE form templates, not general pricing questions or a language.
-function knownHiveSpam(message) {
-  const text = message.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'").toLowerCase().replace(/i\u0307/g, 'i');
-  return /^(?:hey there[,!.]? )?you're reading this because i just filled in your contact form[.!]? if i were a customer,? how fast would i get a call ?back\?/.test(text)
-    || /^salam[,!.]? qiymətinizi bilmək istədim[.?!]*$/.test(text);
+// Mirrors Studio src/lib/site-feedback-screen.ts before local delivery.
+// Match the confirmed form campaigns as templates. Pricing questions that
+// include event or service details should still get through.
+const callbackPitch = /^(?:(?:hey there|hi team)[,!.]? )?you're reading this because i just filled in your contact form[.!]? if i were a (?:real )?customer\b/;
+const priceTemplate = /^salam[,!.]? qiymətinizi bilmək istədim[.?!]*$/;
+const marketingSignup = /^(?:(?:hello|hi)[!.]? )?(?:please add me (?:for|to receive) news (?:about|on) special offers|please send me news and updates by email)[!.]?(?: thank you[!.]?)?(?: please send me news and updates by email[!.]?)?$/;
+
+// A link, a mention of SEO, or a question about the website by itself is
+// ordinary feedback. Require all three signals for a new sales pitch.
+const offer = /\b(?:we (?:offer|provide|specialize in)|i (?:offer|can (?:help you )?(?:rank|boost|increase))|our (?:seo|link building) (?:agency|services) (?:can|will|specializes? in|offers?|provides?|guarantees?))\b/;
+const service = /\b(?:seo services|link building|dofollow backlinks?|high[- ]quality backlinks?|first page of google|guest post placements?)\b/;
+const salesLink = /\b(?:visit|check out|order (?:at|here)|learn more at|sign up at)\b.{0,40}(?:https?:\/\/|www\.)/;
+const contactPitch = /\b(?:(?:contact|message|reach) (?:me|us) (?:on|via) (?:telegram|whatsapp)|(?:send|share) (?:you )?(?:our |my )?(?:price list|packages|rates))\b/;
+
+// HIVE and Density wrap submissions in a category and optional context.
+const appCategory = /^\[(?:something is broken|an idea|this confused me|something they love|something is confusing|i have an idea|i like something)\]\s*(?:\([^)\n]{1,120}\)\s*)?/;
+const appDetails = /\r?\n(?:where:|platform:|attachments:|\(screenshot attached in email\))[\s\S]*$/;
+
+function normalizedFeedback(message) {
+  const normalized = message.normalize('NFKC')
+    .replace(/[\u200b-\u200d\u2060\ufeff]/gu, '')
+    .trim().toLowerCase().replace(/i\u0307/g, 'i').replace(/[’‘]/g, "'");
+  const body = appCategory.test(normalized)
+    ? normalized.replace(appCategory, '').replace(appDetails, '')
+    : normalized;
+  return body.replace(/\s+/g, ' ').trim();
+}
+
+function isSiteFeedbackSpam(message) {
+  const text = normalizedFeedback(message);
+  return /^why choose accstores over random sellers in groups and comment threads\? you get human support/.test(text) || callbackPitch.test(text) || priceTemplate.test(text) || marketingSignup.test(text)
+    || (offer.test(text) && service.test(text) && (salesLink.test(text) || contactPitch.test(text)));
+}
+
+// Hold only whole templates. A short question or a sender's identity is never a signal.
+function needsContactReview(message) {
+  const text = normalizedFeedback(message);
+  return /^(?:hi there[!,.]? )?i'd like to hear more about your newsletter[.!]? i am interested in your latest news[.!]*(?: thank you[.!]*)?$/.test(text)
+    || /^i would like more information[.!]? please contact me by email\s*[-–—:]\s*legacy hive (?:&|and) tech hive[.!]*$/.test(text);
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -52,7 +86,7 @@ function overLimit(ip) {
   const recent = (hits.get(ip) || []).filter((at) => now - at < WINDOW_MS);
   if (recent.length >= MAX_PER_WINDOW) { hits.set(ip, recent); return true; }
   recent.push(now); hits.set(ip, recent);
-  if (hits.size > 5000) hits.clear();
+  if (hits.size > 5000) hits.delete(hits.keys().next().value);
   return false;
 }
 
@@ -83,10 +117,11 @@ export default async function handler(req, res) {
   if (topic.needsMessage && !message) return res.status(400).json({ error: 'Please add a line so we know what you mean.' });
   if (message.length > 5000) return res.status(400).json({ error: 'That message is a bit long. Trim it and try again.' });
 
-  if (topicKey === 'feedback' && knownHiveSpam(message)) return res.status(200).json({ ok: true });
   if (topicKey === 'cause' && GENERIC_CAUSE_SIGNUP.test(message.replace(/\s+/g, ' '))) {
     return res.status(400).json({ error: 'cause_details_required' });
   }
+
+  if (isSiteFeedbackSpam(message)) return res.status(200).json({ ok: true });
 
   const key = process.env.RESEND_API_KEY;
   const operationId = 'hive-letter-' + (typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{12,80}$/.test(body.operationId)
@@ -97,6 +132,22 @@ export default async function handler(req, res) {
       metric('hive.contact.submitted', 1, { outcome, topic: topicKey });
     } catch {
       console.warn('[hive]', JSON.stringify({ route: '/api/hello', outcome: 'metrics_unavailable' }));
+    }
+  }
+  if (needsContactReview(message)) {
+    try {
+      const response = await fetch('https://savedyouaseatstudios.com/api/studio/site-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://the-hive.app' },
+        body: JSON.stringify({ reviewOnly: true, site: 'HIVE', topic: topicKey,
+          senderName: name, senderEmail: email, message, operationId }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok || (await response.json())?.held !== true) throw new Error('No receipt');
+      return res.status(200).json({ ok: true });
+    } catch {
+      record('review_unconfirmed');
+      return res.status(503).json({ error: 'Please try again shortly.' });
     }
   }
   if (!key) {
