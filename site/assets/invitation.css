@@ -329,8 +329,6 @@ form :is(input,select,textarea) {font:400 1rem/1.4 Lato,system-ui,sans-serif; co
 form input[aria-invalid=true] {border-color:#a83816; background:#fff7f3}
 form [role=status]:not(:empty) {border-radius:.52rem; display:block; border-left:4px solid var(--accent,var(--honey)); background:var(--tint,var(--ivory)); padding:.8em 1em; margin-top:1rem; line-height:1.5; font-weight:700}
 .fallback {overflow-wrap:anywhere; padding-block:0 1rem}
-.terms {text-align:center; margin:1.65rem auto 0; color:var(--ivory); text-wrap:balance}
-.guide:not([data-view=both]) .terms {display:none}
 .interest-page {
   background:var(--amber); min-height:100svh; display:grid; place-items:center;
   padding:calc(var(--safe) + 1.5rem) calc(var(--side) + 1rem) calc(env(safe-area-inset-bottom) + 1.5rem);

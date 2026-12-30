@@ -6,14 +6,14 @@ This folder contains the public HIVE site. The static pages have no build step. 
 - `assets/invitation.css` positions the seal on the envelope, keeps the branch links in flow at text zoom and provides a fragment fallback for the letter.
 - `assets/member-entry.js` manages the menu, the header clearance and the pending sign-in state on all three public pages.
 - `assets/invitation.js` handles fragment history, the contact form and the on-demand Saved You a Seat Studios Ethos from `https://savedyouaseatstudios.com/api/ethos`. The older `/api/creed` path adapts the same response for cached pages. `#legacy-h` and `#tech-h` show individual branches. `#hives` shows both. `#letter` opens the HIVE origin story.
-- `assets/interest-forms.js` and `assets/public-hives.js` submit interest to the existing endpoint. Legacy keeps its original `default` identifier. Tech uses `tech`. No member sessions or form drafts are stored by the page.
+- `assets/interest-forms.js` and `assets/public-hives.js` submit interest to the existing endpoint. Only an explicit `tech` choice accepts new interest for the 2027 vintage. No member sessions or form drafts are stored by the page.
 - `assets/` also contains the 2027 branch seals and optimized WebP copies, locally served Libre Baskerville and Lato, the invitation artwork, and the existing donation day photo. `hive-gold-seal.jpg` is the public sharing image.
 
 ## The 2027 invitation
 
 - **A seat at the table** answers "Why HIVE?" The wax seal opens the origin letter. The second sheet, `#wins-2026`, shares 24 anonymous stories with the Ball presentation. They come from the published 2026 recaps and the organizer’s December 12 additions. Edit only public-safe stories in `hive-app/lib/ballWins2026.json`, then run `node hive-app/scripts/render-ball-wins.cjs` from the repository root. The static HTML works without JavaScript. Keep names, speaker notes, private wishes and transcripts out of both the file and the browser.
-- **Find your HIVE** answers "Which branch suits me?" The Tech examples are anonymous retellings of the October and November Google Meet discussions. Membership remains by invitation. Each branch has its own email field and keeps its own draft.
-- **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. The server enforces the Legacy deadline at the start of January 1, 2027 in Los Angeles. The cutoff only applies to new Legacy interest via the site and its newsletter links. Tech stays open. Existing requests and invitations are unaffected.
+- **Find your HIVE** answers "Which branch suits me?" The Tech examples are anonymous retellings of the October and November Google Meet discussions. Membership remains by invitation. Legacy displays its closed status. Tech accepts interest year-round.
+- **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. Legacy closed early for the 2027 vintage. Both the site and newsletter require an explicit Tech choice. Old Legacy and general newsletter links show a closed notice. Their POST requests return 410 before any write. Existing requests, invitations, owner exceptions and member access remain separate.
 
 Run `npm test` from this folder. Tests use synthetic data and offline service responses.
 

@@ -1,11 +1,11 @@
-/* Both choices can share one address. Each submission has its own retry key. */
+/* A retry keeps the same request ID until the address changes. */
 (function () {
   'use strict';
   const api = window.HivePublic;
   if (!api?.requestJSON) return;
   const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const both = document.getElementById('invitation');
-  if (both) both.hidden = false;
+  if (both) both.hidden = true; // Older pages offered interest in both branches.
   document.querySelectorAll('[data-hive-interest]').forEach(function (form) {
     const input = form.querySelector('input[type="email"]');
     const button = form.querySelector('button[type="submit"]');
@@ -17,24 +17,16 @@
 
     function finish(message) {
       terms.hidden = input.hidden = button.hidden = form.querySelector('label').hidden = true;
-      if (both) both.hidden = true;
       status.textContent = message;
     }
 
-    function checkDeadline() {
-      if (button.hidden || button.disabled || !api.interestClosed(hive)) return;
+    if (api.interestClosed(hive)) {
+      // An old page may still include the previous form. Leave only the notice.
+      form.addEventListener('submit', event => event.preventDefault());
+      input.disabled = button.disabled = true;
       finish(api.legacyClosedMessage);
-    }
-    if (!hive || hive === 'default') {
-      // Stay correct when the page spans midnight, including sleeping tabs and Back.
-      const schedule = () => {
-        checkDeadline();
-        const remaining = api.legacyCloseAt - Date.now();
-        if (!button.hidden && remaining > 0) setTimeout(schedule, Math.min(remaining, 2147483647));
-      };
-      schedule();
-      window.addEventListener('pageshow', checkDeadline);
-      document.addEventListener('visibilitychange', checkDeadline);
+      form.hidden = false;
+      return;
     }
 
     input.addEventListener('input', () => {
@@ -43,7 +35,6 @@
     });
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      checkDeadline();
       if (button.disabled || button.hidden) return;
       const email = input.value.trim().toLowerCase();
       if (!emailPattern.test(email) || email.length > 254) {
@@ -78,7 +69,6 @@
         input.readOnly = prefilled;
         button.disabled = false;
         form.removeAttribute('aria-busy');
-        checkDeadline();
       }
     });
     form.hidden = false;

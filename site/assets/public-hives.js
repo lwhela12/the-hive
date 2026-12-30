@@ -7,23 +7,21 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.HivePublic = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  // January 1 in Los Angeles, regardless of a visitor's (or server's) time zone.
-  const legacyCloseAt = Date.parse('2027-01-01T00:00:00-08:00');
-  const legacyClosedMessage = 'The 2027 Legacy HIVE interest list is closed. Tech HIVE welcomes interest year-round.';
+  const legacyClosedMessage = 'Legacy HIVE is closed for the 2027 vintage.';
 
-  function canonicalSlug(slug) {
-    return slug === 'og' || slug === 'legacy' ? 'default' : slug;
+  function canonicalSlug(value) {
+    const slug = String(value || '').trim().toLowerCase();
+    return ['og','legacy','legacy-hive','og-hive'].includes(slug) ? 'default' : slug;
   }
 
-  function interestClosed(slug, now = Date.now()) {
-    // A general newsletter signup would show in both Waiting folders.
-    // After rollover, ask for an explicit Tech choice instead of assuming one.
-    return (!slug || canonicalSlug(slug) === 'default') && now >= legacyCloseAt;
+  // An unscoped newsletter response used to reach both Waiting lists.
+  // Require a deliberate Tech choice. Never infer consent from an old link.
+  function interestClosed(slug) {
+    return canonicalSlug(slug) !== 'tech';
   }
 
   function initialHives() {
     return {
-      default: { slug: 'default', name: 'Legacy HIVE', colour: '#7b5418' },
       tech: { slug: 'tech', name: 'Tech HIVE', colour: '#223042' }
     };
   }
@@ -35,7 +33,8 @@
   }
 
   function confirmationFor(slug) {
-    const branch = slug === 'default' ? '2027 Legacy HIVE' : labelFor(slug);
+    if (interestClosed(slug)) return legacyClosedMessage;
+    const branch = labelFor(canonicalSlug(slug));
     return 'You’re on the ' + branch + ' interest list. If Nat and Lucas invite you, they’ll email you at the address you shared.';
   }
 
@@ -83,5 +82,5 @@
   }
 
   return { labelFor, initialHives, buttonFor, confirmationFor, canonicalSlug,
-    legacyCloseAt, legacyClosedMessage, interestClosed, newOperationId, requestJSON };
+    legacyClosedMessage, interestClosed, newOperationId, requestJSON };
 });

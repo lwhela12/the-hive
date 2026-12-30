@@ -54,7 +54,6 @@ test('both invitations, the origin letter and contact paths work as native links
   for (const branch of ['legacy', 'tech']) {
     assert.ok(html.includes('class="branch-link ' + branch + '" href="#' + branch + '-h"'));
     assert.ok(html.includes('src="/assets/' + branch + '-hive-2027.webp"'));
-    assert.ok(html.includes('data-hive-interest="' + (branch === 'legacy' ? 'default' : 'tech') + '"'));
   }
   for (const [, img] of html.matchAll(/<img ([^>]+)>/g)) {
     assert.match(img, /\balt="/);
@@ -63,7 +62,7 @@ test('both invitations, the origin letter and contact paths work as native links
   }
   assert.match(html, /id="interest-fallback".*mailto:/);
   assert.match(html, /id="hello-fallback".*mailto:/);
-  assert.equal((html.match(/<form hidden /g) || []).length, 3);
+  assert.equal((html.match(/<form hidden /g) || []).length, 2);
   assert.ok(read('assets/invitation.js').includes("requestJSON('https://savedyouaseatstudios.com/api/ethos')"));
   assert.match(html, /Saved You a Seat Studios Ethos/);
   assert.doesNotMatch(read('assets/invitation.css'), /backdrop-filter\s*:\s*blur/);
@@ -115,12 +114,16 @@ test('the letter and Ball tell the same 24 stories, without presenter prompts or
   }
 });
 
-test('both branches explain the invitation process before requesting an address', () => {
-  for (const hive of ['default','tech']) {
-    const terms = html.split('id="' + hive + '-terms">')[1].split('</p>')[0];
-    assert.match(terms, /Nat and Lucas review the list and send invitations by email/);
-    assert.match(terms, hive === 'default' ? /December 31, 2026 \(Pacific time\)/ : /any time of year/);
-  }
+test('Legacy has a static closure, and only Tech offers a form or fallback', () => {
+  const legacy = html.split('<article class="chapter legacy"')[1].split('</article>')[0];
+  assert.match(legacy, /Legacy HIVE is closed for the 2027 vintage\./);
+  assert.match(legacy, /You can still accept it/);
+  assert.doesNotMatch(legacy, /<form|<input|mailto:|interested/);
+  assert.doesNotMatch(html, /December 31, 2026|Interested in both|default-email/);
+  assert.deepEqual([...html.matchAll(/data-hive-interest="([^"]+)"/g)].map(m => m[1]), ['tech']);
+  const tech = html.split('<article class="chapter tech"')[1].split('</article>')[0];
+  assert.match(tech, /any time of year.*Nat and Lucas review the list and send invitations by email/);
+  assert.match(tech, /id="interest-fallback".*Tech HIVE.*mailto:/);
 });
 
 test('link previews and responsive stationery use the new assets at both sizes', () => {
@@ -141,14 +144,15 @@ test('link previews and responsive stationery use the new assets at both sizes',
   }
 });
 
-test('interest forms validate, reject double submits and retain separate retry IDs without making external requests', async () => {
+test('Tech validates, rejects double submits and retains the retry ID without making external requests', async () => {
   const posts = [];
   const pending = [];
   const forms = createForms((url, options) => {
     posts.push({ url, method: options.method, ...JSON.parse(options.body) });
     return new Promise(resolve => pending.push((ok, data) => resolve({ ok, json: async () => data })));
   });
-  for (const [i, { input, button, submit, form, status }] of forms.entries()) {
+  assert.equal(forms.length, 1);
+  for (const { input, button, submit, form, status } of forms) {
     const initial = posts.length;
     input.value = 'missing-at';
     await submit();
@@ -171,7 +175,7 @@ test('interest forms validate, reject double submits and retain separate retry I
     assert.match(status.textContent, /try again/i);
     const retry = submit();
     assert.deepEqual(posts[initial], posts[initial + 1]);
-    assert.equal(posts[initial].hive, i ? 'tech' : 'default');
+    assert.equal(posts[initial].hive, 'tech');
     assert.equal(posts[initial].url, '/api/interested');
     assert.equal(posts[initial].method, 'POST');
     assert.equal(posts[initial].email, 'test@example.invalid');
@@ -179,11 +183,10 @@ test('interest forms validate, reject double submits and retain separate retry I
     pending.shift()(true, { ok: true });
     await retry;
     assert.ok(button.hidden && input.hidden);
-    assert.match(status.textContent, i ? /Tech HIVE/ : /Legacy HIVE/);
+    assert.match(status.textContent, /Tech HIVE/);
     await submit();
     assert.equal(posts.length, initial + 2);
   }
-  assert.notEqual(posts[0].operationId, posts[2].operationId);
 });
 
 test('edited interest after a disconnect starts a new request', async () => {

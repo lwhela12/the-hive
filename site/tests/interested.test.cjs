@@ -33,8 +33,9 @@ function offline(time = { now: before }) {
   return { request, writes, send };
 }
 
-for (const hive of ['default', 'tech']) {
-  const label = hive === 'tech' ? 'Tech HIVE' : 'Legacy HIVE';
+{
+  const hive = 'tech';
+  const label = 'Tech HIVE';
   test(hive + ': newsletter GET asks for explicit consent and writes only on a valid submit', async t => {
     const { request, writes, send } = offline();
     const res = await request('GET', { hive, name: 'Offline' });
@@ -90,7 +91,7 @@ for (const hive of ['default', 'tech']) {
   test(hive + ': homepage uses its JSON body and writes once', async () => {
     const { request, writes } = offline();
     const body = { email: ' Member@Example.com ', hive, operationId: '00000000-0101-4000-8000-000000000001' };
-    const res = await request('POST', {}, hive === 'tech' ? body : JSON.stringify(body));
+    const res = await request('POST', {}, JSON.stringify(body));
     assert.equal(res.body.ok, true);
     assert.equal(writes[0].operation, body.operationId);
     assert.deepEqual(writes[0].data, {
@@ -103,88 +104,65 @@ for (const hive of ['default', 'tech']) {
   });
 }
 
-test('Legacy closes at midnight Pacific on January 1 on both routes. Tech stays open.', async () => {
-  const time = { now: before };
-  const { request, writes } = offline(time);
-  const body = { hive: 'default', email: 'timely@example.invalid' };
-  assert.equal((await request('POST', {}, body)).body.ok, true);
-  time.now = after;
-  for (const hive of ['default', 'og', 'Legacy', ' DEFAULT ']) {
-    const query = { ...body, hive };
-    const page = await request('GET', query);
-    assert.match(page.body, /list is closed/);
-    assert.doesNotMatch(page.body, /<form|timely@/);
-    for (const res of [await request('POST', query), await request('POST', {}, query)]) {
-      assert.equal(res.statusCode, 410);
-      assert.equal(res.body.code, 'legacy_closed');
-      assert.equal(res.body.ok, false);
+test('Legacy and unscoped newsletter requests are closed immediately, independent of the clock', async () => {
+  for (const now of [Date.parse('2026-12-29T00:00:00Z'), before, after, Date.parse('2027-08-02T00:00:00Z')]) {
+    const { request, writes } = offline({ now });
+    for (const hive of ['default', 'og', 'Legacy', ' DEFAULT ', 'legacy-hive', 'og-hive', '', undefined, null]) {
+      const old = { email: 'old@example.invalid', name: 'Someone', hive };
+      const page = await request('GET', old);
+      assert.equal(page.statusCode, 200);
+      assert.equal(page.headers['Cache-Control'], 'no-store');
+      assert.match(page.body, /Legacy HIVE is closed for the 2027 vintage\./);
+      assert.match(page.body, /href="\/#tech-h"/);
+      assert.doesNotMatch(page.body, /<form|<input|old@|Someone|December 31/);
+      for (const result of [await request('POST', old), await request('POST', {}, old),
+        await request('POST', {}, JSON.stringify({ ...old, source: 'newsletter' }))]) {
+        assert.equal(result.statusCode, 410);
+        assert.equal(result.body.code, 'legacy_closed');
+        assert.equal(result.body.ok, false);
+      }
     }
-  }
-  assert.equal(writes.length, 1);
-  const tech = { ...body, hive: 'tech' };
-  assert.match((await request('GET', tech)).body, /<form/);
-  assert.equal((await request('POST', {}, tech)).body.ok, true);
-  assert.equal((await request('POST', tech)).body.ok, true);
-  assert.deepEqual(writes.map(w => w.data.p_interested_in), ['default','tech','tech']);
-});
-
-test('an old newsletter without a branch cannot put someone in both Waiting folders after rollover', async () => {
-  const { request, writes } = offline({ now: after });
-  const general = { email: 'late@example.invalid' };
-  const page = await request('GET', general);
-  assert.match(page.body, /Explore Tech HIVE/);
-  assert.doesNotMatch(page.body, /<form|late@/);
-  assert.equal((await request('POST', general)).statusCode, 410);
-  assert.equal((await request('POST', {}, { ...general, source: 'newsletter', hive: '' })).statusCode, 410);
-  assert.equal(writes.length, 0);
-});
-
-test('a sleeping page, Back and an open tab retire only the Legacy form', async () => {
-  for (const event of ['pageshow','visibilitychange','timer']) {
-    const time = { now: before };
-    const { writes, send } = offline(time);
-    const forms = createForms(send, undefined, time);
-    const [legacy, tech] = forms;
-    assert.equal(legacy.button.hidden, false);
-    legacy.input.value = tech.input.value = 'member@example.invalid';
-    time.now = after;
-    forms.events[event]();
-    assert.equal(legacy.button.hidden, true);
-    assert.match(legacy.status.textContent, /list is closed/);
-    await legacy.submit();
-    assert.equal(tech.button.hidden, false);
-    await tech.submit();
-    assert.deepEqual(writes.map(w => w.data.p_interested_in), ['tech']);
-    assert.match(tech.status.textContent, /Tech HIVE interest list/);
+    for (const hive of ['other','default,tech','any',['default','tech']]) {
+      const bad = await request('POST', {}, { hive, source: 'newsletter', email: 'old@example.invalid' });
+      assert.equal(bad.statusCode, 400);
+    }
+    assert.equal(writes.length, 0);
+    const tech = { hive: ' TeCh ', email: 'visitor@example.invalid' };
+    assert.match((await request('GET', tech)).body, /<form/);
+    assert.equal((await request('POST', {}, tech)).body.ok, true);
+    assert.equal((await request('POST', tech)).body.ok, true);
+    assert.deepEqual(writes.map(w => w.data.p_interested_in), ['tech','tech']);
   }
 });
 
-test('when a visitor clock is behind, the server closes stale forms without prompting a retry', async () => {
-  const { writes, send } = offline({ now: after });
-  const [legacy] = createForms(send);
-  legacy.input.value = 'late@example.invalid';
-  await legacy.submit();
-  assert.match(legacy.status.textContent, /list is closed/);
-  assert.equal(legacy.button.hidden, true);
+test('a cached form cannot register a Legacy or unscoped newsletter request', async () => {
+  const { request, writes, send } = offline();
+  const template = (await request('GET', { hive: 'tech' })).body;
+  for (const hive of ['default','og','legacy','']) {
+    const [entry] = createForms(send, template.replace('data-hive-interest="tech"', 'data-hive-interest="' + hive + '"'));
+    assert.equal(entry.button.hidden, true);
+    assert.equal(entry.input.disabled, true);
+    assert.match(entry.status.textContent, /closed for the 2027 vintage/);
+    entry.input.value = 'someone@example.invalid';
+    await entry.submit();
+  }
   assert.equal(writes.length, 0);
 });
 
-test('a timely acknowledgement survives the deadline even if the response arrives later', async () => {
-  const time = { now: before };
-  const { send } = offline(time);
-  const forms = createForms(send, undefined, time);
-  forms[0].input.value = 'member@example.invalid';
-  const sending = forms[0].submit();
-  time.now = after;
-  forms.events.timer();
-  await sending;
-  forms.events.pageshow();
-  assert.match(forms[0].status.textContent, /If Nat and Lucas invite you/);
+test('the newsletter button helper only offers Tech, even with a stale branch list', () => {
+  const directory = require('../assets/public-hives.js');
+  const obsolete = { default: { name: 'Old name' } };
+  assert.deepEqual(Object.keys(directory.initialHives()), ['tech']);
+  for (const slug of ['og','default','Legacy','legacy-hive',null,'']) {
+    assert.equal(directory.buttonFor(slug, obsolete), null);
+    assert.match(directory.confirmationFor(slug), /closed/);
+  }
+  assert.equal(directory.buttonFor('tech', obsolete).hive, 'tech');
 });
 
 test('newsletter names and addresses remain escaped text', async () => {
   const { request } = offline();
-  const page = await request('GET', { hive: 'default', name: '"><img onerror="alert(1)">', email: 'abc"@example.invalid' });
+  const page = await request('GET', { hive: 'tech', name: '"><img onerror="alert(1)">', email: 'abc"@example.invalid' });
   assert.ok(page.body.includes('&quot;&gt;&lt;img'));
   assert.ok(page.body.includes('abc&quot;@example.invalid'));
   assert.doesNotMatch(page.body, /<img onerror/);

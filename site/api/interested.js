@@ -19,29 +19,6 @@ const PAGE = (title, body) => `<!doctype html>
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-// Older newsletter links may name a different public branch.
-async function hiveLook(url, key, slug) {
-  const plain = { label: interest.labelFor(slug) };
-  if (!slug || !url || !key || Object.hasOwn(interest.initialHives(), slug)) return plain;
-  try {
-    const r = await fetch(
-      `${url.replace(/\/$/, '')}/rest/v1/public_hives?slug=eq.${encodeURIComponent(slug)}&select=name&limit=1`,
-      { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(2500) }
-    );
-    if (!r.ok) {
-      console.warn('[hive.interest]', { status: r.status, code: 'label_declined' });
-      return plain;
-    }
-    const rows = await r.json();
-    const row = Array.isArray(rows) ? rows[0] : null;
-    if (!row?.name) return plain;
-    return { label: String(row.name) };
-  } catch {
-    console.warn('[hive.interest]', { code: 'label_unavailable' });
-    return plain;
-  }
-}
-
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -85,21 +62,18 @@ async function handleInterest(req, res, record) {
       (hasBody && typeof q.email !== 'string')) {
     return res.status(400).json({ ok: false });
   }
-  const hive = interest.canonicalSlug((q.hive || '').trim().toLowerCase()) || null;
+  const hive = interest.canonicalSlug(q.hive);
   const newsletter = !hasBody || q.source === 'newsletter';
-  if ((!newsletter && !Object.hasOwn(interest.initialHives(), hive)) ||
-      (hive && !/^[a-z0-9_-]{1,80}$/.test(hive))) {
-    return res.status(400).json({ ok: false });
-  }
-
-  // The server clock decides. Never write a late request, even from an old tab.
+  // Check before parsing contact details or making a request to the database.
+  // This covers old newsletters, cached forms and direct JSON submissions.
   if (interest.interestClosed(hive)) {
+    if (hive && hive !== 'default') return res.status(400).json({ ok: false });
     record('closed');
     if (!isGet) return res.status(410).json({ ok: false, code: 'legacy_closed' });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(PAGE('Legacy HIVE', `
-      <h1>Legacy HIVE</h1>
-      <p>${interest.legacyClosedMessage}</p>
+      <h1>${interest.legacyClosedMessage}</h1>
+      <p>Already have an invitation? You can still accept it.</p>
       <a class="btn" href="/#tech-h">Explore Tech HIVE</a>`));
   }
   const email = typeof q.email === 'string' ? q.email.trim().toLowerCase() : '';
@@ -109,12 +83,11 @@ async function handleInterest(req, res, record) {
   const key = process.env.SUPABASE_ANON_KEY;
 
   if (isGet) {
-    const label = escapeHtml((await hiveLook(url, key, hive)).label);
-    const deadline = hive === 'default' ? ' Join the list by December 31, 2026 (Pacific time).' : '';
+    const label = interest.labelFor(hive);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(PAGE(label, `
       <h1>Interested in ${label}?</h1>
-      <p id="${hive || ''}-terms">Membership is by invitation.${deadline} Nat and Lucas review the list and send invitations by email.</p>
+      <p id="${hive || ''}-terms">Membership is by invitation. Nat and Lucas review the list and send invitations by email.</p>
       <form hidden class="branch-interest" data-hive-interest="${hive || ''}" data-source="newsletter" data-name="${escapeHtml(name)}" action="/api/interested" method="post" novalidate>
         <label for="email">${valid ? 'Confirm your email' : 'Your email'}</label>
         <div class="interest-row">
@@ -124,8 +97,8 @@ async function handleInterest(req, res, record) {
         <p role="status" id="interest-status" aria-live="polite"></p>
       </form>
       <p id="interest-fallback">Questions? <a href="/#hello">Say hello</a>.</p>
-      <script src="/assets/public-hives.js?v=ball-2026" defer></script>
-      <script src="/assets/interest-forms.js?v=ball-2026" defer></script>`));
+      <script src="/assets/public-hives.js?v=legacy-closed-2027" defer></script>
+      <script src="/assets/interest-forms.js?v=legacy-closed-2027" defer></script>`));
   }
 
   if (!valid) return res.status(200).json({ ok: false });

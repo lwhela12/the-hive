@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { loadHandler, createForms, before: lastOpen, after: closed } = require('../../site/tests/fixtures/interest.cjs');
+const { loadHandler, createForms } = require('../../site/tests/fixtures/interest.cjs');
 const { execFileSync, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { before, after, test } = require('node:test');
@@ -138,48 +138,73 @@ test('anonymous callers get void and cannot read or directly insert; owners can 
   assert.deepEqual(ownerRows[0].interest_slugs, ['default', 'tech']);
 });
 
-test('actual emitted forms → actual handler → SQL RPC → owner Waiting folders, offline', async () => {
-  const time = { now: lastOpen };
-  const request = loadHandler(async (url, options) => {
-    assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
-    const p = JSON.parse(options.body);
-    sql(`set role anon; select public.join_waitlist(${[p.p_email, p.p_name, null, p.p_interested_in, p.p_source].map(quote).join(', ')});`);
-    return { ok: true };
-  }, time);
-  const send = async (url, options) => {
-    assert.equal(url, '/api/interested');
-    assert.equal(options.method, 'POST');
-    const result = await request('POST', {}, options.body);
-    return { ok: result.statusCode === 200, json: async () => result.body };
-  };
-  const email = 'sam-flow@example.invalid';
-  const page = await request('GET', { hive: 'default' });
-  const [legacy] = createForms(send, page.body, time);
-  legacy.input.value = email;
-  await legacy.submit();
-  assert.match(legacy.status.textContent, /2027 Legacy HIVE interest list/);
-
-  time.now = closed;
-  const late = await request('POST', {}, { hive: 'default', email: 'late@example.invalid' });
-  assert.equal(late.statusCode, 410);
-  assert.equal(rows("email = 'late@example.invalid'").length, 0);
-  const [, tech] = createForms(send, undefined, time);
-  tech.input.value = email;
-  await tech.submit();
-  assert.match(tech.status.textContent, /Tech HIVE interest list/);
-  const ownerData = JSON.parse(sql(`set role authenticated;
-    set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-    select json_agg(w) from (select * from public.waitlist where status = 'new' and email = 'sam-flow@example.invalid') w;`));
-  assert.equal(ownerData.length, 1);
-  assert.deepEqual(ownerData[0].interest_slugs, ['default', 'tech']);
-  const waiting = groupWaitlistByHive(ownerData, [{ id: 'og', slug: 'default' }, { id: 'tech', slug: 'tech' }], {}, {});
-  assert.equal(waiting.og[0].email, 'sam-flow@example.invalid');
-  assert.equal(waiting.tech[0].email, 'sam-flow@example.invalid');
-});
-
 test('reapplying the additive migration preserves requests and permissions', () => {
   const beforeRows = rows('true');
   execFileSync(pg('psql'), [...args, '--single-transaction'], { input: upgrade, env, stdio: 'pipe' });
   assert.deepEqual(rows('true').sort((a, b) => a.id.localeCompare(b.id)), beforeRows.sort((a, b) => a.id.localeCompare(b.id)));
   assert.deepEqual(security(), beforeSecurity);
+});
+
+test('the Legacy closure preserves old rows, signed-in access and manual exceptions', () => {
+  const beforeRows = rows('true order by id');
+  // Mirror the hosted public-role grant. RLS must protect the table even with that grant.
+  sql('grant insert on public.waitlist to anon;');
+  const prior = security();
+  execFileSync(pg('psql'), [...args, '--single-transaction'], {
+    input: read('20261230203457_close_2027_public_legacy_interest.sql'), env, stdio: 'pipe'
+  });
+  assert.deepEqual(rows('true order by id'), beforeRows);
+  const secured = security();
+  assert.deepEqual(secured.rpc, prior.rpc);
+  assert.deepEqual(secured.table, prior.table);
+  assert.equal(secured.policies.length, prior.policies.length + 1);
+  for (const role of ['anon', 'authenticated']) {
+    for (const branch of [null, '', 'default', 'legacy', 'og', 'Legacy', 'all', 'tech,default']) {
+      assert.throws(() => sql(`set role ${role}; select public.join_waitlist('old@example.invalid', null, null, ${quote(branch)}, 'manual');`),
+        e => e.stderr.includes('closed for the 2027 vintage'));
+    }
+  }
+  for (const [branch, slugs] of [[null,'{}'], ['default','{}'], ['tech','{default,tech}']]) {
+    assert.throws(() => sql(`set role anon; insert into public.waitlist(email, interested_in, interest_slugs) values ('direct@example.invalid', ${quote(branch)}, ${quote(slugs)});`),
+      e => e.stderr.includes('row-level security'));
+  }
+  assert.deepEqual(rows('true order by id'), beforeRows);
+  sql(`set role authenticated;
+    set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+    select public.join_waitlist('exception@example.invalid', null, null, 'default', 'manual');`);
+  assert.deepEqual(rows("email='exception@example.invalid'")[0].interest_slugs, ['default']);
+  assert.equal(rows("email='legacy@example.invalid'")[0].status, 'invited');
+});
+
+test('site and newsletter share the Tech destination without adding Legacy, offline', async () => {
+  const request = loadHandler(async (url, options) => {
+    assert.equal(url, 'https://offline.invalid/rest/v1/rpc/join_waitlist');
+    const p = JSON.parse(options.body);
+    sql(`set role anon; select public.join_waitlist(${[p.p_email, p.p_name, null, p.p_interested_in, p.p_source].map(quote).join(', ')});`);
+    return { ok: true };
+  });
+  const send = async (url, options) => {
+    assert.equal(url, '/api/interested');
+    const result = await request('POST', {}, options.body);
+    return { ok: result.statusCode === 200, json: async () => result.body };
+  };
+  const email = 'sam-flow@example.invalid';
+  assert.doesNotMatch((await request('GET', { hive: 'default' })).body, /<form/);
+  assert.equal((await request('POST', {}, { hive: 'default', email })).statusCode, 410);
+  assert.equal(rows(`email = ${quote(email)}`).length, 0);
+  const page = await request('GET', { hive: 'tech' });
+  for (const markup of [undefined, page.body]) {
+    const [tech] = createForms(send, markup);
+    tech.input.value = email;
+    await tech.submit();
+    assert.match(tech.status.textContent, /Tech HIVE interest list/);
+  }
+  const ownerData = JSON.parse(sql(`set role authenticated;
+    set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+    select json_agg(w) from (select * from public.waitlist where status = 'new' and email = 'sam-flow@example.invalid') w;`));
+  assert.equal(ownerData.length, 1);
+  assert.deepEqual(ownerData[0].interest_slugs, ['tech']);
+  const waiting = groupWaitlistByHive(ownerData, [{ id: 'og', slug: 'default' }, { id: 'tech', slug: 'tech' }], {}, {});
+  assert.equal(waiting.og.length, 0);
+  assert.equal(waiting.tech[0].email, email);
 });
