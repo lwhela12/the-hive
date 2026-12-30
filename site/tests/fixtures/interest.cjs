@@ -14,7 +14,7 @@ function clock(time) {
 
 function loadHandler(fetch, time = { now: before }) {
   const context = vm.createContext({
-    Date: clock(time), AbortSignal, fetch, metric: () => {},
+    signupLimit: require("../../lib/signup-limit.js"), Date: clock(time), AbortSignal, fetch, metric: () => {},
     process: { env: { SUPABASE_URL: 'https://offline.invalid', SUPABASE_ANON_KEY: 'offline-fixture' } },
   });
   vm.runInContext(read('assets/public-hives.js'), context);
@@ -23,7 +23,7 @@ function loadHandler(fetch, time = { now: before }) {
       .replace('export default async function handler', 'async function handler') + '\nhandler;',
     Object.assign(context, { interest: context.HivePublic })
   );
-  return async (method, query, body) => {
+  return async (method, query, body, headers = {}) => {
     const response = {
       headers: {},
       setHeader(name, value) { this.headers[name] = value; },
@@ -31,7 +31,7 @@ function loadHandler(fetch, time = { now: before }) {
       send(body) { this.body = body; return this; },
       json(body) { this.body = body; return this; },
     };
-    await handler({ method, query, body }, response);
+    await handler({ method, query, body, headers }, response);
     return response;
   };
 }

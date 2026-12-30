@@ -189,3 +189,16 @@ test('newsletter names and addresses remain escaped text', async () => {
   assert.ok(page.body.includes('abc&quot;@example.invalid'));
   assert.doesNotMatch(page.body, /<img onerror/);
 });
+
+test('burst stops before waitlist writes and shared Wi-Fi recovers after ten minutes', async () => {
+  let writes = 0;
+  const time = { now: before };
+  const handler = loadHandler(async () => { writes++; return {ok:true}; }, time);
+  const submit = () => handler('POST', {}, { hive: 'tech', email: 'fixture@example.org' }, {'x-forwarded-for':'192.0.2.41'});
+  for (let i = 0; i < 30; i++) assert.equal((await submit()).statusCode, 200);
+  assert.equal((await submit()).statusCode, 429);
+  assert.equal(writes, 30);
+  time.now += 600000;
+  assert.equal((await submit()).statusCode, 200);
+  assert.equal(writes, 31);
+});

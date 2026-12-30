@@ -1,3 +1,4 @@
+import signupLimit from '../lib/signup-limit.js';
 import { metric } from '@vercel/functions';
 import interest from '../assets/public-hives.js';
 
@@ -47,6 +48,7 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+const signupLimited = signupLimit();
 export default async function handler(req, res) {
   const start = Date.now();
   res.setHeader('Cache-Control', 'no-store');
@@ -127,6 +129,12 @@ async function handleInterest(req, res, record) {
   }
 
   if (!valid) return res.status(200).json({ ok: false });
+  if (signupLimited(req, Date.now())) {
+    record('rate_limited');
+    res.setHeader('Retry-After', '600');
+    return res.status(429).json({ ok: false, reason: 'rate_limited' });
+  }
+
   record('unavailable');
   if (!url || !key) {
     console.error('[hive.interest]', { code: 'configuration' });

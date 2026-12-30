@@ -1,3 +1,4 @@
+import signupLimit from '../lib/signup-limit.js';
 // Newsletter sign-ups from the public site.
 //
 // This used to open the visitor's mail app and compose a message to Nat, which
@@ -11,6 +12,7 @@
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const signupLimited = signupLimit();
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -20,7 +22,7 @@ export default async function handler(req, res) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
 
-  const body = typeof req.body === 'string' ? safeParse(req.body) : (req.body || {});
+  const body = typeof req.body === 'string' ? (safeParse(req.body) || {}) : (req.body || {});
   const email = String(body.email || '').trim();
   const name = String(body.name || '').trim();
 
@@ -31,6 +33,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, reason: 'bad_email' });
   }
 
+  if (signupLimited(req, Date.now())) {
+    res.setHeader('Retry-After', '600');
+    return res.status(429).json({ ok: false, reason: 'rate_limited' });
+  }
   if (!url || !key) {
     return res.status(200).json({ ok: false, reason: 'not_configured' });
   }
@@ -47,8 +53,7 @@ export default async function handler(req, res) {
     });
 
     if (!r.ok) {
-      const detail = await r.text().catch(() => '');
-      console.error('subscribe failed', r.status, detail.slice(0, 300));
+      console.error('subscribe failed', r.status);
       return res.status(200).json({ ok: false, reason: 'write_failed' });
     }
 
@@ -69,15 +74,15 @@ export default async function handler(req, res) {
         body: JSON.stringify({ email, name: name || undefined }),
       });
       if (!welcomeRes.ok) {
-        console.error('welcome email failed', welcomeRes.status, (await welcomeRes.text().catch(() => '')).slice(0, 300));
+        console.error('welcome email failed', welcomeRes.status);
       }
     } catch (err) {
-      console.error('welcome email threw', err);
+      console.error('welcome email threw');
     }
 
     return res.status(200).json({ ok: true, subscribed: true });
   } catch (err) {
-    console.error('subscribe threw', err);
+    console.error('subscribe threw');
     return res.status(200).json({ ok: false, reason: 'write_failed' });
   }
 }
