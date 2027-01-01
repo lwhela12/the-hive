@@ -53,3 +53,6 @@ supabase/.temp/
 # The Google refresh token, on its way to a Supabase secret. Never committed.
 .google-refresh-token
 .google-refresh-token.client
+
+# Retired member web target
+closed-web/

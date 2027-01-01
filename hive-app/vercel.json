@@ -1,6 +1,6 @@
 {
-  "buildCommand": "EXPO_PUBLIC_BUILD_ID=\"$VERCEL_GIT_COMMIT_SHA\" npm run build:web",
-  "outputDirectory": "dist",
+  "buildCommand": "node retirement/build.mjs",
+  "outputDirectory": "closed-web",
   "framework": null,
   "headers": [
     {
@@ -9,6 +9,14 @@
         {
           "key": "Cache-Control",
           "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
         }
       ]
     },
@@ -40,24 +48,6 @@
         {
           "key": "Service-Worker-Allowed",
           "value": "/"
-        }
-      ]
-    },
-    {
-      "source": "/_expo/static/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/assets/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
         }
       ]
     }

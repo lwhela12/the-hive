@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090d1e">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>HIVE · Saved You a Seat Studios</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#090d1e;color:#fff8ed;font:17px/1.6 system-ui,sans-serif;display:grid;min-height:100svh;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))} main{text-align:center;max-width:28rem}h1{color:#ffdfa7;font:2.75rem Georgia,serif;margin:0}p{margin:10px 0 26px}a{display:inline-flex;min-height:48px;align-items:center;background:#ffcf80;color:#241807;padding:10px 24px;border-radius:32px;text-decoration:none;font-weight:650}a:is(:hover,:focus-visible){outline:3px solid white;outline-offset:4px}
+</style>
+</head>
+<body><main><h1>HIVE</h1><p>Opening your Studio account…</p><a rel="noreferrer" href="https://savedyouaseatstudios.com/hive?vintage=2027" target="_top">Open HIVE in Studio</a></main>
+<script>
+  // No old session, query, fragment or member identifier is carried across.
+  const studio = document.querySelector('a').href;
+  if (window.top === self) location.replace(studio);
+  else if (location.origin === 'https://savedyouaseatstudios.com' && parent.location.origin === location.origin) parent.location.replace(studio);
+</script></body>
+</html>

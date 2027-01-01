@@ -97,6 +97,8 @@ serve(async (req) => {
     const payload: NotificationPayload = await req.json();
     const { type, user_ids, community_id, data } = payload;
 
+    // Retired member workflow. Reject before looking up a community or recipient.
+    if (type === 'wish_match') return errorResponse('Closed', 410);
     if (!NOTIFICATION_TYPES.includes(type)) {
       return errorResponse('Unknown notification type', 400);
     }
@@ -179,20 +181,6 @@ serve(async (req) => {
     let emailBody = '';
 
     switch (type) {
-      case 'wish_match': {
-        const { wish, wisher } = data as { wish?: { description?: string }; wisher?: { name?: string } };
-        title = 'Your skills might help!';
-        content = `${asText(wisher?.name)} is wishing for: ${asText(wish?.description)}`;
-        emailSubject = `Your skills might help ${asText(wisher?.name)}!`;
-        emailBody = `
-          <h2>A wish you might be able to grant</h2>
-          <p><strong>${escapeHtml(wisher?.name)}</strong> is wishing for:</p>
-          <blockquote>${escapeHtml(wish?.description)}</blockquote>
-          <p>Think you can help? Open HIVE to connect.</p>
-        `;
-        break;
-      }
-
       case 'meeting_summary': {
         const { meeting } = data as { meeting?: { date?: string; summary?: string } };
         title = 'Meeting Summary Available';

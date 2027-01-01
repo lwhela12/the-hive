@@ -90,7 +90,7 @@ verify_jwt = false
 # Wish mention notification system - uses service_role key
 # Sends push notifications when someone @mentions a member in a wish or wish comment
 [functions.notify-wish-mention]
-verify_jwt = false
+verify_jwt = true
 
 # Chat mention notification system - uses service_role key
 # Sends push notifications when someone @mentions a member in a community room
@@ -148,7 +148,7 @@ verify_jwt = false
 # daily question, posts or replies on a board, or makes a wish — emails every
 # HIVE owner. Checks the service-role key itself; no other caller is honoured.
 [functions.notify-admin-activity]
-verify_jwt = false
+verify_jwt = true
 
 # Import Gemini/Google Meet notes into Meeting Hub.
 # Auth and membership checks are handled in function code.
