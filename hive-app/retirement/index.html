@@ -14,6 +14,16 @@
 <body><main><h1>HIVE</h1><p>Opening your Studio account…</p><a rel="noreferrer" href="https://savedyouaseatstudios.com/hive?vintage=2027" target="_top">Open HIVE in Studio</a></main>
 <script>
   // No old session, query, fragment or member identifier is carried across.
+  // Removal also tells older open tabs to leave the member workspace.
+  try {
+    for (const key of ['the-hive-auth', 'the-hive-auth-code-verifier', 'the-hive-auth-user']) {
+      localStorage.removeItem(key);
+    }
+    sessionStorage.removeItem('hive:workspace-entry');
+    sessionStorage.removeItem('hive:after-google');
+  } catch {
+    // Storage may be disabled. Never delay the handoff.
+  }
   const studio = document.querySelector('a').href;
   if (window.top === self) location.replace(studio);
   else if (location.origin === 'https://savedyouaseatstudios.com' && parent.location.origin === location.origin) parent.location.replace(studio);

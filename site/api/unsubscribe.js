@@ -38,8 +38,7 @@ export default async function handler(req, res) {
   if (!token || !url || !key) {
     return res.status(200).send(PAGE('Unsubscribe', `
       <h1>We couldn't read that link</h1>
-      <p>It may have been broken in half by an email app. Reply to any HIVE
-      newsletter and we'll take you off by hand.</p>`));
+      <p>The HIVE newsletter ended in 2026. If you have a question, <a href="/#hello">contact HIVE</a>.</p>`));
   }
 
   try {
@@ -58,20 +57,19 @@ export default async function handler(req, res) {
     if (removed === true) {
       return res.status(200).send(PAGE('Unsubscribed', `
         <h1>You're off the list</h1>
-        <p>No more HIVE newsletters. Thanks for having read them.</p>
-        <p>Changed your mind? <a href="/#involved">Sign up again any time.</a></p>`));
+        <p>The HIVE newsletter ended in 2026. Thanks for reading.</p>
+        <p><a href="/">Back to HIVE</a></p>`));
     }
 
     // The key matched nobody. Usually a link mangled in transit.
     return res.status(200).send(PAGE('Unsubscribe', `
       <h1>We couldn't read that link</h1>
-      <p>Email apps sometimes break long links in half. Reply to any HIVE
-      newsletter and we'll take you off by hand.</p>
+      <p>The HIVE newsletter ended in 2026.</p>
       <p><a href="/">Back to HIVE</a></p>`));
   } catch (err) {
     console.error('unsubscribe threw', err);
     return res.status(200).send(PAGE('Unsubscribe', `
       <h1>Something went wrong at our end</h1>
-      <p>Reply to any HIVE newsletter and we'll take you off by hand.</p>`));
+      <p>The HIVE newsletter ended in 2026. For help with your preferences, <a href="/#hello">contact HIVE</a>.</p>`));
   }
 }

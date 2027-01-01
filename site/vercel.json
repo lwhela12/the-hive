@@ -1,1 +1,19 @@
-{"regions":["pdx1"]}
+{
+  "regions": [
+    "pdx1"
+  ],
+  "rewrites": [
+    {
+      "source": "/newsletter",
+      "destination": "/api/newsletters"
+    },
+    {
+      "source": "/newsletters",
+      "destination": "/api/newsletters"
+    },
+    {
+      "source": "/subscribe",
+      "destination": "/api/subscribe"
+    }
+  ]
+}

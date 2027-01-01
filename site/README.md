@@ -13,7 +13,9 @@ This folder contains the public HIVE site. The static pages have no build step. 
 
 - **A seat at the table** answers "Why HIVE?" The wax seal opens the origin letter. The second sheet, `#wins-2026`, shares 24 anonymous stories with the Ball presentation. They come from the published 2026 recaps and the organizer’s December 12 additions. Edit only public-safe stories in `hive-app/lib/ballWins2026.json`, then run `node hive-app/scripts/render-ball-wins.cjs` from the repository root. The static HTML works without JavaScript. Keep names, speaker notes, private wishes and transcripts out of both the file and the browser.
 - **Find your HIVE** answers "Which branch suits me?" The Tech examples are anonymous retellings of the October and November Google Meet discussions. Membership remains by invitation. Legacy displays its closed status. Tech accepts interest year-round.
-- **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. Legacy closed early for the 2027 vintage. Both the site and newsletter require an explicit Tech choice. Old Legacy and general newsletter links show a closed notice. Their POST requests return 410 before any write. Existing requests, invitations, owner exceptions and member access remain separate.
+- **Interest** answers "What happens when I leave my email?" Save to the existing owner Waiting list and confirm only after a successful write. Legacy closed early for the 2027 vintage. Visitors must explicitly choose Tech. Old messages may link to the Tech interest form. Requests for Legacy or for an unspecified branch remain closed. Existing requests, invitations, owner exceptions and member access remain separate.
+
+HIVE newsletters ended in 2026. The former signup and archive routes return 410 and no longer collect addresses or load published issues. Existing opt-out links still work. A Tech interest request never subscribes anyone to a newsletter.
 
 Run `npm test` from this folder. Tests use synthetic data and offline service responses.
 

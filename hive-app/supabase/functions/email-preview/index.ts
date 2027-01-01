@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
-import { reachEmailHtml, genericLetter, plainTextFrom, templateRevision, scopeLetter, type Reach } from '../_shared/reachMail.ts';
+import { reachEmailHtml, genericLetter, plainTextFrom, templateRevision, type Reach } from '../_shared/reachMail.ts';
 import { verifySupabaseJwt, isAuthError, isOwner } from '../_shared/auth.ts';
 
 /**
@@ -100,39 +100,9 @@ serve(async (req) => {
   const readerRow = reader as { name?: string | null; email?: string | null } | null;
   const toName = readerRow?.name ?? '';
 
-  // Preview a real meeting early, with the same source binding as its reminder.
-  const scopeId = new URL(req.url).searchParams.get('hive');
-  const { data: memberships, error: membershipError } = await admin.from('community_memberships')
-    .select('community_id').eq('user_id', auth.userId);
-  if (membershipError) return errorResponse('Could not read your HIVEs.', 503);
-  const memberIds = (memberships ?? []).map(row => row.community_id);
-  const meetingScopes = scopeId ? memberIds.filter(id => id === scopeId) : memberIds;
-  const { data: meetings, error: meetingError } = await admin.from('events')
-    .select('id, community_id, event_date').eq('event_type', 'meeting').eq('status', 'scheduled')
-    .in('community_id', meetingScopes.length ? meetingScopes : ['00000000-0000-0000-0000-000000000000'])
-    .gte('event_date', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }))
-    .order('event_date').order('id').limit(1);
-  if (meetingError) return errorResponse('Could not read the meeting for this preview.', 503);
-  const previewMeeting = meetings?.[0];
-  const previewDay = previewMeeting ? new Date(`${previewMeeting.event_date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }) : '';
-
-  /**
-   * FIVE. Nat counted them on 2026-09-04: *"There should only be 5 types of
-   * emails that i need to approve: pre meeting survey open, end of the month
-   * survey open, newsletter, someone tagged you, someone messaged you, or
-   * someone responded to something you wrote."*
-   *
-   * Being tagged is ONE of them here, not two. It used to be shown twice —
-   * tagged by name, and tagged as part of a HIVE — and the two now produce the
-   * same letter, because which of the two happened is exactly the sort of
-   * detail an inbox is not told. Five senders still exist behind this one
-   * sample: boards, rooms and wishes each have their own, personal and group.
-   *
-   * The Buzz is the sixth thing on her list and is deliberately NOT here. It is
-   * written fresh every month, so there is nothing to approve in advance; it
-   * previews before every send, which is the half of The Build Standard the
-   * 2026-09-04 amendment did not touch.
-   */
+  // These are generic, owner-only specimens. They use no live member, room,
+  // event, check-in, newsletter or notification. The preview stays available to every owner.
+  const previewDestination = 'https://savedyouaseatstudios.com/hive';
   const withName = <T,>(letter: T) => ({ ...letter, toName });
 
   const samples: Sample[] = [
@@ -143,18 +113,18 @@ serve(async (req) => {
       kind: 'message',
       letter: withName(genericLetter('message', {
         buttonLabel: 'Read it and reply',
-        href: 'https://app.the-hive.app/messages',
+        href: previewDestination,
         hiveId: null,
       })),
     },
     {
       key: 'mention',
       name: 'Somebody tagged you',
-      when: 'Somebody writes your name — or tags a whole HIVE, or everybody — on a board, in a room, or on a wish.',
+      when: 'Somebody writes your name — or tags a whole HIVE, or everybody — on a board or in a room.',
       kind: 'mention',
       letter: withName(genericLetter('mention', {
         buttonLabel: 'Go and see',
-        href: 'https://app.the-hive.app/board',
+        href: previewDestination,
         hiveId: null,
       })),
     },
@@ -165,19 +135,19 @@ serve(async (req) => {
       kind: 'boardReply',
       letter: withName(genericLetter('boardReply', {
         buttonLabel: 'Read the reply',
-        href: 'https://app.the-hive.app/board',
+        href: previewDestination,
         hiveId: null,
       })),
     },
     {
       key: 'checkIn',
       name: 'Before We Meet',
-      when: `The day before this HIVE meets. This preview opens its ${previewDay} meeting check-in.`,
+      when: 'Example reminder for the day before a meeting.',
       kind: 'checkIn',
       letter: withName(genericLetter('checkIn', {
         buttonLabel: 'Open the check-in',
-        href: `https://app.the-hive.app/beforewemeet?meeting=${encodeURIComponent(previewMeeting?.id ?? '')}`,
-        hiveId: previewMeeting?.community_id ?? null,
+        href: previewDestination,
+        hiveId: null,
       })),
     },
     {
@@ -187,7 +157,7 @@ serve(async (req) => {
       kind: 'monthCheckIn',
       letter: withName(genericLetter('monthCheckIn', {
         buttonLabel: 'Open the check-in',
-        href: 'https://app.the-hive.app/endofmonth',
+        href: previewDestination,
         hiveId: null,
       })),
     },
@@ -195,28 +165,12 @@ serve(async (req) => {
 
   const { data: approvals, error: approvalError } = await admin.from('email_template_approvals').select('template_key, approved, revision');
   if (approvalError) return errorResponse('Approval records are unavailable. No approval can be assumed.', 503);
-  const built = await Promise.all(samples.filter(sample => sample.kind !== 'checkIn' || previewMeeting).map(async (sample) => {
-    const hiveId = sample.kind === 'checkIn' ? previewMeeting.community_id
-      : sample.kind === 'monthCheckIn' ? null : scopeId;
-    const letter = await scopeLetter(admin, { ...sample.letter, hiveId });
+  const built = await Promise.all(samples.map(async (sample) => {
+    const letter = sample.letter;
     return {
       key: sample.key, name: sample.name, when: sample.when,
       subject: letter.subject, html: reachEmailHtml({ ...letter, toName }),
-      // The September review's launch sentence has its own exact rendering. Both
-      // versions are covered by one revision and visible before approval.
-      otherHtml: sample.kind === 'monthCheckIn'
-        ? reachEmailHtml({
-            ...genericLetter('monthCheckIn', {
-              buttonLabel: 'Open the check-in', href: letter.href, hiveId: null,
-              at: letter.said.includes('newsletter goes out tomorrow.')
-                ? new Date('2026-10-03T19:00:00Z')
-                : new Date('2026-10-02T19:00:00Z'),
-            }), toName,
-          })
-        : null,
-      otherWhen: sample.kind === 'monthCheckIn'
-        ? (letter.said.includes('newsletter goes out tomorrow.') ? 'Outside launch window' : 'September review launch window')
-        : null,
+      otherHtml: null, otherWhen: null,
       revision: await templateRevision(sample.kind), approved: false,
     };
   }));
@@ -290,13 +244,7 @@ serve(async (req) => {
   }
 
   return jsonResponse({
-    /**
-     * Said out loud rather than left to be inferred: this page is the templated
-     * mail and only the templated mail. The Buzz and anything else written
-     * fresh still previews before every send, because there is nothing to
-     * approve in advance — it does not exist yet.
-     */
-    note: 'These are the templates. The Buzz is written fresh each month and still previews before it sends.',
+    note: 'These are sample emails for owners. They do not contain meeting or member activity.',
     templates: built,
   });
 });

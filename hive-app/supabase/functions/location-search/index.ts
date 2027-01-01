@@ -1,3 +1,4 @@
+import { retiredSession } from '../_shared/retired2026.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { verifySupabaseJwt, isAuthError } from '../_shared/auth.ts';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
@@ -38,6 +39,7 @@ serve(async (req) => {
 
   const auth = await verifySupabaseJwt(req.headers.get('Authorization'));
   if (isAuthError(auth)) return errorResponse(auth.error, auth.status);
+  if (await retiredSession(req)) return errorResponse('Closed', 410);
 
   const body = await req.json().catch(() => null);
   const query = cleanText(body?.query);

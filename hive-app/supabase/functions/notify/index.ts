@@ -1,3 +1,4 @@
+import { retiredRoom } from '../_shared/retired2026.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
@@ -99,6 +100,7 @@ serve(async (req) => {
 
     // Retired member workflow. Reject before looking up a community or recipient.
     if (type === 'wish_match') return errorResponse('Closed', 410);
+    if (retiredRoom(community_id)) return errorResponse('Closed', 410);
     if (!NOTIFICATION_TYPES.includes(type)) {
       return errorResponse('Unknown notification type', 400);
     }
